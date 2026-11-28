@@ -11,16 +11,23 @@ function checkedMove(state,move){
 }
 function checkCompletedDeal(s,previous){
  assert.ok(s.phase==='roundOver'||s.phase==='gameOver','Deal must finish');
- assert.equal(s.stock.length,0);assert.equal(s.table.length,0);
- assert.ok(s.players.every(p=>p.hand.length===0));
+ if(s.result.claimed){
+  assert.equal(s.rules.scoreProfile,'pasur');assert.equal(s.phase,'gameOver');
+ }else{
+  assert.equal(s.stock.length,0);assert.equal(s.table.length,0);
+  assert.ok(s.players.every(p=>p.hand.length===0));
+ }
  assert.equal(E.checkInvariants(s),null);
- for(let i=0;i<s.result.scores.length;i++)assert.equal(E.scoringSides(s)[i].score,previous[i]+s.result.points[i].total);
+ if(s.rules.seepRules){
+  const lead=previous[0]-previous[1]+s.result.points[0].total-s.result.points[1].total;
+  assert.deepEqual(s.result.scores,[Math.max(0,lead),Math.max(0,-lead)]);
+ }else for(let i=0;i<s.result.scores.length;i++)assert.equal(E.scoringSides(s)[i].score,previous[i]+s.result.points[i].total);
  assert.deepEqual(s.result.scores,E.scoringSides(s).map(p=>p.score));
 }
 function runMatch(rules,seed,difficulty){
  const random=seeded(seed);
  let s=E.newMatch({...E.activeRules(rules),difficulty},random),moves=0,deals=0;
- const types={capture:0,build:0,trail:0};
+ const types={capture:0,build:0,trail:0,bid:0,claim:0};
  let previous=E.scoringSides(s).map(()=>0);
  for(;;){
   const count=E.makeDeck(s.rules).length;
@@ -33,21 +40,25 @@ function runMatch(rules,seed,difficulty){
    if(s.rules.matchDeals)assert.equal(deals,s.rules.matchDeals);
    else{
     assert.ok(Number.isInteger(s.result.winner)&&s.result.winner>=0&&s.result.winner<s.result.scores.length);
-    assert.ok(s.result.scores[s.result.winner]>=s.rules.winningScore);
-    assert.ok(s.result.scores.every((v,i)=>i===s.result.winner||v<s.result.scores[s.result.winner]));
+    if(s.rules.seepRules&&s.result.seep.reason==='minimum')assert.ok(s.result.points[1-s.result.winner].total<9);
+    else if(s.result.winReason==='completeSuit')assert.equal(s.result.points[s.result.winner].completeSuit,true);
+    else{
+     assert.ok(s.result.scores[s.result.winner]>=s.rules.winningScore);
+     assert.ok(s.result.scores.every((v,i)=>i===s.result.winner||v<s.result.scores[s.result.winner]));
+    }
    }
    return {deals,moves,types};
   }
   assert.ok(deals<40,'Target-score match did not finish in 40 deals');
   previous=s.result.scores.slice();
   const next=E.nextHand(s,random);assert.ok(next);
-  assert.equal(next.round,s.round+1);assert.equal(next.dealer,(s.dealer+1)%s.players.length);
+  assert.equal(next.round,s.round+1);assert.equal(next.dealer,s.rules.seepRules?s.result.seep.nextDealer:E.seatAfter(s.rules,s.dealer));
   assert.deepEqual(E.scoringSides(next).map(p=>p.score),previous);
   s=next;
  }
 }
 test('Complete matches across all playable presets at Easy and Medium',()=>{
- const totals={matches:0,deals:0,moves:0,types:{capture:0,build:0,trail:0}};
+ const totals={matches:0,deals:0,moves:0,types:{capture:0,build:0,trail:0,bid:0,claim:0}};
  for(const preset of E.PRESET_CATALOG.filter(p=>p.status==='playable')){
   for(const [seed,difficulty] of [[741,'casual'],[742,'thoughtful']]){
    const r=runMatch(E.rulesFor(preset.id),seed,difficulty);

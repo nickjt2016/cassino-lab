@@ -143,7 +143,8 @@ test('Loose table cards, hand cards and build buttons share the 190ms lift trans
  assert.match(css,/\.shell\.animations-on \.table-stage \.table-builds \.build-item\{\s*transition:transform 190ms/);
  assert.match(css,/\.shell \.build-item::after\{z-index:100\}/);
  const render=section('  function render(mode','  const SETTING_INFO');
- assert.match(render,/\.map\(e=>entryMarkup\(e,active\)\)/);
+ assert.match(render,/\.map\(e=>entryMarkup\(e,selectable\)\)/);
+ assert.match(render,/const selectable=active&&game\.opening\?\.stage!=='bid'/);
  const entry=section('  function renderCard(','  function isHumanTurn()');
  const markup=new Function('E','game','pickedTable','escapeHtml','suitClass','prettyRank','prettySuit',entry+'return entryMarkup;')(E,{rules:E.rulesFor(),players:[{name:'You'},{name:'CPU'}]},new Set(['t1','b1']),String,()=>'',c=>c.rank,c=>c.suit);
  const card={id:'S4',rank:4,suit:'S'},loose={id:'t1',type:'loose',card},build={id:'b1',type:'build',groups:[[card,{id:'H3',rank:3,suit:'H'}]],owner:0,value:7};

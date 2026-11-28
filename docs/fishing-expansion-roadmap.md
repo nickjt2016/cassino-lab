@@ -2,9 +2,11 @@
 
 Research baseline: **Fishing Lab v0.10.22**, commit `d57ee86fea499c02b065d5a17eae60fffbb5724a`. Reviewed 28 November 2026.
 
+**Implementation update — v0.11.0:** complementary captures, card powers, card/event/sequence scoring, turn direction and the main four-player Seep profile are now implemented. Escoba, Basra, Pâsur, Cicera and six Scopa variants use these additions. See [the release implementation notes](rules-expansion-v0.11.md) for the selected variants and boundaries. The sections below preserve the research baseline; their gap descriptions are not the current release inventory.
+
 The most valuable expansion is to complete **Seep**, followed by the distinct building systems in **Zwicker** and **African Casino**, the multi-card captures of **Hungarian Kaszinó**, and the duplicate-card tactics of **Mulle**. These develop the building, planning and hand-management aspects of Cassino. Smaller scoring and capture extensions can unlock several other families alongside that work.
 
-This is a research and implementation roadmap. It does not enable new rules. The current catalog contains **73 entries: 25 playable profiles and 48 previews**. Those figures were checked against both catalog status and `validateRules(rulesFor(id)).playable`. A preview name identifies a research target; a playable preset means that its selected implementation passes configuration validation, not that every regional tradition has been reproduced.
+This is a research and implementation roadmap. The baseline catalog contained **73 entries: 25 playable profiles and 48 previews**. Those figures were checked against both catalog status and `validateRules(rulesFor(id)).playable` at the baseline commit. A preview name identifies a research target; a playable preset means that its selected implementation passes configuration validation, not that every regional tradition has been reproduced.
 
 ## 1. What the engine already supports
 

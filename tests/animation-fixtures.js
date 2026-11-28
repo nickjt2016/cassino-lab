@@ -14,6 +14,9 @@
       audit.frameRequest=null;
     },
     state: () => ({phase:game.phase,turn:game.turn,busy,dealing,turnInMotion,modal,motionGeneration,
+      profile:game.rules.name,opening:game.opening?{stage:game.opening.stage,bid:game.opening.bid}:null,
+      handCounts:game.players.map(p=>p.hand.length),stockCount:game.stock.length,tableCount:game.table.length,
+      invariantError:audit.name?.startsWith('profile-')?E.checkInvariants(game):null,
       flights:document.querySelectorAll('.card-flight').length,dialogIdentity:(()=>{const n=app.querySelector('.overlay');if(!n)return null;return n._auditIdentity||(n._auditIdentity=++audit.dialogCounter);})(),hidden:[...app.querySelectorAll('.playing-card')].filter(n=>n.style.visibility==='hidden').length}),
     setup(name='table-gap') {
       audit.stopSampling();audit.paused=false;audit.error=null;
@@ -96,6 +99,21 @@
         dealing=busy=false;audit.done=true;render();report();
       });
     },
+    profile(id,settingsOnly=false) {
+      audit.stopSampling();audit.paused=false;audit.error=null;audit.name='profile-'+id;audit.samples=[];audit.before=[];audit.done=false;
+      cancelMotion();if(pendingBot!==null){clearTimeout(pendingBot);pendingBot=null;}
+      app.innerHTML='';prefs={...prefs,animations:true,sound:false,undo:true,handSort:'dealt',cpuPlaytest:{}};toast='';
+      if(settingsOnly){
+        screen='home';busy=false;dealing=false;turnInMotion=false;modal='';render();openSettings('newgame');selectVariation(id);audit.done=true;return;
+      }
+      let seed=13079;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+      game=E.newMatch(E.rulesFor(id),random);checkpoint=null;screen='game';modal='';busy=dealing=true;turnInMotion=false;lastMotion='deal';resetSelection();collectDeal();render();
+      const generation=motionGeneration,startedGame=game;
+      dealAnimation.then(()=>{
+        if(generation!==motionGeneration||game!==startedGame)return;
+        busy=dealing=false;audit.done=true;render();report();if(game.turn!==0)botTurn();
+      });
+    },
     modal() {modal=modal?'':'menu';render('overlay');},
     redraw() {render();},
     undo() {audit.stopSampling();audit.paused=false;undo();audit.done=true;},
@@ -131,6 +149,8 @@
     audit.commandSerial++;audit.lastCommand=command;
     try{
       if(command==='setup')audit.setup(value);
+      else if(command==='profile')audit.profile(value);
+      else if(command==='profile-settings')audit.profile(value,true);
       else if(command==='run-paused'){audit.run();audit.pause();}
       else if(command==='seek')audit.seek(Number(value));
       else if(command==='inspect'){/* Report the current state below. */}

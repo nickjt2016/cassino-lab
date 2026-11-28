@@ -6,7 +6,15 @@ A single-player browser card game based on classic **Cassino**, designed as the 
 
 Once GitHub Pages is enabled, open **https://nickjt2016.github.io/cassino-lab/** on Android, desktop, or another modern browser. This is a hosted browser app: updates to `index.html` will be published at the same URL.
 
-Current release: **v0.10.23**. Play configurable fishing-card games against CPUs with two to six seats and supported team arrangements. Includes responsive physical-card animations, named custom variants, an embedded soundboard, offline saves and automatic updates at the main menu.
+Current release: **v0.11.0**. Play configurable fishing-card games against CPUs with two to six seats and supported team arrangements. Includes Seep, Escoba, Basra, Pâsur and Cicera, configurable capture/scoring rules, responsive card animations, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu.
+
+## v0.11.0 — expanded fishing rules
+
+Choose **New Game → Game variation** to play the completed four-player, 100-point Seep profile, Escoba, Egyptian Basra, Pâsur, Cicera, or six new Scopa variants. Seep has its opening bid and constrained first play, shared houses and score-difference settlement. Pâsur exposes a legal **Claim win** action, including while a computer is preparing its turn.
+
+Custom rules now include complementary capture totals, named clearing powers, card-point overrides (including zero and penalties), same-suit/large/previous-card capture bonuses, suit sequences, complete-suit victories, conditional sweeps and turn direction. The setup validator explains unsupported combinations. The in-game **Current rules** page describes the active configuration.
+
+See [the rule implementation notes](docs/rules-expansion-v0.11.md) for selected variants, rule fields, source links and remaining larger mechanics. The visual redesign is a separate future task.
 
 ## One-time GitHub Pages setup
 

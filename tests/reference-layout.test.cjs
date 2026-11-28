@@ -30,7 +30,7 @@ test('Reference-style build animation shows real card layers and final owner/val
 });
 
 test('Legal moves remain contextual; capture cards gather before moving as a stack',()=>{
-  assert.match(app,/active && pickedCard && visibleActionCount/);
+  assert.match(app,/selectable && pickedCard && visibleActionCount/);
   assert.match(app,/captureTrack\(entry,frontPositions\[i\]/);
   assert.match(app,/const stack=ghosts\.map/);
   assert.match(app,/await flipComputerCard\(\)/);
@@ -50,7 +50,8 @@ test('In-game settings is simplified and Exit to menu is the final footer action
  const render=new Function('prefs','busy','dealing','turnInMotion',source+'return renderMenu;')({sound:true,undo:true},false,false,false);
  const html=render();
  assert.match(html,/<h2>Settings<\/h2>/);
- assert.doesNotMatch(html,/Single-player|Hand 1|Classic Casino|data-action="(?:rules|settings|toggle-animations)"/i);
+ assert.doesNotMatch(html,/Single-player|Hand 1|Classic Casino|data-action="(?:settings|toggle-animations)"/i);
+ assert.match(html,/data-action="rules"[^>]*>[\s\S]*?Current rules/);
  assert.match(html,/data-action="new-match"[^>]*>[\s\S]*?Restart game/);
  assert.match(html,/<div class="dialog-actions"><button data-action="home" class="action-btn primary">Exit to menu<\/button><\/div>$/);
  assert.doesNotMatch(app,/data-action="rules" class="launch-tile"/);

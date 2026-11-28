@@ -11,6 +11,8 @@
     const [width,height]=event.target.value.split('x');frame.style.width=width+'px';frame.style.height=height+'px';
   });
   document.getElementById('setup').onclick=()=>command('setup',document.getElementById('scenario').value);
+  document.getElementById('start-profile').onclick=()=>command('profile',document.getElementById('profile').value);
+  document.getElementById('profile-settings').onclick=()=>command('profile-settings',document.getElementById('profile').value);
   for(const name of ['run','run-paused','deal','resume','finish','modal','redraw','undo','inspect'])document.getElementById(name).onclick=()=>command(name);
   for(const button of document.querySelectorAll('[data-time]'))button.onclick=()=>command('seek',Number(button.dataset.time));
   try{
