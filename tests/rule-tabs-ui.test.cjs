@@ -1,14 +1,14 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const E=require('../src/engine.js'),source=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
 const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)+from.length));
-const tabKeys=['players','deal','values','capture','build','turn','score','lab'];
+const tabKeys=['players','deal','bidding','values','capture','build','turn','score','lab','troubleshooting'];
 function harness(){
   const markup=section('  const SETTING_INFO = {','  function renderMenu()');
   const state=section('  function openSettings(',"  app.addEventListener('change'");
   const h=new Function('E',`
     let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;
     let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';
-    const app={querySelector:()=>null},render=()=>{},escapeHtml=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     ${markup}${state}
     return {open:openSettings,choose:selectVariation,set:updateDraftSetting,tab:selectRulesTab,html:renderSettings,
       rules:()=>JSON.parse(JSON.stringify(draft)),effective:effectiveDraftRules,input:settingControlValue,issues:()=>{rulesIssuesOpen=true;}};
@@ -47,7 +47,7 @@ test('Each category displays one linked active panel and switching preserves edi
   const h=harness();h.set('handSize',6);h.set('winningScore',31);const draft=h.rules();
   for(const key of tabKeys){
     h.tab(key);const html=h.html(),panels=panelTags(html);
-    assert.equal(panels.length,8);assert.equal(panels.filter(tag=>!(/\bhidden\b/.test(tag))).length,1);
+    assert.equal(panels.length,tabKeys.length);assert.equal(panels.filter(tag=>!(/\bhidden\b/.test(tag))).length,1);
     assert.match(panels.find(tag=>tag.includes('id="rules-area-'+key+'"')),new RegExp('aria-labelledby="rules-tab-'+key+'"'));
     assert.doesNotMatch(panels.find(tag=>tag.includes('id="rules-area-'+key+'"')),/\bhidden\b/);
     for(const other of tabKeys){
@@ -57,7 +57,7 @@ test('Each category displays one linked active panel and switching preserves edi
     }
     assert.deepEqual(h.rules(),draft);
   }
-  h.tab('not-a-category');assert.match(tab(h.html(),'lab'),/aria-selected="true"/);
+  h.tab('not-a-category');assert.match(tab(h.html(),'troubleshooting'),/aria-selected="true"/);
 });
 
 test('Italian face values flag the actual value and deck controls on both tabs and clear on repair',()=>{
@@ -104,11 +104,11 @@ test('Advisory build obligations still warn in red but permit starting a game',(
   h.set('buildObligation',true);html=h.html();assertTabsWarn(html,[]);assert.equal(blocked(html),false);
 });
 
-test('Seep conflicts mark aliased ace and independent-build controls, plus the variation picker',()=>{
+test('Seep conflicts mark aliased ace and independent-build controls, plus the bidding control',()=>{
   const h=harness();h.choose('seep');h.set('aceMode',14);h.set('independentBuilds','1');const html=h.html();
-  assertFieldWarning(html,'aceMode');assertFieldWarning(html,'independentBuilds');assertFieldWarning(html,'preset');
+  assertFieldWarning(html,'aceMode');assertFieldWarning(html,'independentBuilds');assertFieldWarning(html,'biddingMode');
   assert.equal(blocked(html),true);
-  for(const key of ['values','build'])assert.ok(warnedTabs(html).includes(key));
+  for(const key of ['values','build','bidding'])assert.ok(warnedTabs(html).includes(key));
 });
 
 test('Tabs do not duplicate rule controls or DOM IDs, including custom editors',()=>{
@@ -125,19 +125,23 @@ test('Tabs do not duplicate rule controls or DOM IDs, including custom editors',
 
 test('Combined-hand and exposed-pile conflicts highlight both new options and their containing tabs',()=>{
   const h=harness();h.set('multiHandCapture',true);let html=h.html();
-  assertTabsWarn(html,['capture','turn']);assertFieldWarning(html,'multiHandCapture');assertFieldWarning(html,'handCardsPerTurn');assert.ok(blocked(html));
-  h.set('handCardsPerTurn','multiple');html=h.html();assert.equal(blocked(html),false);
+  assert.equal(h.rules().handCardsPerTurn,'multiple');assertTabsWarn(html,[]);assert.equal(blocked(html),false);
+  h.set('actionsPerTurn','multiple');html=h.html();
+  assertTabsWarn(html,['capture','turn']);assertFieldWarning(html,'multiHandCapture');assertFieldWarning(html,'actionsPerTurn');assert.ok(blocked(html));
+  h.set('actionsPerTurn','single');html=h.html();assertTabsWarn(html,[]);assert.equal(blocked(html),false);
   h.choose('classic');h.set('pileAccess','capture');html=h.html();
   assertTabsWarn(html,['capture','build']);assertFieldWarning(html,'pileAccess');assertFieldWarning(html,'africanRules');assert.ok(blocked(html));
   h.set('pileAccess','none');assert.equal(blocked(h.html()),false);
 });
 
 test('Every new mechanic has a real control in its declared category, and named unusual values remain selected',()=>{
-  const h=harness(),html=h.html();
+  const h=harness();h.set('matchLengthMode','rounds');const html=h.html();
+  const consolidated={rankCaptureCount:['capture','rankCapturePolicy'],allMatchingFaces:['capture','rankCapturePolicy'],handCardsPerTurn:['capture','multiHandCapture'],dealsPerPlayer:['score','matchLengthCount'],seepVariant:['bidding','seepVariant']};
   for(const option of [...(E.BUILDING_RULE_OPTIONS||[]),...(E.CAPTURE_RULE_OPTIONS||[]),...(E.PROFILE_RULE_OPTIONS||[])]){
     if(option.key==='scoreProfile')continue;
-    const panel=element(html,'section','id','rules-area-'+option.tab);
-    assert.match(panel,new RegExp('data-setting="'+option.key+'"'),option.key+' is editable in '+option.tab);
+    const [category,key]=consolidated[option.key]||[option.tab,option.key];
+    const panel=element(html,'section','id','rules-area-'+category);
+    assert.match(panel,new RegExp('data-setting="'+key+'"'),option.key+' is editable through '+key+' in '+category);
   }
   h.choose('zwicker');let chosen=h.html();
   assert.match(row(chosen,'faceMode'),/<option value="zwicker" selected/);

@@ -45,15 +45,23 @@ test('Unified setup and exit confirmation are preserved',()=>{
   assert.match(app,/function exitGameToMenu\(\)/);
 });
 
-test('In-game settings is simplified and Exit to menu is the final footer action',()=>{
+test('General and Troubleshooting settings retain Exit to menu as the final footer action',()=>{
  const source=app.slice(app.indexOf('  function renderCpuPlaytestOptions()'),app.indexOf('  function renderRules()'));
- const render=new Function('prefs','busy','dealing','turnInMotion',source+'return renderMenu;')({sound:true,undo:true},false,false,false);
- const html=render();
+ const render=new Function('prefs','busy','dealing','turnInMotion','menuSection',source+'return renderMenu();');
+ const html=render({sound:true,undo:true},false,false,false,'general');
  assert.match(html,/<h2>Settings<\/h2>/);
  assert.doesNotMatch(html,/Single-player|Hand 1|Classic Casino|data-action="(?:settings|toggle-animations)"/i);
  assert.match(html,/data-action="rules"[^>]*>[\s\S]*?Current rules/);
  assert.match(html,/data-action="new-match"[^>]*>[\s\S]*?Restart game/);
  assert.match(html,/<div class="dialog-actions"><button data-action="home" class="action-btn primary">Exit to menu<\/button><\/div>$/);
+ assert.match(html,/<section id="menu-area-troubleshooting"[^>]* hidden>/);
+ assert.match(html,/id="menu-tab-general"[^>]*aria-selected="true"/);
+ const troubleshooting=render({sound:true,undo:true,cpuPlaytest:{noCapture:true}},false,false,false,'troubleshooting');
+ assert.match(troubleshooting,/<section id="menu-area-general"[^>]* hidden>/);
+ assert.match(troubleshooting,/id="menu-tab-troubleshooting"[^>]*aria-selected="true"/);
+ const tools=troubleshooting.slice(troubleshooting.indexOf('<section id="menu-area-troubleshooting"'));
+ assert.match(tools,/data-action="toggle-cpu-playtest" data-key="noCapture" aria-pressed="true"/);
+ assert.match(tools,/<div class="dialog-actions"><button data-action="home" class="action-btn primary">Exit to menu<\/button><\/div>$/);
  assert.doesNotMatch(app,/data-action="rules" class="launch-tile"/);
  assert.match(app,/action === 'toggle-animations' && screen === 'home'/);
  assert.match(app,/action === 'settings' && screen === 'home'/);

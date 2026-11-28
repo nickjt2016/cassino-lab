@@ -1913,6 +1913,9 @@
     if(!Object.hasOwn(input,'dealMode')) r.dealMode=r.drawMode?'draw':'batch';
     if(r.dealMode==='batch'&&r.drawMode) r.dealMode='draw';
     r.drawMode=r.dealMode==='draw';
+    // Hungarian uses the same secured-point claim as Cassino; its target and
+    // other mechanics are separate rules. Keep old saved variants compatible.
+    if(r.claimRule==='hungarian')r.claimRule='cassino';
     // Preserve the composition of existing Italian 40-card presets and saves.
     // New deckMode='40' means A–10, not the old Italian pack.
     if(r.deckMode==='legacy'||r.deckMode==null){

@@ -72,7 +72,8 @@ test('Temporary settings are independent toggles and expose recovery when a CPU 
  assert.match(html,/CPU playtesting \(temporary\)/);
  for(const key of ['noCapture','noBuild','noMultiBuild'])assert.match(html,new RegExp('data-key="'+key+'"'));
  assert.match(html,/data-key="noMultiBuild" aria-pressed="true"/);
- assert.match(app,/renderAllRules\(\)\+renderCpuPlaytestOptions\(\)/);
+ // Placement is exercised through rendered setup and in-game panels in
+ // setup-rule-consolidation.test.cjs; these preferences belong to Troubleshooting.
  assert.match(app,/prefs\.cpuPlaytest=\{\.\.\.prefs\.cpuPlaytest,\[key\]:!prefs\.cpuPlaytest\?\.\[key\]\}/);
  assert.match(app,/if\(screen==='game'&&!busy&&game\.phase==='playing'&&game\.turn!==0\)\{toast='';botTurn\(\);\}/);
 });

@@ -32,9 +32,25 @@ test('Human and computer replacement draws preserve current table IDs',()=>{
 });
 
 test('Rules toggles keep mounted dialog and scroll position',()=>{
-  assert.match(app,/app\.querySelector\('\.overlay \.dialog\[aria-label="settings"\]'\)/);
-  assert.match(app,/existingSettings\.innerHTML = renderSettings\(\)/);
-  assert.match(app,/restoreVariationsScroll\(\)/);
+  const section=(from,to)=>app.slice(app.indexOf(from),app.indexOf(to,app.indexOf(from)+from.length));
+  const area={scrollTop:133,scrollHeight:1000,clientHeight:300,querySelector:()=>null};
+  const deck={scrollTop:41};let updates=0;
+  const panel={querySelector:selector=>selector==='.deck-checklist-scroll'?deck:null,
+    set innerHTML(_){assert.fail('Editing settings must not replace the mounted dialog contents');}};
+  const host={querySelector:selector=>selector==='.variations-content'?area:selector==='.overlay .dialog[aria-label="settings"]'?panel:null,
+    set innerHTML(_){assert.fail('Editing settings must not replace the application');}};
+  const reconcile=(node,markup)=>{
+    assert.equal(node,panel);assert.equal(markup,'updated rules');updates++;
+    // Restoration also has to survive a layout-induced scroll clamp while
+    // dependent controls are reconciled.
+    area.scrollTop=0;deck.scrollTop=0;
+  };
+  const code=section('  function rememberVariationsScroll()','  function syncSelection(')+section("  function render(mode = 'full')",'  const SETTING_INFO');
+  const render=new Function('app','syncDialogContent','renderSettings',
+    "let modal='settings',screen='home',variationsScrollTop=0,deckChecklistScroll=0;"+code+'return render;')(host,reconcile,()=>'updated rules');
+  render('overlay');assert.equal(updates,1);assert.equal(area.scrollTop,133);assert.equal(deck.scrollTop,41);
+  area.scrollTop=211;deck.scrollTop=73;render('overlay');
+  assert.equal(updates,2);assert.equal(area.scrollTop,211);assert.equal(deck.scrollTop,73);
 });
 
 test('Four card slots fit a row and the build label covers the front card',()=>{

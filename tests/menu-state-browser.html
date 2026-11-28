@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Fishing Lab — menu state checks</title>
+  <style>
+    body{margin:16px;background:#172320;color:#f5f6ee;font:14px/1.45 system-ui,sans-serif;display:flex;align-items:flex-start;gap:20px}
+    aside{width:360px;flex:none}h1{font-size:23px;margin:0 0 10px}p{margin:8px 0;color:#d0dccd}
+    button,select{font:inherit;padding:9px 12px;border:0;border-radius:6px;background:#f3e8cc;color:#173d2f}
+    button{cursor:pointer}label{display:block;margin:14px 0}button:disabled{opacity:.5;cursor:wait}
+    iframe{border:1px solid #c5b16a;width:390px;height:844px;flex:none;background:#006b09}
+    #status{padding:10px;border-radius:6px;background:#233d31;font-weight:700}
+    #status[data-result="fail"]{background:#762e2e}#status[data-result="pass"]{background:#1d5b3d}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,monospace;max-height:650px;overflow:auto;padding:12px;background:#0e1c16;border-radius:6px}
+  </style>
+</head>
+<body>
+  <aside>
+    <h1>Menu state checks</h1>
+    <p>Real DOM checks of tab switching, editing, validation, and background redraws. The sandboxed game cannot read or overwrite a saved match.</p>
+    <label>Viewport <select id="size"><option>390x844</option><option>320x568</option><option>360x640</option><option>844x390</option><option>1280x800</option></select></label>
+    <button type="button" id="run" disabled>Run checks</button>
+    <p id="status" role="status">Loading game source…</p>
+    <pre id="output" aria-live="polite"></pre>
+  </aside>
+  <iframe id="game" title="Isolated menu regression checks" sandbox="allow-scripts"></iframe>
+  <script src="menu-state-browser.js"></script>
+</body>
+</html>

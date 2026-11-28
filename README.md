@@ -6,7 +6,17 @@ A single-player browser card game based on classic **Cassino**, designed as the 
 
 Once GitHub Pages is enabled, open **https://nickjt2016.github.io/cassino-lab/** on Android, desktop, or another modern browser. This is a hosted browser app: updates to `index.html` will be published at the same URL.
 
-Current release: **v0.12.0**. Choose from 83 playable, source-specific fishing-game profiles against CPUs, or configure the shared mechanics in Custom rules. The editor has eight category tabs, red conflict markers, remembered last-played variations, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu.
+Current release: **v0.12.1**. Choose from 83 playable, source-specific fishing-game profiles against CPUs, or configure the shared mechanics in Custom rules. The editor has ten category tabs, red conflict markers, remembered last-played variations, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu.
+
+## v0.12.1 — stable menus and clearer rule controls
+
+CPU playtesting now lives in **Troubleshooting**, both in Game Setup and in the in-game Settings tabs. **Bidding** has its own setup tab with the Seep opening protocol, tradition and opening sequence. Generic dealing and house limits remain in their relevant categories, with linked conflict warnings.
+
+Mounted menu controls now update in place. Selecting a rule, editing a number or receiving a background board update keeps the menu, focus and scroll containers intact. Tabs retain their selected state; repeated taps on the selected tab do not jump to the top. Rule explanations and temporary CPU preferences stay separate from saved game rules.
+
+The rule audit consolidates paired multi-hand capture settings, rank-only capture counts, and competing match-length settings. The duplicate Hungarian victory-claim name loads as the same canonical target-claim rule. Fixed sweep points and final-sweep exclusions become inactive when another rule already determines them, while preserving the stored preference. See [the rule-control audit](docs/rule-options-audit-v0.12.1.md) for equivalence decisions and deliberately separate mechanics.
+
+Release verification: **575 automated tests passed**, plus **12 browser interaction checks at each of five viewport sizes** (320×568, 360×640, 390×844, 844×390 and 1280×800). The browser checks cover scroll, focus, control identity, numeric-edit/tab clicks, CPU preferences and background board updates. All 83 playable presets retain their effective rules.
 
 ## v0.12.0 — playable fishing families and reusable mechanics
 

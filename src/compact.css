@@ -1640,7 +1640,7 @@ html,body,#app{background:#005d0b;color:#fff}
 }
 
 /* v0.11.1 — tabbed rule categories and linked conflict highlights. */
-.rules-tabbed{--rules-tabs-offset:138px;min-width:0}
+.rules-tabbed{--rules-tabs-offset:200px;min-width:0}
 .rules-tabs{
   position:sticky;top:0;z-index:2;display:grid;
   grid-template-columns:repeat(4,minmax(0,1fr));gap:7px 6px;
@@ -1654,9 +1654,9 @@ html,body,#app{background:#005d0b;color:#fff}
   font:650 14px/1.25 system-ui,sans-serif;text-align:center;white-space:normal;
   touch-action:manipulation;
 }
-.rules-tab>span:not(.rule-conflict-icon){min-width:0;overflow-wrap:normal}
+.rules-tab>span:not(.rule-conflict-icon){min-width:0;overflow-wrap:anywhere}
 .rules-tab.selected{background:#195b40;border-color:#195b40;color:#fffaf0;box-shadow:inset 0 -3px 0 #103e2c}
-.rules-tabbed .rules-page-section{min-width:0;scroll-margin-top:var(--rules-tabs-offset)}
+.rules-tabbed .rules-page-section{min-width:0;min-height:var(--rules-panel-min-height,0px);scroll-margin-top:var(--rules-tabs-offset)}
 .rules-tabbed .rules-page-section[hidden]{display:none!important}
 .rules-tabbed .rules-setting{scroll-margin-top:var(--rules-tabs-offset)}
 .rule-conflict-icon{
@@ -1706,6 +1706,14 @@ html,body,#app{background:#005d0b;color:#fff}
   outline:3px solid #22516d;outline-offset:2px;
 }
 .rules-tabs .rules-tab:focus-visible{z-index:1}
+.dialog-content{overflow-anchor:none;scroll-behavior:auto;overscroll-behavior:contain}
+#rules-tab-lab,#rules-tab-troubleshooting{grid-column:span 2}
+.menu-tabs{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:3px 0 10px;background:var(--cream,#f9f5e9)}
+.menu-tab-panel{min-width:0;display:grid;gap:8px;align-content:start}
+.menu-tab-panel[hidden]{display:none!important}
+.menu-tab-panel .cpu-playtest-options{margin-top:0}
+.bidding-summary{padding:12px 14px;border:1px solid #d9ceb4;border-radius:9px;background:#fffaf1;font:400 14px/1.5 system-ui,sans-serif;color:#514b3b}
+.bidding-summary h4{margin:0 0 8px;font-size:15px}.bidding-summary ol{padding-left:21px;margin:0}.bidding-summary li+li{margin-top:7px}.bidding-summary p{margin:12px 0 0}
 .preset-picker select{
   appearance:none;-webkit-appearance:none;min-height:48px;font-size:16px;
   padding-inline:12px 40px;
@@ -1721,7 +1729,7 @@ html,body,#app{background:#005d0b;color:#fff}
   .rules-tab{font-size:13px;padding-inline:3px}
 }
 @media(orientation:landscape) and (max-height:450px){
-  .rules-tabbed{--rules-tabs-offset:126px}
+  .rules-tabbed{--rules-tabs-offset:182px}
   .rules-tabs{padding-block:7px 8px;margin-bottom:8px;row-gap:6px}
   .rules-tab{min-height:48px;padding-block:6px}
 }

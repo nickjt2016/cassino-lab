@@ -7,17 +7,18 @@ function harness(saved=null,current=E.rulesFor()){
 }
 const make=()=>{const h=harness();h.open('newgame');return h;};
 const blocked=h=>/data-action="apply-settings"[^>]*disabled/.test(h.html());
-test('One dropdown includes all studied games, eight rule tabs have no duplicate settings',()=>{
+test('One dropdown includes all studied games, ten rule tabs have no duplicate settings',()=>{
  const h=make(),html=h.html();
+ const tabs=['players','deal','bidding','values','capture','build','turn','score','lab','troubleshooting'];
  assert.equal((html.match(/data-setting="preset"/g)||[]).length,1);
  assert.equal((html.match(/data-action="setup-difficulty"/g)||[]).length,4);
  assert.equal((html.match(/data-action="apply-settings"/g)||[]).length,1);
- assert.equal((html.match(/role="tab"/g)||[]).length,8);
- assert.equal((html.match(/role="tabpanel"/g)||[]).length,8);
+ assert.equal((html.match(/role="tab"/g)||[]).length,tabs.length);
+ assert.equal((html.match(/role="tabpanel"/g)||[]).length,tabs.length);
  assert.equal((html.match(/aria-selected="true"/g)||[]).length,1);
- for(const k of ['handSize','initialTableSize','winningScore','forcedCapture','builds','faceMode','scoreMode'])assert.equal((html.match(new RegExp('data-setting="'+k+'"','g'))||[]).length,1,k);
+ for(const k of ['handSize','initialTableSize','winningScore','forcedCapture','builds','faceMode','scoreMode','biddingMode','seepVariant'])assert.equal((html.match(new RegExp('data-setting="'+k+'"','g'))||[]).length,1,k);
  for(const p of E.PRESET_CATALOG)assert.ok(html.includes('value="'+p.id+'"'),p.name);
- assert.equal((html.match(/data-action="rules-tab"/g)||[]).length,8);
+ assert.deepEqual([...html.matchAll(/data-action="rules-tab" data-value="([^"]+)"/g)].map(match=>match[1]),tabs);
 });
 test('Each CPU level has an actual policy description',()=>{
  const h=make();h.info();for(const [,title,desc] of E.DIFFICULTY_INFO){assert.ok(h.html().includes(title));assert.ok(h.html().includes(desc));}

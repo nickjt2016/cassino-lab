@@ -37,13 +37,18 @@ test('Selection updates existing hand/build faces and leaves the board mounted',
 test('Dialog changes preserve the live board and existing modal shell',()=>{
   const actions={querySelector:()=>({})};
   const shell={classList:{toggle(){}},querySelector:s=>s==='.header-actions'?actions:null};
-  const panel={innerHTML:'old',setAttribute(k,v){this.label=v;}};
-  let removed=0,inserted=0;
+  const panel={label:'Settings',innerHTML:'old',setAttribute(k,v){this.label=v;},getAttribute(){return this.label;}};
+  let removed=0,inserted=0;const reconciled=[];
   const overlay={querySelector:()=>panel,remove(){removed++;}};
   const host={querySelector:s=>s==='.shell'?shell:overlay,insertAdjacentHTML(){inserted++;}};
-  const api=new Function('app','document',section('  function syncGameOverlay(','  function render(mode')+
-    "\nlet modal='menu',prefs={undo:true,animations:true};const cardLayoutPreference=()=> 'multiRow';const renderDialogBody=()=>'<p>menu</p>',restoreVariationsScroll=()=>{};return {sync:syncGameOverlay,close:()=>modal=''};")(host,{});
-  assert.ok(api.sync());assert.equal(panel.label,'Settings');assert.equal(panel.innerHTML,'<p>menu</p>');assert.equal(inserted,0);
+  const reconcile=(node,markup)=>{assert.equal(node,panel);reconciled.push(markup);};
+  const api=new Function('app','document','syncDialogContent',section('  function syncGameOverlay(','  function render(mode')+
+    "\nlet modal='menu',prefs={undo:true,animations:true};const cardLayoutPreference=()=> 'multiRow';const renderDialogBody=()=>'<p>'+modal+'</p>',restoreVariationsScroll=()=>{};return {sync:syncGameOverlay,show:value=>modal=value,close:()=>modal=''};")(host,{},reconcile);
+  assert.ok(api.sync());assert.equal(panel.label,'Settings');assert.deepEqual(reconciled,['<p>menu</p>']);assert.equal(panel.innerHTML,'old');assert.equal(inserted,0);
+  // Same-modal edits reconcile their controls. A deliberate dialog change
+  // replaces its content while retaining the existing overlay and shell.
+  api.show('rules');assert.ok(api.sync());assert.equal(panel.label,'rules');assert.equal(panel.innerHTML,'<p>rules</p>');
+  assert.equal(reconciled.length,1);assert.equal(inserted,0);
   api.close();assert.ok(api.sync());assert.equal(removed,1);
 });
 test('Duplicate saves are skipped, but every committed move and undo checkpoint are saved',()=>{
