@@ -98,3 +98,13 @@ test('Out-of-turn claim cancels pending CPU work and records an undo checkpoint'
   assert.equal(result.game.phase,'gameOver');assert.equal(result.cancelled,1);assert.equal(result.cleared,1);assert.equal(result.completed,1);
   assert.equal(JSON.parse(result.checkpoint).turn,1);assert.equal(JSON.parse(result.checkpoint).phase,'playing');
 });
+
+
+test('Losing incorrect claims are reachable only when the explicit penalty option is enabled',()=>{
+ const game=E.newMatch(E.rulesFor('twentyOne'));game.turn=1;
+ assert.equal(E.claimStatus(game,0).ok,false);
+ const ui=turnUI(game);assert.match(ui.controls(false),/Claim win · incorrect claim loses/);
+ assert.equal(E.validateAction(game,{kind:'claim',playerIndex:0}).ok,true);
+ game.rules.claimFailure='reject';assert.doesNotMatch(ui.controls(false),/data-action="claim"/);
+ game.rules.claimFailure='lose';ui.animate(true);assert.doesNotMatch(ui.controls(false),/data-action="claim"/);
+});

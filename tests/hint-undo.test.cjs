@@ -30,9 +30,10 @@ function oracle(state){
 }
 function harness(state,choose=null){
   return new Function('E','game',`
-    let pickedCard=null,pickedTable=new Set(),hintIterator=null,toast='',renders=0;
+    let pickedCard=null,pickedHand=new Set(),pickedPile=null,pickedTable=new Set(),hintIterator=null,hintAction=null,extraMoves=[],toast='',renders=0;
     let prefs={undo:true},checkpoint='saved';
     const isHumanTurn=()=>game.phase==='playing'&&game.turn===0;
+    const me=()=>game.players[0];
     const escapeHtml=String,render=()=>renders++;
     ${slice('  function actionButton(', '  function renderHome(')}
     ${slice('  function resetSelection()', '  function botTurn()')}

@@ -23,9 +23,9 @@ test('Selection updates existing hand/build faces and leaves the board mounted',
   const controls={querySelector:()=>actions,remove(){removed++;}};
   const human={insertAdjacentHTML(){inserted++;}},stats={insertAdjacentHTML(){inserted++;}};
   const felt={querySelector:s=>({'.human-area':human,'.game-stats':stats,'.contextual-controls':controls})[s]||null,
-    querySelectorAll:()=>[hand,build,loose]};
-  const api=new Function('app','nodes',section('  function syncSelection(','  // Dialog-only interactions')+
-    "\nlet pickedCard='S7',pickedTable=new Set(['b1']),modal='',toast='',renderedActionMarkup='old';return {sync:syncSelection,clear:()=>{pickedCard=null;pickedTable.clear();}};")
+    querySelectorAll:s=>s.includes('captured-pile')?[]:[hand,build,loose]};
+  const api=new Function('app','nodes',section('  function handCardSelected(','  function selectHandCard(')+section('  function syncSelection(','  // Dialog-only interactions')+
+    "\nlet pickedCard='S7',pickedHand=new Set(),pickedPile=null,pickedTable=new Set(['b1']),modal='',toast='',renderedActionMarkup='old';return {sync:syncSelection,clear:()=>{pickedCard=null;pickedTable.clear();}};")
     ({querySelector:()=>felt},[hand,build,loose]);
   assert.ok(api.sync('<section/>','new'));
   assert.ok(hand.classes.has('selected'));assert.ok(build.faceClasses.has('card-selected'));
@@ -124,7 +124,7 @@ test('Only selection, not a sticky touch hover, controls card elevation',()=>{
   assert.match(css,/\.shell \.build-item\.selected\s*\{transform:translateY\(-6px\);/);
   const render=section('  function render(mode','  const SETTING_INFO');
   assert.match(render,/const oldLayout=mode!=='selection'&&motionAllowed\(\)\?layoutPositions\(\):null/);
-  assert.match(render,/if\(mode==='selection'&&syncSelection\(controlsMarkup,actionsMarkup\)\)return;/);
+  assert.match(render,/if\(mode==='selection'&&syncSelection\(controlsMarkup,actionsMarkup,mechanicsMarkup\)\)return;/);
 });
 
 test('Selected cards lift smoothly and the tap flash is confined to its existing card layer',()=>{
@@ -143,7 +143,8 @@ test('Loose table cards, hand cards and build buttons share the 190ms lift trans
  assert.match(css,/\.shell\.animations-on \.table-stage \.table-builds \.build-item\{\s*transition:transform 190ms/);
  assert.match(css,/\.shell \.build-item::after\{z-index:100\}/);
  const render=section('  function render(mode','  const SETTING_INFO');
- assert.match(render,/\.map\(e=>entryMarkup\(e,selectable\)\)/);
+ assert.match(render,/renderTableCards\(tableSelectable\)/);
+ assert.match(render,/\.map\(e=>entryMarkup\(e,tableSelectable\)\)/);
  assert.match(render,/const selectable=active&&game\.opening\?\.stage!=='bid'/);
  const entry=section('  function renderCard(','  function isHumanTurn()');
  const markup=new Function('E','game','pickedTable','escapeHtml','suitClass','prettyRank','prettySuit',entry+'return entryMarkup;')(E,{rules:E.rulesFor(),players:[{name:'You'},{name:'CPU'}]},new Set(['t1','b1']),String,()=>'',c=>c.rank,c=>c.suit);

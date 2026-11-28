@@ -7,15 +7,17 @@ function harness(saved=null,current=E.rulesFor()){
 }
 const make=()=>{const h=harness();h.open('newgame');return h;};
 const blocked=h=>/data-action="apply-settings"[^>]*disabled/.test(h.html());
-test('One dropdown includes all studied games, one rules page has no duplicate settings',()=>{
+test('One dropdown includes all studied games, eight rule tabs have no duplicate settings',()=>{
  const h=make(),html=h.html();
  assert.equal((html.match(/data-setting="preset"/g)||[]).length,1);
  assert.equal((html.match(/data-action="setup-difficulty"/g)||[]).length,4);
  assert.equal((html.match(/data-action="apply-settings"/g)||[]).length,1);
- assert.equal((html.match(/class="rules-page-section"/g)||[]).length,7);
+ assert.equal((html.match(/role="tab"/g)||[]).length,8);
+ assert.equal((html.match(/role="tabpanel"/g)||[]).length,8);
+ assert.equal((html.match(/aria-selected="true"/g)||[]).length,1);
  for(const k of ['handSize','initialTableSize','winningScore','forcedCapture','builds','faceMode','scoreMode'])assert.equal((html.match(new RegExp('data-setting="'+k+'"','g'))||[]).length,1,k);
  for(const p of E.PRESET_CATALOG)assert.ok(html.includes('value="'+p.id+'"'),p.name);
- assert.doesNotMatch(html,/data-action="rules-tab"/);
+ assert.equal((html.match(/data-action="rules-tab"/g)||[]).length,8);
 });
 test('Each CPU level has an actual policy description',()=>{
  const h=make();h.info();for(const [,title,desc] of E.DIFFICULTY_INFO){assert.ok(h.html().includes(title));assert.ok(h.html().includes(desc));}
@@ -25,7 +27,8 @@ test('All presets load; research previews cannot start or accidentally become Cu
  const h=make();for(const p of E.PRESET_CATALOG){h.choose(p.id);assert.deepEqual(h.rules(),E.rulesFor(p.id));assert.equal(blocked(h),p.status==='preview',p.name);}
  h.choose('suipi');assert.equal(h.rules().handSize,8);assert.equal(h.rules().matchDeals,2);
  h.choose('diloti');assert.equal(h.rules().scoreProfile,'diloti');assert.equal(h.rules().sweepPoints,10);
- h.choose('zwicker');assert.match(h.html(),/Research preview/);h.set('handSize',8);assert.equal(h.preset(),'zwicker');
+ h.choose('zwicker');assert.doesNotMatch(h.html(),/Research preview/);assert.equal(blocked(h),false);
+ h.choose('skwitz');assert.match(h.html(),/Research preview/);h.set('handSize',8);assert.equal(h.preset(),'skwitz');
 });
 test('Custom editing and dependency preferences remain functional',()=>{
  const h=make();h.difficulty('hard');h.choose('royal');h.set('handSize',8);h.set('winningScore',31);

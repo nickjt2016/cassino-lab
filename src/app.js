@@ -5,6 +5,8 @@
   if (!E) throw new Error('Cassino rules engine did not load.');
   const STORE = 'cassino-lab-v1';
   let game, checkpoint = null, pickedCard = null, pickedTable = new Set();
+  let pickedHand = new Set(), pickedPile = null, extraMoves = [], hintAction = null;
+  let captureOrderDraft = null;
   let toast = '', modal = '', busy = false, pendingBot = null;
   let draft = null, draftPreset = 'classic';
   let detailSetting = '';
@@ -12,7 +14,7 @@
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.11.0';
+  const APP_VERSION = '0.12.0';
   let availableUpdate = null;
   let updateReloading = false;
   let checkingForUpdate = false;
@@ -481,10 +483,13 @@
   }
   function takeMotionSnapshot(move, byComputer = false) {
     if (!motionAllowed() || !document.body || !app.querySelector) return null;
+    if(!['capture','trail','build','stockCapture','stockTrail','steal','pileCapture','pileBuild','tableBuild','laughSet','laughCaptureSet','papillonTriple'].includes(move.kind)&&!(move.kind==='handDeclare'&&move.bank))return null;
     const actor=game.turn;
-    const from = byComputer
+    const stockMove=move.kind==='stockCapture'||move.kind==='stockTrail';
+    const motionKind=['stockCapture','steal','pileCapture','laughSet','laughCaptureSet','papillonTriple'].includes(move.kind)||(move.kind==='handDeclare'&&move.bank)?'capture':move.kind==='stockTrail'?'trail':['pileBuild','tableBuild'].includes(move.kind)?'build':move.kind;
+    const from = stockMove?app.querySelector('.turn-stock .playing-card'):byComputer
       ? app.querySelector(game.players.length>2?'[data-cpu-seat="'+actor+'"] .card-back:last-child':'.opponent-hand .card-back:last-child')
-      : app.querySelector(`.hand-item[data-id="${move.cardId}"] .playing-card`);
+      : app.querySelector(`.hand-item[data-id="${move.cardId||move.cardIds?.[0]}"] .playing-card`);
     if (!from || !from.getBoundingClientRect) return null;
     const measured=new WeakMap();
     const rect = node => {
@@ -494,7 +499,7 @@
       measured.set(node,result);
       return result;
     };
-    const playerCard = game.players[actor].hand.find(c => c.id === move.cardId);
+    const playerCard = stockMove?game.stockCard:game.players[actor].hand.find(c => c.id === (move.cardId||move.cardIds?.[0]));
     if (!playerCard) return null;
     const tableNodes=[...app.querySelectorAll('[data-action="table"][data-id]')];
     const tableById=new Map(tableNodes.map(node=>[node.dataset.id,node]));
@@ -524,20 +529,48 @@
         }))
       };
     }).filter(Boolean);
+    const pileSeats=move.pilePlayers||(move.pilePlayer===undefined?[]:[move.pilePlayer]);
+    for(const seat of pileSeats){
+      const node=app.querySelector('[data-action="captured-pile"][data-player="'+seat+'"] .capture-pile-top');
+      if(!node)continue;
+      let cards=game.players[seat].captured.slice(-1);
+      if(!['pileBuild','pileCapture'].includes(move.kind)){
+        if(['whole','sequence'].includes(game.rules.capturePileRule))cards=game.players[seat].captured;
+        if(game.rules.capturePileRule==='topGroup'){
+          const ids=new Set(game.family?.captureSets?.[seat]?.at(-1)?.cardIds||[]);
+          cards=game.players[seat].captured.filter(card=>ids.has(card.id));
+        }
+        if(game.rules.capturePileRule==='rankRuns'){
+          const pile=game.players[seat].captured,rank=pile.at(-1)?.rank;let start=pile.length;
+          while(start&&pile[start-1].rank===rank)start--;
+          cards=pile.slice(start);
+        }
+      }
+      groupRects.push({rect:rect(node),html:node.innerHTML,cards:cards.map(card=>({id:card.id,rect:rect(node),html:game.family?.hiddenCapturedIds?.[seat]?.includes(card.id)?renderBack():renderCard(card)}))});
+    }
+    if(motionKind==='capture'&&game.rules.tableMode==='stack'&&game.hiddenTable?.length){
+      const node=app.querySelector('.central-pile-backs')||app.querySelector('.central-pile');
+      if(node)groupRects.push({rect:rect(node),html:renderBack(),cards:game.hiddenTable.map(entry=>({id:entry.card?.id||entry.id,rect:rect(node),html:renderBack()}))});
+    }
+    const extraPlayed=(move.cardIds||[]).filter(id=>id!==playerCard.id).map((id,index)=>{
+      const card=game.players[actor].hand.find(card=>card.id===id);
+      const node=byComputer?from:app.querySelector('.hand-item[data-id="'+id+'"] .playing-card');
+      return card&&node?{id,rect:rect(node),html:byComputer?renderCard(card,false,false,'hand'):node.outerHTML,handIndexScale:1}:null;
+    }).filter(Boolean);
     const selected = new Set(move.targetIds || []);
-    const lastCard=!game.stock.length&&game.players.every((p,i)=>p.hand.length===(i===game.turn?1:0));
+    const lastCard=!game.stock.length&&!game.stockCard&&game.players.every((p,i)=>p.hand.length===(i===game.turn?1+extraPlayed.length:0));
     const remainingCards = (lastCard?tableNodes:[])
-      .filter(node => move.kind !== 'capture' || !selected.has(node.dataset.id))
+      .filter(node => motionKind !== 'capture' || !selected.has(node.dataset.id))
       .flatMap(node => {
         const {visible,cardRect}=sourceFor(node);
         return [...visible.querySelectorAll('.playing-card[data-card-id]')].map(card=>({
           id:card.dataset.cardId,rect:cardRect(card),html:card.outerHTML
         }));
       });
-    const tableRects = move.kind==='capture'?[...app.querySelectorAll('.table-stage .playing-card,.table-stage .build-summary')].filter(node=>node.closest?.('.is-collapsed')?node.classList?.contains('build-summary'):!node.classList?.contains('build-summary')).map(rect):[];
-    const looseCardRects = move.kind==='capture'?[...app.querySelectorAll('.table-cards .playing-card')].map(rect):[];
+    const tableRects = motionKind==='capture'?[...app.querySelectorAll('.table-stage .playing-card,.table-stage .build-summary')].filter(node=>node.closest?.('.is-collapsed')?node.classList?.contains('build-summary'):!node.classList?.contains('build-summary')).map(rect):[];
+    const looseCardRects = motionKind==='capture'?[...app.querySelectorAll('.table-cards .playing-card')].map(rect):[];
     const handIndexScale=byComputer?1:Number(from.parentElement?.style?.getPropertyValue('--hand-index-scale'))||1;
-    return {kind:move.kind,byComputer,actor,tableRects,looseCardRects,played:{id:playerCard.id,rect:rect(from),html:byComputer?renderCard(playerCard):from.outerHTML,handIndexScale},groups:groupRects,remainingCards};
+    return {kind:motionKind,byComputer,stockMove,actor,tableRects,looseCardRects,played:{id:playerCard.id,rect:rect(from),html:byComputer?renderCard(playerCard,false,false,'hand'):from.outerHTML,handIndexScale},extraPlayed,groups:groupRects,remainingCards};
   }
   function playMotion(snapshot, after) {
     if (!snapshot || !motionAllowed() || !document.body || !app.querySelector) { after(); return; }
@@ -572,9 +605,10 @@
       ||snapshot.groups.find(group=>group.label&&group.cards?.length)) : null;
     const existingIds=new Set((existingBuild?.cards||[]).map(card=>card.id));
     const retainedAnchorId=existingBuild?.cards.at(-1)?.id;
-    const pieces = capture ? [snapshot.played, ...capturedCards] : individualBuild
-      ? [snapshot.played,...snapshot.groups.flatMap(group=>group.cards||[])]
-      : [snapshot.played, ...snapshot.groups];
+    const playedPieces=[snapshot.played,...(snapshot.extraPlayed||[])];
+    const pieces = capture ? [...playedPieces, ...capturedCards] : individualBuild
+      ? [...playedPieces,...snapshot.groups.flatMap(group=>group.cards||[])]
+      : [...playedPieces, ...snapshot.groups];
     const ghosts=pieces.map((piece,i) => {
       const ghost=document.createElement('div');
       ghost.className='card-flight'+(individualBuild&&piece.groupStart?' build-group-start':'');
@@ -761,11 +795,11 @@
         entry.ghost.getAnimations?.().forEach(animation=>animation.cancel());
       });
     };
-    const flipDuration=snapshot.byComputer?335:0;
+    const flipDuration=snapshot.byComputer&&!snapshot.stockMove?335:0;
     // Keep both faces mounted. Rotating two independently painted sides
     // avoids the innerHTML swap and repaint at the narrow midpoint.
     function flipComputerCard(){
-      if(!snapshot.byComputer)return Promise.resolve();
+      if(!snapshot.byComputer||snapshot.stockMove)return Promise.resolve();
       const ghost=ghosts[0].ghost;
       const face=ghost.querySelector(':scope > .playing-card');
       if(!face||!ghost.insertAdjacentHTML)return Promise.resolve();
@@ -1002,11 +1036,18 @@
     try { localStorage.setItem(CUSTOM_STORE, JSON.stringify(customRules)); } catch (_) {}
   }
   let persistedGame=null, persistedMove=-1, persistedCheckpoint, persistedPhase='',persistedOpening='';
+  function turnStateKey(state=game){
+    return JSON.stringify([state.turn,state.moveNumber,state.phase,state.round,state.log?.length,state.lastAction,
+      state.opening,state.stockCard?.id,state.family,state.buildingTurn,state.pluckUsed,state.buildSignals,
+      state.orangeWindow,state.profilePool,state.papillonForcedSpread,state.papillonCandidates,
+      state.players?.map(player=>[player.hand?.length,player.captured?.length,player.score,player.sweeps,
+        player.profilePoints,player.profileSweepPoints,player.declarationBlocked,player.declaredGroup,player.exposedCardIds])]);
+  }
   function persist() {
     hasSavedMatch = true;
     // Bids and victory claims change state without spending a hand card.
     // Save those boundaries too while still skipping animation-only writes.
-    const opening=game.opening?game.opening.stage+':'+game.opening.bid:'';
+    const opening=turnStateKey(game);
     if(persistedGame===game&&persistedMove===game.moveNumber&&persistedCheckpoint===checkpoint&&persistedPhase===game.phase&&persistedOpening===opening)return;
     try {
       localStorage.setItem(STORE,JSON.stringify({game,checkpoint}));
@@ -1019,10 +1060,12 @@
   function prettySuit(card) { return { S: '♠', H: '♥', D: '♦', C: '♣', X:'✦' }[card.suit]; }
   function prettyRank(card) { return card.suit==='X'?'Joker':(({1:'A',11:'J',12:'Q',13:'K'})[card.rank]||card.rank); }
   function suitClass(card) { return isRed(card) ? 'red' : 'black'; }
-  function renderCard(card, small = false, selected = false) {
+  function renderCard(card, small = false, selected = false, context='table') {
     const activeRules=typeof game!=='undefined'&&game?.rules;
-    const valueText=activeRules&&(activeRules.customizeCardValues||card.suit==='X')?(E.cardValues(card,activeRules).join(' / ')||'Rank'):card.suit==='X'?'15':'';
-    return `<span class="playing-card ${suitClass(card)} ${small ? 'mini' : ''} ${selected?'card-selected':''} ${card.rank === 10 ? 'ten-card' : ''} rank-${String(prettyRank(card)).toLowerCase()}" data-card-id="${card.id}" aria-label="${escapeHtml(E.cardName(card))}">
+    const values=activeRules?E.cardValues(card,activeRules,context):[];
+    const nonstandard=values.length>1||values.length===1&&values[0]!==card.rank;
+    const valueText=activeRules&&(activeRules.customizeCardValues||(activeRules.contextualValues&&activeRules.contextualValues!=='none')||card.suit==='X'||card.declaredValue!==undefined||nonstandard)?(values.join(' / ')||'Rank'):card.suit==='X'?'15':'';
+    return `<span class="playing-card ${suitClass(card)} ${small ? 'mini' : ''} ${selected?'card-selected':''} ${card.rank === 10 ? 'ten-card' : ''} rank-${String(prettyRank(card)).toLowerCase()}" data-card-id="${card.id}" aria-label="${escapeHtml(E.cardName(card)+(valueText?'; capture value '+valueText:''))}">
       <span class="card-corner"><b>${prettyRank(card)}</b><small>${prettySuit(card)}</small></span>
       <span class="card-big">${card.suit==='X'?'✦':prettyRank(card)}</span>${valueText?`<span class="card-assigned-values">${escapeHtml(valueText)}</span>`:''}</span>`;
   }
@@ -1364,10 +1407,126 @@
   }
   function isHumanTurn() { return handIsActive(); }
   function currentSelection() { return [...pickedTable]; }
+  function multipleHandSelection(){
+    return !!game.rules.multiHandCapture||game.rules.handCardsPerTurn==='multiple'||game.rules.handCardsPerTurn==='any';
+  }
+  function selectedHandIds(){
+    return pickedHand.size?[...pickedHand]:(pickedCard?[pickedCard]:[]);
+  }
+  function handCardSelected(id){return pickedHand.size?pickedHand.has(id):pickedCard===id;}
+  function selectHandCard(id){
+    if(multipleHandSelection()){
+      if(pickedHand.has(id))pickedHand.delete(id);else pickedHand.add(id);
+      pickedCard=pickedHand.values().next().value||null;
+    }else{
+      pickedCard=pickedCard===id?null:id;
+      pickedHand=new Set(pickedCard?[pickedCard]:[]);
+    }
+    hintAction=null;
+  }
+  function selectionAction(kind){
+    const ids=selectedHandIds();
+    return {kind,cardId:ids[0],...(ids.length>1?{cardIds:ids}:{}),targetIds:kind==='trail'?[]:currentSelection()};
+  }
   function actionReady(kind) {
     if (!isHumanTurn() || !pickedCard) return null;
-    const move = { kind, cardId: pickedCard, targetIds: kind === 'trail' ? [] : currentSelection() };
+    const move = selectionAction(kind);
     return E.validateAction(game, move);
+  }
+  function sameIds(left=[],right=[]){return left.length===right.length&&left.every(id=>right.includes(id));}
+  function moveIdentity(move){
+    const copy={...move};delete copy.label;delete copy.description;delete copy.priority;
+    return JSON.stringify(Object.keys(copy).sort().map(key=>[key,Array.isArray(copy[key])?[...copy[key]].sort():copy[key]]));
+  }
+  function mechanicActions(active){
+    if(!active)return [];
+    const ids=selectedHandIds(),targets=currentSelection(),handIds=new Set(me().hand.map(card=>card.id));
+    const candidates=[...(E.familyActions?.(game,pickedCard)||[]),
+      ...(E.buildingFamilyActions?.(game,ids,targets)||[]),...(E.profileActions?.(game,pickedCard)||[])];
+    if(game.rules.orangeClaims&&!game.opening&&!game.orangeWindow)candidates.push({kind:'orangeClaim',playerIndex:0,targetIds:[],label:'Call orange · −10 if mistaken'});
+    if(hintAction)candidates.unshift(hintAction);
+    const seen=new Set();
+    return candidates.filter(move=>{
+      if(!move||!E.validateAction(game,move).ok)return false;
+      const played=(move.cardIds||[move.cardId]).filter(id=>id&&handIds.has(id));
+      const wholeHandChoice=/declare/i.test(move.kind)||['spreadHand','papillonTriple','openingChoice','laughSet','laughCaptureSet','orangeClaim','orangePass'].includes(move.kind);
+      if(played.length&&!wholeHandChoice&&!sameIds(played,ids))return false;
+      if(targets.length&&!wholeHandChoice&&move.targetIds&&!sameIds(move.targetIds,targets))return false;
+      if(pickedPile!==null&&move.pilePlayer!==undefined&&move.pilePlayer!==pickedPile)return false;
+      if(pickedPile!==null&&move.pilePlayers?.length&&!move.pilePlayers.includes(pickedPile))return false;
+      if(move.kind==='bid'||move.kind==='claim')return false;
+      // Exact ordinary selections already have the shared Capture/Trail/Build
+      // buttons. Family shortcuts can still select a mandatory whole pile.
+      if(['capture','trail','build'].includes(move.kind)&&ids.length===1&&sameIds(move.targetIds||[],targets)&&
+        (move.kind==='build'?buildOptions.some(option=>moveIdentity(option)===moveIdentity(move)):
+          moveIdentity(selectionAction(move.kind))===moveIdentity(move)&&E.validateAction(game,selectionAction(move.kind)).ok))return false;
+      const key=moveIdentity(move);if(seen.has(key))return false;seen.add(key);return true;
+    });
+  }
+  function moveLabel(move){
+    if(move.label)return move.label;
+    const names={stockCapture:'Capture with stock card',stockTrail:'Place stock card',steal:'Take capture pile',endTurn:'End turn',handDeclare:'Declare hand',openingChoice:'Choose opening',declare:'Declare',respond:'Respond',claim:'Claim win',capture:'Capture',trail:'Trail',build:'Build'};
+    return names[move.kind]||move.kind.replace(/([a-z])([A-Z])/g,'$1 $2');
+  }
+  function mechanicControls(active){
+    extraMoves=mechanicActions(active);
+    if(!extraMoves.length)return '';
+    const button=(move,index)=>'<button type="button" class="action-btn'+(/capture|steal/i.test(move.kind)?' primary':'')+'" data-action="mechanic-move" data-index="'+index+'">'+escapeHtml(moveLabel(move))+'</button>';
+    const optional=extraMoves.flatMap((move,index)=>['moneyBuy','moneyExchange'].includes(move.kind)?[{move,index}]:[]);
+    const ordinary=extraMoves.flatMap((move,index)=>['moneyBuy','moneyExchange'].includes(move.kind)?[]:[button(move,index)]).join('');
+    return '<section class="controls mechanic-controls" aria-label="Variant actions"><div class="main-actions">'+ordinary+'</div>'+
+      (optional.length?'<details class="economy-actions"'+(!ordinary?' open':'')+'><summary>Buy or exchange · '+optional.length+' options</summary><div class="main-actions">'+optional.map(({move,index})=>button(move,index)).join('')+'</div></details>':'')+'</section>';
+  }
+  function mechanicStatus(){
+    const statuses=[E.familyStatus?.(game,0),E.buildingFamilyStatus?.(game,0),E.profileStatus?.(game,0)].filter(Boolean);
+    if(game.rules.profileEconomy==='papillon')statuses.push({title:'Counter pool · '+(game.profilePool||0),message:'Net counter changes this hand.',
+      details:game.players.map(player=>({label:player.name,value:((player.profilePoints||0)>=0?'+':'')+(player.profilePoints||0)}))});
+    else if(game.players.some(player=>player.profilePoints))statuses.push({title:'Hand bonuses',message:'Added when this hand is settled.',details:game.players.filter(player=>player.profilePoints).map(player=>({label:player.name,value:(player.profilePoints>=0?'+':'')+player.profilePoints}))});
+    return statuses;
+  }
+  function turnMessage(){
+    const messages=mechanicStatus().map(status=>'<div class="opening-message mechanic-message" role="status"><b>'+escapeHtml(status.title||'Your next action')+'</b><span>'+escapeHtml(status.message||'')+'</span>'+(status.details?.length?'<dl class="mechanic-details">'+status.details.map(detail=>'<div><dt>'+escapeHtml(detail.label)+'</dt><dd>'+escapeHtml(detail.value)+'</dd></div>').join('')+'</dl>':'')+'</div>').join('');
+    return openingMessage()+messages+(multipleHandSelection()?'<p class="selection-help">Select one or more hand cards'+(selectedHandIds().length?' · '+selectedHandIds().length+' selected':'')+'.</p>':'');
+  }
+  function renderPublicPiles(active){
+    if((!game.rules.capturePileRule||game.rules.capturePileRule==='none')&&(!game.rules.pileAccess||game.rules.pileAccess==='none'))return '';
+    return '<div class="capture-piles" aria-label="Capture piles">'+game.players.map((player,index)=>{
+      const top=player.captured.at(-1),hidden=game.family?.hiddenCapturedIds?.[index]?.includes(top?.id);
+      const selected=pickedPile===index;
+      return '<button type="button" class="capture-pile'+(selected?' selected':'')+'" data-action="captured-pile" data-player="'+index+'" aria-pressed="'+selected+'" '+(active&&top?'':'disabled')+' aria-label="'+escapeHtml(player.name+' capture pile, '+player.captured.length+' cards'+(top&&!hidden?', top '+E.cardName(top):''))+'"><span class="capture-pile-title">'+escapeHtml(index===0?'You':player.name)+'</span><span class="capture-pile-top">'+(top?(hidden?renderBack():renderCard(top,true,selected)):'<span class="empty-pile">—</span>')+'</span><b>'+player.captured.length+'</b></button>';
+    }).join('')+'</div>';
+  }
+  function renderTurnStock(){
+    const card=game.stockCard;
+    return card?'<div class="turn-stock" role="group" aria-label="Face-up stock card"><b>Stock card</b>'+renderCard(card)+'<span>Complete this card’s action.</span></div>':'';
+  }
+  function renderHumanCards(selectable,hidden=false){
+    if(hidden)return '<div class="human-queue" role="img" aria-label="Your face-down stack: '+me().hand.length+' cards">'+Array.from({length:Math.min(me().hand.length,12)},()=>renderBack()).join('')+'<span>'+me().hand.length+' face-down cards</span></div>';
+    return sortedHand(me().hand,game.rules,handSortMode()).map(card=>'<button type="button" data-action="hand" data-id="'+card.id+'" class="hand-item '+(handCardSelected(card.id)?'selected':'')+'" aria-pressed="'+handCardSelected(card.id)+'" aria-label="Select '+escapeHtml(E.cardName(card))+'" '+(selectable?'':'disabled')+'>'+renderCard(card,false,handCardSelected(card.id),'hand')+'</button>').join('');
+  }
+  function renderTableCards(active){
+    const loose=game.table.filter(entry=>entry.type==='loose'),hidden=game.hiddenTable?.length||0;
+    if(game.rules.tableMode==='stack'){
+      const top=loose.at(-1),count=loose.length+hidden;
+      return '<div class="central-pile" aria-label="Central pile, '+count+' cards">'+(count>1?'<span class="central-pile-backs" aria-hidden="true">'+renderBack()+renderBack()+'</span>':'')+(top?entryMarkup(top,active):hidden?renderBack():'<span class="empty-central-pile">Empty pile</span>')+'<small>'+count+' card'+(count===1?'':'s')+'</small></div>';
+    }
+    if(loose.length)return loose.map(entry=>entryMarkup(entry,active)).join('');
+    if(hidden)return '<div class="hidden-opening-table" role="img" aria-label="'+hidden+' hidden table cards">'+Array.from({length:Math.min(hidden,8)},()=>renderBack()).join('')+'</div>';
+    return '';
+  }
+  function beginCaptureOrder(){
+    const action=selectionAction('capture');
+    if(!isHumanTurn()||game.rules.africanRules!=='swazi'||!E.validateAction(game,action).ok)return;
+    const cards=game.table.filter(entry=>action.targetIds.includes(entry.id)).flatMap(entry=>entry.type==='loose'?[entry.card]:entry.groups.flat());
+    captureOrderDraft={action,cards};modal='capture-order';render('overlay');
+  }
+  function renderCaptureOrder(){
+    const cards=captureOrderDraft?.cards||[];
+    return '<div class="dialog-head"><div><span class="eyebrow">CAPTURE PILE</span><h2>Arrange captured cards</h2><p>Bottom to top. Your played hand card will be placed on top.</p></div><button type="button" class="icon-close" data-action="close" aria-label="Cancel arrangement">×</button></div>'+
+      '<div class="dialog-content"><p class="rules-description">Swazi rules let you choose the order of captured table cards. That order determines which card becomes available after the top card is taken.</p>'+
+      '<div class="capture-order-tools"><button type="button" class="rules-reset" data-action="sort-capture" data-order="ascending">Low to high</button><button type="button" class="rules-reset" data-action="sort-capture" data-order="descending">High to low</button></div>'+
+      '<ol class="capture-order-list">'+cards.map((card,index)=>'<li><span class="capture-order-position">'+(index===0?'Bottom':index===cards.length-1?'Top':index+1)+'</span>'+renderCard(card,true)+'<b>'+escapeHtml(E.cardName(card))+'</b><button type="button" data-action="move-capture-card" data-index="'+index+'" data-direction="-1" aria-label="Move '+escapeHtml(E.cardName(card))+' toward bottom" '+(index?'':'disabled')+'>↓</button><button type="button" data-action="move-capture-card" data-index="'+index+'" data-direction="1" aria-label="Move '+escapeHtml(E.cardName(card))+' toward top" '+(index<cards.length-1?'':'disabled')+'>↑</button></li>').join('')+'</ol></div>'+
+      '<div class="dialog-actions"><button type="button" class="action-btn" data-action="close">Cancel</button><button type="button" class="action-btn primary" data-action="capture-arranged">Capture in this order</button></div>';
   }
   // A hint identifies the precise legal action without executing it.
   // Hints only change the ordinary card selection. Repeated taps walk
@@ -1389,19 +1548,22 @@
       const check=E.validateAction(game,move);
       if(!check.ok)throw new Error(check.reason);
       if(move.kind==='bid'){
-        pickedCard=null;pickedTable=new Set();toast='Suggested bid: '+move.value+'. Choose the matching bid below.';render();return;
+        pickedCard=null;pickedHand.clear();pickedTable=new Set();toast='Suggested bid: '+move.value+'. Choose the matching bid below.';render();return;
       }
       if(move.kind==='claim'){
-        pickedCard=null;pickedTable=new Set();toast='You can claim the match. Choose Claim win to finish.';render();return;
+        pickedCard=null;pickedHand.clear();pickedTable=new Set();toast='You can claim the match. Choose Claim win to finish.';render();return;
       }
-      pickedCard=move.cardId;
+      pickedHand=new Set((move.cardIds||[move.cardId]).filter(id=>id&&me().hand.some(card=>card.id===id)));
+      pickedCard=pickedHand.values().next().value||null;
+      pickedPile=move.pilePlayer??null;
       pickedTable=new Set(move.targetIds||[]);
+      hintAction=move;
       toast='';
     } catch(error) { resetSelection(); toast=error.message; }
     render('selection');
   }
   function openingMessage(){
-    if(!game.opening)return '';
+    if(!game.opening||!['bid','play'].includes(game.opening.stage))return '';
     const opening=game.opening,who=opening.bidder===0?'Your':escapeHtml(game.players[opening.bidder]?.name||'Bidder')+'’s';
     if(opening.stage==='bid')return '<div class="opening-message" role="status"><b>'+who+' opening bid</b><span>Choose 9–13 using a value in your hand. The four table cards are revealed after the bid.</span></div>';
     return '<div class="opening-message" role="status"><b>Opening bid · '+opening.bid+'</b><span>Build a house at '+opening.bid+', or play that value to capture or trail. The remaining cards follow.</span></div>';
@@ -1411,7 +1573,7 @@
       const legal=E.validateAction(game,{kind:'bid',value}).ok;
       return '<button type="button" class="action-btn primary" data-action="bid" data-value="'+value+'" aria-label="Bid '+value+'" '+(legal?'':'disabled')+'>'+value+'</button>';
     }).join('')+'</div></section>';
-    if(!dealing&&!turnInMotion&&game.rules.scoreProfile==='pasur'&&E.claimStatus?.(game,0).ok)return '<section class="controls claim-controls" aria-label="Match claim"><button type="button" class="action-btn primary" data-action="claim">Claim win</button></section>';
+    if(!dealing&&!turnInMotion&&E.validateAction(game,{kind:'claim',playerIndex:0}).ok)return '<section class="controls claim-controls" aria-label="Match claim"><button type="button" class="action-btn primary" data-action="claim">'+(game.rules.claimFailure==='lose'?'Claim win · incorrect claim loses':'Claim win')+'</button></section>';
     return '';
   }
   function renderToolbar(active, computerScore = 0, multiplayerLabel='') {
@@ -1448,7 +1610,7 @@
     // Classic rank-only face cards have no numerical value: retain J/Q/K
     // as ranks 11/12/13 for presentation only, without changing the rules.
     const keyed=hand.map(card=>{
-      const values=E.cardValues(card,rules);
+      const values=E.cardValues(card,rules,'hand');
       const suit=suitOrder.indexOf(card.suit);
       return {card,value:values.length?Math.min(...values):card.rank,suit:suit<0?suitOrder.length:suit};
     });
@@ -1552,8 +1714,16 @@
       const seat=i+1,active=game.phase==='playing'&&game.turn===seat;
       return '<div class="multi-cpu-seat'+(active?' current-seat':'')+'" data-cpu-seat="'+seat+'" style="--seat-color:'+gameSeatColor(seat)+'" '+(active?'aria-current="true"':'')+'>'+
         '<div class="multi-seat-caption" data-seat-score="'+seat+'"><b>'+escapeHtml(p.name)+'</b><span>'+p.score+' pts</span></div>'+
-        '<div class="opponent-hand multi-seat-hand" style="--hand-count:'+Math.max(1,p.hand.length)+'" aria-label="'+escapeHtml(p.name)+' has '+p.hand.length+' hidden cards">'+p.hand.map(()=>renderBack()).join('')+'</div></div>';
+        '<div class="opponent-hand multi-seat-hand" style="--hand-count:'+Math.max(1,p.hand.length)+'" aria-label="'+escapeHtml(opponentHandLabel(p))+'">'+renderOpponentCards(p)+'</div></div>';
     }).join('')+'</div>';
+  }
+  function opponentHandLabel(player){
+    const exposed=player.hand.filter(card=>(player.exposedCardIds||[]).includes(card.id)).length;
+    return player.name+' has '+player.hand.length+' cards'+(exposed?', '+exposed+' exposed by a declaration':', all hidden');
+  }
+  function renderOpponentCards(player){
+    const exposed=new Set(player.exposedCardIds||[]);
+    return player.hand.map(card=>exposed.has(card.id)?renderCard(card,true,false,'hand'):renderBack()).join('');
   }
   function ownCapturedCards(){
     return game.players.length>2?E.scoringSides(game)[E.sideFor(game.rules,0)].captured:me().captured;
@@ -1690,13 +1860,13 @@
     const scrollArea = app && app.querySelector && app.querySelector('.variations-content');
     if (scrollArea) scrollArea.scrollTop = Math.min(variationsScrollTop, Math.max(0, scrollArea.scrollHeight - scrollArea.clientHeight));
   }
-  function syncSelection(controlsMarkup,actionsMarkup) {
+  function syncSelection(controlsMarkup,actionsMarkup,mechanicsMarkup='') {
     const felt=app.querySelector('.shell .felt');
     const human=felt?.querySelector('.human-area');
     const stats=felt?.querySelector('.game-stats');
     if(!felt||!human||!stats||modal)return false;
     for(const node of felt.querySelectorAll('[data-action="hand"][data-id],[data-action="table"][data-id]')){
-      const selected=node.dataset.action==='hand'?node.dataset.id===pickedCard:pickedTable.has(node.dataset.id);
+      const selected=node.dataset.action==='hand'?handCardSelected(node.dataset.id):pickedTable.has(node.dataset.id);
       if(node.classList.contains('selected')!==selected){
         node.classList.toggle('selected',selected);
         node.setAttribute('aria-pressed',String(selected));
@@ -1708,6 +1878,15 @@
     if(!actionsMarkup){controls?.remove();}
     else if(!controls){const slot=felt.querySelector('.move-action-slot');if(slot)slot.innerHTML=controlsMarkup;else human.insertAdjacentHTML('beforebegin',controlsMarkup);}
     else if(actionsMarkup!==renderedActionMarkup){controls.querySelector('.main-actions').innerHTML=actionsMarkup;}
+    const mechanics=felt.querySelector('.mechanic-controls');
+    if(mechanics)mechanics.outerHTML=mechanicsMarkup;
+    else if(mechanicsMarkup)felt.querySelector('.move-action-slot')?.insertAdjacentHTML('beforeend',mechanicsMarkup);
+    for(const pile of felt.querySelectorAll('[data-action="captured-pile"]')){
+      const selected=Number(pile.dataset.player)===pickedPile;
+      pile.classList.toggle('selected',selected);pile.setAttribute('aria-pressed',String(selected));
+    }
+    const selectionHelp=felt.querySelector('.selection-help');
+    if(selectionHelp)selectionHelp.textContent='Select one or more hand cards'+(selectedHandIds().length?' · '+selectedHandIds().length+' selected':'')+'.';
     renderedActionMarkup=actionsMarkup;
     const error=felt.querySelector('.game-error');
     if(!toast)error?.remove();
@@ -1806,24 +1985,28 @@
     if (game.phase !== 'playing') resetSelection();
     if (pickedCard && !me().hand.some(c => c.id === pickedCard)) resetSelection();
     const active = isHumanTurn();
-    const selectable=active&&game.opening?.stage!=='bid';
+    const statuses=mechanicStatus();
+    const selectable=active&&game.opening?.stage!=='bid'&&statuses.every(status=>status.handSelectable!==false);
+    const tableSelectable=active&&game.opening?.stage!=='bid'&&statuses.every(status=>status.tableSelectable!==false);
     const showingDeal=dealing||!!pendingDeal;
     // Never run a validator for an action the current selection cannot show.
     const capture = pickedTable.size ? actionReady('capture') : null;
     const trail = pickedTable.size ? null : actionReady('trail');
-    buildOptions = active && pickedCard && (pickedTable.size || game.rules.singleCardBuild) ? E.contextualBuildOptions(game,pickedCard,currentSelection()) : [];
+    buildOptions = active && pickedCard && selectedHandIds().length===1 && (pickedTable.size || game.rules.singleCardBuild) ? E.contextualBuildOptions(game,pickedCard,currentSelection()) : [];
     const canTrail = !!(trail && trail.ok && !pickedTable.size);
     const canCapture = !!(capture && capture.ok && pickedTable.size);
     const canBuild = buildOptions.length > 0;
     const visibleActionCount = Number(canTrail) + Number(canCapture) + Number(canBuild);
     const actionsMarkup=buildOptions.map((o,i)=>actionButton('build',o.label,o,i)).join('')+
-      (canTrail?actionButton('trail','Trail'):'')+(canCapture?actionButton('capture','Capture'):'');
+      (canTrail?actionButton('trail','Trail'):'')+(canCapture?actionButton('capture','Capture'):'')+
+      (canCapture&&game.rules.africanRules==='swazi'?actionButton('arrange-capture','Arrange capture'):'');
+    const mechanicsMarkup=mechanicControls(active);
     const controlsMarkup=specialTurnControls(active)+(selectable && pickedCard && visibleActionCount
-      ? `<section class="controls contextual-controls" aria-label="Legal moves"><div class="main-actions">${actionsMarkup}</div></section>`:'');
+      ? `<section class="controls contextual-controls" aria-label="Legal moves"><div class="main-actions">${actionsMarkup}</div></section>`:'')+mechanicsMarkup;
     // Selection lift is a CSS-only transform, not a change in layout.
     // Do not layer a second FLIP animation on top or measure a transient
     // hover/selection position as if it were a new table slot.
-    if(mode==='selection'&&syncSelection(controlsMarkup,actionsMarkup))return;
+    if(mode==='selection'&&syncSelection(controlsMarkup,actionsMarkup,mechanicsMarkup))return;
     renderedActionMarkup=actionsMarkup;
     const motion = lastMotion;
     lastMotion = '';
@@ -1833,20 +2016,21 @@
         <main class="felt" data-motion="${motion}">
           <div class="table-grain"></div>
           <div class="opponent-area">
-            ${game.players.length>2?renderCpuSeats():`<div class="opponent-hand${opponent().hand.length>5?' wide-hand':''}" style="--hand-count:${Math.max(1,opponent().hand.length)}" aria-label="Computer has ${opponent().hand.length} hidden cards">${opponent().hand.map(() => renderBack()).join('')}</div>`}
+            ${game.players.length>2?renderCpuSeats():`<div class="opponent-hand${opponent().hand.length>5?' wide-hand':''}" style="--hand-count:${Math.max(1,opponent().hand.length)}" aria-label="${escapeHtml(opponentHandLabel(opponent()))}">${renderOpponentCards(opponent())}</div>`}
           </div>
-          <div class="table-area">
-            <div class="table-stage"><div class="table-cards" aria-label="Loose table cards" style="${cardRowStyle(game.table.filter(e=>e.type==='loose').length,true)}">${game.table.some(e => e.type === 'loose') ? game.table.filter(e => e.type === 'loose').map(e=>entryMarkup(e,selectable)).join('') : game.opening?.stage==='bid'?'<div class="hidden-opening-table" role="img" aria-label="Four table cards hidden until the bid">'+Array.from({length:4},()=>renderBack()).join('')+'</div>':''}</div>
-            <div class="table-builds" aria-label="Builds on the table">${game.table.filter(e => e.type === 'build').map(e=>entryMarkup(e,selectable)).join('')}</div></div>
+          <div class="table-area${game.rules.tableMode==='stack'?' stack-table':''}${game.stockCard?' has-turn-stock':''}">
+            ${renderPublicPiles(active)}${renderTurnStock()}
+            <div class="table-stage"><div class="table-cards" aria-label="${game.rules.tableMode==='stack'?'Central pile':'Loose table cards'}" style="${cardRowStyle(game.table.filter(e=>e.type==='loose').length,true)}">${renderTableCards(tableSelectable)}</div>
+            <div class="table-builds" aria-label="Builds on the table">${game.table.filter(e => e.type === 'build').map(e=>entryMarkup(e,tableSelectable)).join('')}</div></div>
           </div>
           <div class="build-inspections" aria-label="Selected expanded builds"></div>
           <div class="turn-action-area">
-            ${openingMessage()}
+            ${turnMessage()}
             <div class="move-action-slot">${controlsMarkup}</div>
           </div>
           <div class="human-area">
             <span class="sr-only" role="status">${active?'Your turn':'Waiting for your turn'}</span>
-            <div class="human-hand${active||showingDeal?'':' hand-inactive'}" aria-label="Your hand" aria-disabled="${!selectable}">${sortedHand(me().hand,game.rules,handSortMode()).map(card => `<button type="button" data-action="hand" data-id="${card.id}" class="hand-item ${pickedCard === card.id ? 'selected' : ''}" aria-pressed="${pickedCard === card.id}" aria-label="Play ${escapeHtml(E.cardName(card))}" ${selectable ? '' : 'disabled'}>${renderCard(card,false,pickedCard===card.id)}</button>`).join('')}</div>
+            <div class="human-hand${active||showingDeal?'':' hand-inactive'}" aria-label="Your hand" aria-disabled="${!selectable}">${renderHumanCards(selectable,statuses.some(status=>status.handHidden))}</div>
             <div class="your-score-tag" style="--seat-color:${gameSeatColor(0)}">${game.rules.teamMode==='freeForAll'?'You':'Your team'} · ${me().score} pts</div>
           </div>
           ${toast ? `<p class="game-error" role="alert">${escapeHtml(toast)}</p>` : ''}
@@ -1854,7 +2038,7 @@
             <span class="deck-stat"><span class="deck-stat-label">Cards in Deck</span><span class="deck-stat-content">
               <span class="draw-stock ${game.stock.length===0?'empty':''}" role="img" aria-label="Draw pile: ${game.stock.length} cards remaining">
                 <span class="stock-stack" aria-hidden="true"><span class="stock-back stock-bottom">${renderBack()}</span><span class="stock-back stock-middle">${renderBack()}</span><span class="stock-back stock-top">${renderBack()}</span></span>
-              </span><b class="draw-stock-count">${game.stock.length}</b>
+              </span><b class="draw-stock-count">${game.stock.length}</b>${game.knownStockBottom?'<span class="known-stock-bottom" title="Visible bottom card">'+renderCard(game.knownStockBottom,true)+'</span>':''}
             </span></span>
           </div>
         </main>
@@ -1900,12 +2084,48 @@
     mergeSameValue:['Builds must combine same-value builds','Include existing same-value builds in a new build.'],
     absorbMatching:['Builds must combine same-value table cards','Include table cards matching the new build value.'],
     extraAfterSweep:['Extra turn after a sweep','The opponent receives a second turn after a sweep, if they still have a card.'],
-    multiHandCapture:['Multiple hand cards','Planned: use multiple cards from hand for one capture.'],
-    tableOnlyBuild:['Table-only building','Planned: build without spending a card from hand.'],
+    multiHandCapture:['Multiple hand cards','Select more than one hand card for a capture. The configured capture rules determine how their values combine.'],
+    tableOnlyBuild:['Table-only building','Combine table cards into a build without spending a hand card. Complete any required hand play and capture obligations before ending your turn.'],
   };
   let rulesSection='',rulesIssuesOpen=false,labResult=null,difficultyInfoOpen=false;
+  const RULE_TABS=[
+    ['players','Player Setup'],['deal','Deck & dealing'],['values','Card values'],
+    ['capture','Capturing'],['build','Building'],['turn','Turn order'],
+    ['score','Scoring'],['lab','Rules lab']
+  ];
+  const RULE_TAB_FIELDS={
+    players:['playerCount','teamMode'],
+    deal:['deckMode','deckCards','initialTableSize','dealMode','handSize','remainderMode','initialTableRule','openingCapture'],
+    values:['faceMode','aceMode','royalBigLittle','jokerValue','customizeCardValues','cardValueOverrides'],
+    capture:['captureRule','captureTotal','cardPowers','directCapture','additiveCapture','additiveBuilds','forcedCapture','directPriority','captureGroups','captureExtent','multiHandCapture','pileAccess'],
+    build:['builds','additiveBuilding','subtractiveBuilds','multipleBuilds','singleCardBuild','negativeBuilds','colorArithmetic','buildRange','buildMin','buildMax','raiseOwnBuild','raiseOpponentBuild','mergeSameValue','absorbMatching','buildObligation','independentBuilds','pirateCaptures','allowTrailWithOwnBuild','seepHouseLimit','tableOnlyBuild'],
+    turn:['turnDirection','extraAfterSweep','actionsPerTurn','handCardsPerTurn'],
+    score:['scoreMode','matchDeals','winningScore','sweepPoints','sweepCancel','sweepCancelMode','ignoreOpeningSweep','ignoreFinalSweep','ignoreLastBatchSweep','sweepScoreLimit','residueOwner','customizeCardPoints','cardPointOverrides','sameSuitBonus','largeCaptureBonus','largeCaptureMinimum','previousCardBonus','sequenceScoring','sequenceSuit','sequenceMax','completeSuitWin']
+  };
+  const RULE_FIELD_ALIASES={
+    royal:['faceMode'],faceValues:['faceMode'],aceValue:['aceMode'],royalAces:['aceMode'],
+    scoreProfile:['scoreMode'],spadeScoring:['scoreMode'],buildAnything:['buildObligation'],
+    buildLimit:['independentBuilds'],pirateBuilds:['independentBuilds'],deckSize:['deckMode'],jokerCount:['deckMode'],drawMode:['dealMode'],
+    presetBlocker:['preset'],seepRules:['preset']
+  };
+  // The engine owns the mechanic names, choices and explanatory text. Using
+  // those same descriptors keeps Custom controls and conflict tabs aligned.
+  const EXTRA_RULE_OPTIONS=[...(E.CAPTURE_RULE_OPTIONS||[]),...(E.BUILDING_RULE_OPTIONS||[]),...(E.PROFILE_RULE_OPTIONS||[])]
+    .filter((option,index,all)=>option&&Object.hasOwn(E.DEFAULT_RULES,option.key)&&all.findIndex(other=>other.key===option.key)===index);
+  for(const option of EXTRA_RULE_OPTIONS){
+    const fields=RULE_TAB_FIELDS[option.tab];
+    if(fields&&!fields.includes(option.key))fields.push(option.key);
+  }
+  let rulesValidation=null,rulesFieldIssues=new Map(),rulesTabIssues=new Map();
   let valueCardKey='S1',pointCardKey='S1',valuePickerOpen=false,deckChecklistScroll=0;
-  const SCORE_MODES=[['cassino','Classic Cassino'],['spade','Spade Cassino'],['wippen','Wippen'],['diloti','Diloti'],['kontsina','Kontsina'],['tablic','Tablić / Tabinet'],['scopa','Scopa'],['northeast','Connecticut / New York'],['swedish','Swedish Kasino'],['overspader','Överspader'],['hurrikan','Hurrikan'],['escoba','Escoba'],['basra','Basra'],['pasur','Pâsur'],['cicera','Cicera'],['seep','Seep · 100-point']];
+  const SCORE_MODES=[['cassino','Classic Cassino'],['spade','Spade Cassino'],['wippen','Wippen'],['diloti','Diloti'],['kontsina','Kontsina'],['tablic','Tablić / Tabinet'],['scopa','Scopa'],['northeast','Connecticut / New York'],['swedish','Swedish Kasino'],['overspader','Överspader'],['hurrikan','Hurrikan'],['escoba','Escoba'],['basra','Basra'],['pasur','Pâsur'],['cicera','Cicera'],['seep','Seep'],['skwitz','Skwitz · confirmed card points']];
+  for(const pair of EXTRA_RULE_OPTIONS.filter(option=>option.key==='scoreProfile').flatMap(option=>option.options||[])){
+    if(!SCORE_MODES.some(([key])=>key===pair[0]))SCORE_MODES.push(pair);
+  }
+  for(const preset of E.PRESET_CATALOG.filter(preset=>preset.status==='playable')){
+    const profile=E.rulesFor(preset.id).scoreProfile;
+    if(profile&&!SCORE_MODES.some(([key])=>key===profile))SCORE_MODES.push([profile,preset.name]);
+  }
   const RULE_HELP={
     handSize:'Cards dealt to each player at a time. In a full deal, all remaining cards are distributed at once.',
     initialTableSize:'Table cards placed on the table before the first turn.',
@@ -2384,8 +2604,11 @@
   ]
 };
   function helpFor(key,options=[],rules=draft){
+    const mechanic=EXTRA_RULE_OPTIONS.find(option=>option.key===key);
+    if(mechanic?.description)return [[mechanic.label,mechanic.description]];
     if(key==='scoreMode')return E.scoreHelp(draft);
-    if(key==='dealMode')return [...OPTION_HELP.dealMode,['Seep opening bid','The bidder receives four cards, bids 9–13, sees the four table cards, and makes the required opening play before all remaining cards are dealt. Requires the four-player Seep profile.']];
+    if(key==='faceMode')return [...OPTION_HELP.faceMode,['Zwicker','Jacks can be 2 or 12, queens 3 or 13, and kings 4 or 14. Distinct jokers are configured separately.'],['Chkobba','Jacks are 9, queens are 8, and kings are 10. Use the appropriate forty-card pack.']];
+    if(key==='dealMode')return [...OPTION_HELP.dealMode,['Seep opening bid','The bidder receives four cards, bids 9–13, sees the four table cards, and makes the required opening play before all remaining cards are dealt. Uses the selected two-player or partnership Seep deal schedule.']];
     if(key==='initialTableRule')return [...OPTION_HELP.initialTableRule,['Basra · no J or 7♦','Replace opening jacks and 7♦.'],['Pâsur · no J','Replace opening jacks.']];
     if(key==='absorbMatching'&&draft.scoreProfile==='seep')return [['Seep houses','A new or cemented house must include every available table group that adds to its value, as well as any matching individual table card.']];
     if(key==='playerCount')return [2,3,4,5,6].map(n=>[n+' players','You and '+(n-1)+' computer '+(n===2?'opponent.':'players.')]);
@@ -2394,10 +2617,36 @@
     if(key==='handSize')return [['1 to '+handMaximum(),'Drag the stepped slider or type a whole number into the value box. Maximum = deck size divided by player count, rounded down. Starting table cards can impose a tighter legal limit; the compatibility check catches that.'],['All cards at start','The slider has no effect in this dealing mode.']];
     if(key==='jokerValue')return options.map(n=>[String(n),'Both identical jokers have numerical capture and build value '+n+'.']);
     if(key==='initialTableSize')return options.map(([n,label])=>[label,n===0?'The table starts empty.':'Place '+n+' table cards on the table before the first turn.']);
+    if(key==='sweepPoints'&&(rules.seepRules&&rules.seepVariant==='thirty'||(rules.sweepValue||'fixed')!=='fixed'))return [['Variable sweep score','This profile calculates each eligible sweep from its cards. The fixed point value below does not determine that award.']];
     if(key==='sweepPoints')return options.map(n=>[String(n),n===0?'Sweeps earn no points.':'Each eligible sweep earns '+n+' point'+(n===1?'':'s')+'.']);
-    if(key==='winningScore')return options.map(([n,label])=>[label,'Win at the end of a deal when your side has at least '+n+' points and leads all opposing sides.']);
-    if(key==='matchDeals')return options.map(([n,label])=>[label,n===0?'Continue until a player reaches the winning score and leads.':'Play exactly '+n+' deal'+(n===1?'':'s')+'; the higher cumulative score wins.']);
+    if(key==='winningScore')return options.map(([n,label])=>[label,(rules.claimRule&&rules.claimRule!=='none'?'Announce a win when your side has secured '+n+' points.':rules.seepRules?'Reach a cumulative lead of '+n+' points.':'The active scoring and victory rules decide when reaching '+n+' points ends the match.')]);
+    if(key==='matchDeals')return options.map(([n,label])=>[label,n===0?'Continue until a player reaches the winning score and leads.':'Play '+n+' deal'+(n===1?'':'s')+' under the selected endgame rules; the '+(rules.reverseObjective?'lower':'higher')+' cumulative score wins.']);
     return [['Explanation',RULE_HELP[key]||SETTING_INFO[key]?.[1]||'']];
+  }
+  function refreshRulesValidation(){
+    rulesValidation=E.validateRules(effectiveDraftRules());
+    rulesFieldIssues=new Map();rulesTabIssues=new Map();
+    for(const issue of rulesValidation.issues){
+      const fields=new Set(issue.keys.flatMap(key=>RULE_FIELD_ALIASES[key]||[key]));
+      const tabs=Object.entries(RULE_TAB_FIELDS).filter(([,keys])=>keys.some(key=>fields.has(key))).map(([tab])=>tab);
+      if(!tabs.length&&!fields.has('preset'))fields.add('preset');
+      for(const key of fields){if(!rulesFieldIssues.has(key))rulesFieldIssues.set(key,[]);rulesFieldIssues.get(key).push(issue);}
+      for(const tab of tabs){if(!rulesTabIssues.has(tab))rulesTabIssues.set(tab,[]);rulesTabIssues.get(tab).push(issue);}
+    }
+    return rulesValidation;
+  }
+  function ruleWarningIcon(){return '<span class="rule-conflict-icon" role="img" aria-label="Rule warning">!</span>';}
+  function ruleRowAttributes(key,classes,disabled=false){
+    return 'class="'+classes+(disabled?' is-inactive':'')+(rulesFieldIssues.has(key)?' has-rule-conflict':'')+'" data-rule-key="'+key+'"';
+  }
+  function ruleLabel(key,title){return escapeHtml(title)+(rulesFieldIssues.has(key)?' '+ruleWarningIcon():'');}
+  function ruleControlAttributes(key){
+    const issues=rulesFieldIssues.get(key);
+    return issues?' aria-describedby="rule-issues-'+key+'"'+(issues.some(issue=>issue.severity!=='warning')?' aria-invalid="true"':''):'';
+  }
+  function ruleIssueNote(key){
+    const issues=rulesFieldIssues.get(key);
+    return issues?'<div class="rule-conflict-message" id="rule-issues-'+key+'" data-rule-issues="'+key+'">'+issues.map(issue=>'<p>'+escapeHtml(issue.message)+'</p>').join('')+'</div>':'';
   }
   function ruleInfo(key,title){
     return '<button type="button" class="var-info rules-info" data-action="info-setting" data-key="'+key+'" aria-label="Explain '+escapeHtml(title)+'" aria-expanded="'+(detailSetting===key)+'">ⓘ</button>';
@@ -2411,13 +2660,13 @@
   function ruleSwitch(key,title,disabled=false,hint=''){
     disabled=disabled||!!draft.presetBlocker||!!E.ruleActivity(draft).disabled[key];
     const checked=key==='buildObligation'?!draft.buildAnything:!!draft[key];
-    return '<div class="rules-setting rules-switch'+(disabled?' is-inactive':'')+'"><div class="rules-setting-label"><span class="rules-label">'+escapeHtml(title)+'</span>'+
+    return '<div '+ruleRowAttributes(key,'rules-setting rules-switch',disabled)+'><div class="rules-setting-label"><span class="rules-label">'+ruleLabel(key,title)+'</span>'+
       (hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</div>'+ruleInfo(key,title)+
-      '<label class="var-toggle"><input type="checkbox" data-setting="'+key+'" '+(checked?'checked ':'')+(disabled?'disabled ':'')+'aria-label="'+escapeHtml(title)+'"><i></i></label>'+
-      ruleExplanation(key)+'</div>';
+      '<label class="var-toggle"><input type="checkbox" data-setting="'+key+'" '+(checked?'checked ':'')+(disabled?'disabled ':'')+'aria-label="'+escapeHtml(title)+'"'+ruleControlAttributes(key)+'><i></i></label>'+
+      ruleIssueNote(key)+ruleExplanation(key)+'</div>';
   }
   function ruleValue(key){
-    if(key==='faceMode')return !draft.royal?'classic':draft.faceValues==='extended'?'extended':draft.faceValues==='italian'?'italian':'royal';
+    if(key==='faceMode')return !draft.royal?'classic':['extended','italian','zwicker','tunisian'].includes(draft.faceValues)?draft.faceValues:'royal';
     if(key==='scoreMode')return draft.scoreProfile==='cassino'&&draft.spadeScoring?'spade':draft.scoreProfile;
     if(key==='forcedCapture')return E.ruleActivity(draft).forcedOptions.includes(draft.forcedCapture)?draft.forcedCapture:'optional';
     if(key==='aceMode')return draft.royalAces?14:(draft.aceValue||1);
@@ -2429,11 +2678,12 @@
     const activity=E.ruleActivity(draft);
     disabled=disabled||!!draft.presetBlocker||!!activity.disabled[key];
     const value=ruleValue(key);
-    return '<div class="rules-setting rules-select'+(disabled?' is-inactive':'')+'"><label class="rules-setting-label" for="rule-'+key+'"><span class="rules-label">'+escapeHtml(title)+'</span>'+
+    const choices=options.some(option=>String(Array.isArray(option)?option[0]:option)===String(value))||value==null?options:[...options,[value,String(value)]];
+    return '<div '+ruleRowAttributes(key,'rules-setting rules-select',disabled)+'><label class="rules-setting-label" for="rule-'+key+'"><span class="rules-label">'+ruleLabel(key,title)+'</span>'+
       (hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</label>'+ruleInfo(key,title)+
-      '<select id="rule-'+key+'" data-setting="'+key+'" aria-label="'+escapeHtml(title)+'" '+(disabled?'disabled':'')+'>'+
-      options.map(option=>{const pair=Array.isArray(option)?option:[option,option];const blocked=key==='forcedCapture'&&!activity.forcedOptions.includes(pair[0]);return '<option value="'+escapeHtml(pair[0])+'" '+(String(value)===String(pair[0])?'selected':'')+(blocked?' disabled':'')+'>'+escapeHtml(pair[1])+'</option>';}).join('')+
-      '</select>'+ruleExplanation(key,options)+'</div>';
+      '<select id="rule-'+key+'" data-setting="'+key+'" aria-label="'+escapeHtml(title)+'" '+(disabled?'disabled':'')+ruleControlAttributes(key)+'>'+
+      choices.map(option=>{const pair=Array.isArray(option)?option:[option,option];const blocked=key==='forcedCapture'&&!activity.forcedOptions.includes(pair[0]);return '<option value="'+escapeHtml(pair[0]===null?'none':pair[0])+'" '+(String(value)===String(pair[0])?'selected':'')+(blocked?' disabled':'')+'>'+escapeHtml(pair[1])+'</option>';}).join('')+
+      '</select>'+ruleIssueNote(key)+ruleExplanation(key,options)+'</div>';
   }
   function ruleGroup(title,content){
     return '<h4 class="rules-subheading">'+title+'</h4><div class="rules-group">'+content+'</div>';
@@ -2443,11 +2693,11 @@
   }
   function ruleNumber(key,title,min,max,disabled=false,hint=''){
     disabled=disabled||!!draft.presetBlocker||!!E.ruleActivity(draft).disabled[key];
-    return '<div class="rules-setting rules-number'+(disabled?' is-inactive':'')+'"><label class="rules-setting-label" for="rule-'+key+'"><span class="rules-label">'+escapeHtml(title)+'</span>'+(hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</label>'+ruleInfo(key,title)+
-      '<input type="number" inputmode="numeric" id="rule-'+key+'" data-setting="'+key+'" min="'+min+'" max="'+max+'" step="1" value="'+draft[key]+'" '+(disabled?'disabled':'')+' aria-label="'+escapeHtml(title)+'">'+ruleExplanation(key)+'</div>';
+    return '<div '+ruleRowAttributes(key,'rules-setting rules-number',disabled)+'><label class="rules-setting-label" for="rule-'+key+'"><span class="rules-label">'+ruleLabel(key,title)+'</span>'+(hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</label>'+ruleInfo(key,title)+
+      '<input type="number" inputmode="numeric" id="rule-'+key+'" data-setting="'+key+'" min="'+min+'" max="'+max+'" step="1" value="'+draft[key]+'" '+(disabled?'disabled':'')+' aria-label="'+escapeHtml(title)+'"'+ruleControlAttributes(key)+'>'+ruleIssueNote(key)+ruleExplanation(key)+'</div>';
   }
   function effectiveDraftRules(){return E.activeRules(draft);}
-  function faceLabel(){return !draft.royal?'Rank matching':draft.faceValues==='extended'?'J=12 · Q=13 · K=14':draft.faceValues==='italian'?'J=8 · Q=9 · K=10':'J=11 · Q=12 · K=13';}
+  function faceLabel(){return !draft.royal?'Rank matching':draft.faceValues==='tunisian'?'J=9 · Q=8 · K=10':draft.faceValues==='zwicker'?'J=2/12 · Q=3/13 · K=4/14':draft.faceValues==='extended'?'J=12 · Q=13 · K=14':draft.faceValues==='italian'?'J=8 · Q=9 · K=10':'J=11 · Q=12 · K=13';}
   function dealLabel(){return draft.dealMode==='full'?'All cards at start':draft.dealMode==='draw'?draft.handSize+' cards · replace after play':draft.dealMode==='bid'?'Opening bid':draft.handSize+'-card batches';}
   function buildLabel(){return !draft.builds?'Disabled':(draft.multipleBuilds?'Single & multi builds':'Single builds')+' · '+(draft.buildAnything?'No reserved card':'Reserved card required')+(draft.buildRange==='custom'?' · Values '+(draft.buildMin??'—')+'–'+(draft.buildMax??'—'):'');}
   function nearestBuildValue(values,value){
@@ -2472,10 +2722,10 @@
     const locked=disabled||!!draft.presetBlocker||!vals.length||E.ruleActivity(draft).disabled.buildRange;
     const field=(key,title)=>{
       const choices=buildBoundChoices(key),val=draft[key]??'';
-      return '<div class="build-bound"><label for="range-'+key+'">'+title+'</label><div class="build-bound-combo">'+
-        '<input id="range-'+key+'" type="number" inputmode="numeric" step="1" min="'+(choices[0]??1)+'" max="'+(choices[choices.length-1]??30)+'" data-setting="buildBoundText" data-bound="'+key+'" aria-label="Type '+title.toLowerCase()+' build value" value="'+escapeHtml(val)+'" '+(locked?'disabled':'')+'>'+
-        '<select data-setting="buildBoundChoice" data-bound="'+key+'" aria-label="Choose '+title.toLowerCase()+' build value" '+(locked?'disabled':'')+'>'+
-        choices.map(v=>'<option value="'+v+'" '+(v===val?'selected':'')+'>'+v+'</option>').join('')+'</select></div></div>';
+      return '<div '+ruleRowAttributes(key,'build-bound')+'><label for="range-'+key+'" class="rules-label">'+ruleLabel(key,title)+'</label><div class="build-bound-combo">'+
+        '<input id="range-'+key+'" type="number" inputmode="numeric" step="1" min="'+(choices[0]??1)+'" max="'+(choices[choices.length-1]??30)+'" data-setting="buildBoundText" data-bound="'+key+'" aria-label="Type '+title.toLowerCase()+' build value" value="'+escapeHtml(val)+'" '+(locked?'disabled':'')+ruleControlAttributes(key)+'>'+
+        '<select data-setting="buildBoundChoice" data-bound="'+key+'" aria-label="Choose '+title.toLowerCase()+' build value" '+(locked?'disabled':'')+ruleControlAttributes(key)+'>'+
+        choices.map(v=>'<option value="'+v+'" '+(v===val?'selected':'')+'>'+v+'</option>').join('')+'</select></div>'+ruleIssueNote(key)+'</div>';
     };
     return '<div class="build-range-editor'+(locked?' is-inactive':'')+'">'+field('buildMin','Minimum')+field('buildMax','Maximum')+
       '<small>'+(vals.length?'Only values available in this deck can be used.':'No numerical card values are available.')+'</small></div>';
@@ -2492,12 +2742,12 @@
     const label=playerTeamLabel(rules.playerCount,mode),canCycle=modes.length>1&&!rules.presetBlocker;
     const next=modes[(modes.indexOf(mode)+1)%modes.length];
     const aria='Teams: '+label+(canCycle?'. Tap to switch to '+playerTeamLabel(rules.playerCount,next)+'.':' (only available arrangement)');
-    return '<button type="button" id="rule-teamMode" class="team-cycle-control" data-action="cycle-team-mode" aria-label="'+escapeHtml(aria)+'" '+(canCycle?'':'disabled')+'><span>'+escapeHtml(label)+'</span>'+
+    return '<button type="button" id="rule-teamMode" class="team-cycle-control" data-action="cycle-team-mode" aria-label="'+escapeHtml(aria)+'" '+(canCycle?'':'disabled')+ruleControlAttributes('teamMode')+'><span>'+escapeHtml(label)+'</span>'+
       (canCycle?'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-3V4M17 7a7 7 0 0 0-12 4M4 17h3v3M7 17a7 7 0 0 0 12-4"/></svg>':'')+'</button>';
   }
   function teamModeSetting(){
-    return '<div class="rules-setting team-mode-setting"><label class="rules-setting-label" for="rule-teamMode"><span class="rules-label">Teams</span></label>'+ruleInfo('teamMode','Teams')+
-      teamCycleControl()+ruleExplanation('teamMode',playerTeamOptions(draft.playerCount))+'</div>';
+    return '<div '+ruleRowAttributes('teamMode','rules-setting team-mode-setting')+'><label class="rules-setting-label" for="rule-teamMode"><span class="rules-label">'+ruleLabel('teamMode','Teams')+'</span></label>'+ruleInfo('teamMode','Teams')+
+      teamCycleControl()+ruleIssueNote('teamMode')+ruleExplanation('teamMode',playerTeamOptions(draft.playerCount))+'</div>';
   }
   function playerTeamHelp(count){
     return playerTeamOptions(count).map(([mode,label])=>[label,
@@ -2514,11 +2764,11 @@
   }
   function playerCountSetting(){
     const n=draft.playerCount,disabled=!!draft.presetBlocker;
-    return '<div class="rules-setting hand-slider-setting player-count-setting'+(disabled?' is-inactive':'')+'"><label class="rules-setting-label" for="rule-playerCount"><span class="rules-label">Number of players</span></label>'+ruleInfo('playerCount','Number of players')+
+    return '<div '+ruleRowAttributes('playerCount','rules-setting hand-slider-setting player-count-setting',disabled)+'><label class="rules-setting-label" for="rule-playerCount"><span class="rules-label">'+ruleLabel('playerCount','Number of players')+'</span></label>'+ruleInfo('playerCount','Number of players')+
       '<output class="player-count-number" id="player-count-output" for="rule-playerCount">'+n+'</output>'+
-      '<div class="hand-slider-control player-count-control"><input id="rule-playerCount" type="range" data-setting="playerCount" min="2" max="6" step="1" value="'+n+'" '+(disabled?'disabled':'')+' aria-label="Number of players">'+
+      '<div class="hand-slider-control player-count-control"><input id="rule-playerCount" type="range" data-setting="playerCount" min="2" max="6" step="1" value="'+n+'" '+(disabled?'disabled':'')+' aria-label="Number of players"'+ruleControlAttributes('playerCount')+'>'+
       '<div class="player-count-ticks" aria-hidden="true">'+[2,3,4,5,6].map(v=>'<span class="'+(v===n?'active':'')+'" data-player-tick="'+v+'"><i></i><b>'+v+'</b></span>').join('')+'</div></div>'+
-      ruleExplanation('playerCount')+'</div>';
+      ruleIssueNote('playerCount')+ruleExplanation('playerCount')+'</div>';
   }
   // A polar rectangle is a fixed radial band and fixed angular interval.
   // All seats keep exactly the same shape at every player count; only
@@ -2560,12 +2810,12 @@
   function handSetting(){
     const maximum=handMaximum(),n=Math.max(1,Math.min(maximum||1,draft.handSize||1)),disabled=['full','bid'].includes(draft.dealMode)||maximum<1||!!draft.presetBlocker;
     const ticks=Array.from({length:maximum},(_,i)=>'<span class="'+(i+1===n?'active':'')+'" data-hand-tick="'+(i+1)+'"></span>').join('');
-    return '<div class="rules-setting hand-slider-setting'+(disabled?' is-inactive':'')+'"><label class="rules-setting-label" for="rule-handSize"><span class="rules-label">Cards per hand</span>'+
+    return '<div '+ruleRowAttributes('handSize','rules-setting hand-slider-setting',disabled)+'><label class="rules-setting-label" for="rule-handSize"><span class="rules-label">'+ruleLabel('handSize','Cards per hand')+'</span>'+
       (draft.dealMode==='full'?'<small>Entire deck dealt at start</small>':draft.dealMode==='bid'?'<small>Four-card opening, then a full deal</small>':'')+'</label>'+ruleInfo('handSize','Cards per hand')+
-      '<input id="hand-size-output" class="hand-size-number" type="number" inputmode="numeric" data-setting="handSizeText" min="1" max="'+Math.max(1,maximum)+'" step="1" value="'+(maximum?n:'')+'" '+(disabled?'disabled':'')+' aria-label="Type cards per hand">'+
-      '<div class="hand-slider-control"><input id="rule-handSize" type="range" data-setting="handSize" min="1" max="'+Math.max(1,maximum)+'" step="1" value="'+n+'" '+(disabled?'disabled':'')+' aria-label="Cards per hand">'+
+      '<input id="hand-size-output" class="hand-size-number" type="number" inputmode="numeric" data-setting="handSizeText" min="1" max="'+Math.max(1,maximum)+'" step="1" value="'+(maximum?n:'')+'" '+(disabled?'disabled':'')+' aria-label="Type cards per hand"'+ruleControlAttributes('handSize')+'>'+
+      '<div class="hand-slider-control"><input id="rule-handSize" type="range" data-setting="handSize" min="1" max="'+Math.max(1,maximum)+'" step="1" value="'+n+'" '+(disabled?'disabled':'')+' aria-label="Cards per hand"'+ruleControlAttributes('handSize')+'>'+
       '<div class="hand-size-ticks" aria-hidden="true">'+ticks+'</div><div class="hand-size-bounds"><span>1</span><span>'+maximum+'</span></div></div>'+
-      ruleExplanation('handSize')+'</div>';
+      ruleIssueNote('handSize')+ruleExplanation('handSize')+'</div>';
   }
   const rankOrder=Array.from({length:13},(_,i)=>i+1),suitOrder=['S','H','C','D'];
   const suitGlyph={S:'♠',H:'♥',C:'♣',D:'♦'};
@@ -2575,12 +2825,13 @@
   }
   function renderDeckChecklist(){
     if(draft.deckMode!=='custom')return '';
-    const selected=new Set(E.makeDeck(draft).map(c=>c.id)),disabled=draft.presetBlocker?'disabled':'';
-    return '<div class="deck-checklist"><div class="deck-checklist-head"><b>'+selected.size+' / 54 cards</b><button type="button" class="rules-reset" data-action="deck-all" '+disabled+'>Select all</button><button type="button" class="rules-reset" data-action="deck-none" '+disabled+'>Deselect all</button></div>'+
+    const deck=E.makeDeck(draft),available=E.allCards(draft),selected=new Set(deck.map(c=>c.baseId||c.id)),disabled=draft.presetBlocker?'disabled':'';
+    const jokers=available.filter(card=>card.suit==='X');
+    return '<div '+ruleRowAttributes('deckCards','deck-checklist')+'><div class="deck-checklist-head"><b class="rules-label">'+ruleLabel('deckCards',selected.size+' / '+available.length+' faces'+(draft.packCount>1?' · '+deck.length+' physical cards':''))+'</b><button type="button" class="rules-reset" data-action="deck-all" '+disabled+'>Select all</button><button type="button" class="rules-reset" data-action="deck-none" '+disabled+'>Deselect all</button></div>'+
       '<div class="deck-checklist-scroll" role="group" aria-label="Cards included in the deck"><div class="deck-grid">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'">'+suitGlyph[s]+'</b>').join('')+
       rankOrder.flatMap(rank=>suitOrder.map(s=>deckCardCheckbox(s+rank,rankLabel(rank)+suitGlyph[s],s==='H'||s==='D',selected))).join('')+
-      '<div class="deck-joker-row">'+deckCardCheckbox('X1','Joker (copy 1)',false,selected)+deckCardCheckbox('X2','Joker (copy 2)',false,selected)+'</div></div></div>'+
-      '<p class="rules-description">Jokers look identical during play; either physical copy can be included.</p></div>';
+      '<div class="deck-joker-row">'+jokers.map((card,index)=>deckCardCheckbox(card.id,draft.jokerSet==='zwicker'?E.cardName(card):'Joker (copy '+(index+1)+')',false,selected)).join('')+'</div></div></div>'+
+      '<p class="rules-description">'+(draft.jokerSet==='zwicker'?'Each Zwicker joker has its own value and scoring identity.':'Ordinary jokers look identical during play; either physical copy can be included.')+(draft.packCount>1?' Every selected face is included in both packs.':'')+'</p>'+ruleIssueNote('deckCards')+'</div>';
   }
   function currentValueCard(){
     const deck=E.makeDeck(draft);
@@ -2593,7 +2844,7 @@
     const cell=(key,label,red)=>'<button type="button" class="value-card-choice'+(red?' red-card':'')+(current===key?' selected':'')+'" data-action="value-card" data-value="'+key+'" aria-pressed="'+(current===key)+'" '+(included.has(key)&&!draft.presetBlocker?'':'disabled')+'>'+label+'</button>';
     return '<div class="value-picker-scroll"><div class="value-card-grid" role="group" aria-label="Select a card for value assignment">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'">'+suitGlyph[s]+'</b>').join('')+
       rankOrder.flatMap(rank=>suitOrder.map(s=>cell(s+rank,rankLabel(rank)+suitGlyph[s],s==='H'||s==='D'))).join('')+
-      '<div class="value-joker-row">'+cell('Joker','Joker',false)+'</div></div></div>';
+      '<div class="value-joker-row">'+E.allCards(draft).filter((card,index,all)=>card.suit==='X'&&all.findIndex(other=>E.cardKey(other)===E.cardKey(card))===index).map(joker=>cell(E.cardKey(joker),escapeHtml(E.cardName(joker)),false)).join('')+'</div></div></div>';
   }
   function renderValueEditor(){
     if(!draft.customizeCardValues)return '';
@@ -2601,22 +2852,25 @@
     const first=values[0]??'rank',second=values[1]??'none',disabled=!card||draft.presetBlocker;
     const option=(v,label,current,off=false)=>'<option value="'+v+'" '+(String(v)===String(current)?'selected ':'')+(off?'disabled':'')+'>'+label+'</option>';
     const numbers=Array.from({length:30},(_,i)=>i+1);
-    return '<div class="custom-value-editor"><div class="custom-value-heading"><b>Individual card values</b>'+ruleInfo('customValues','Individual card values')+'</div>'+
+    return '<div '+ruleRowAttributes('cardValueOverrides','custom-value-editor')+'><div class="custom-value-heading"><b class="rules-label">'+ruleLabel('cardValueOverrides','Individual card values')+'</b>'+ruleInfo('customValues','Individual card values')+'</div>'+
       '<div class="card-value-equation"><div><label>Card</label><button type="button" class="value-picker-button" data-action="toggle-value-picker" aria-expanded="'+valuePickerOpen+'" '+(disabled?'disabled':'')+'>'+(card?escapeHtml(E.cardName(card)):'—')+' <span aria-hidden="true">▾</span></button></div><span class="equation-symbol">=</span>'+
       '<div><label for="value-primary">Primary</label><select id="value-primary" data-setting="primaryValue" aria-label="Primary card value" '+(disabled?'disabled':'')+'>'+option('rank','Rank only',first)+numbers.map(n=>option(n,String(n),first)).join('')+'</select></div><span class="equation-symbol">,</span>'+
       '<div><label for="value-secondary">Secondary</label><select id="value-secondary" data-setting="secondaryValue" aria-label="Secondary card value" '+(disabled||first==='rank'?'disabled':'')+'>'+option('none','None',second)+numbers.map(n=>option(n,String(n),second,n===first)).join('')+'</select></div></div>'+
-      ruleExplanation('customValues')+renderValuePicker(card)+'</div>';
+      ruleIssueNote('cardValueOverrides')+ruleExplanation('customValues')+renderValuePicker(card)+'</div>';
   }
   function renderPointEditor(){
     if(!draft.customizeCardPoints)return '';
     const cards=E.makeDeck(draft).filter((card,index,deck)=>deck.findIndex(c=>E.cardKey(c)===E.cardKey(card))===index);
     const card=cards.find(c=>E.cardKey(c)===pointCardKey)||cards[0];
     const disabled=!card||!!draft.presetBlocker;
-    return '<div class="card-point-editor"><label>Scoring card<select data-setting="pointCard" aria-label="Scoring card" '+(disabled?'disabled':'')+'>'+cards.map(c=>'<option value="'+E.cardKey(c)+'" '+(c===card?'selected':'')+'>'+escapeHtml(E.cardName(c))+'</option>').join('')+'</select></label>'+
-      '<label>Points<input type="number" inputmode="numeric" data-setting="cardPoint" aria-label="Points for selected card" min="-100" max="100" step="1" value="'+(card?E.cardPoints(card,draft):0)+'" '+(disabled?'disabled':'')+'></label>'+
-      '<p>Points for capturing this card. Negative points and zero are allowed. Its play value stays in Card values.</p></div>';
+    return '<div '+ruleRowAttributes('cardPointOverrides','card-point-editor')+'><label><span class="rules-label">'+ruleLabel('cardPointOverrides','Scoring card')+'</span><select data-setting="pointCard" aria-label="Scoring card" '+(disabled?'disabled':'')+ruleControlAttributes('cardPointOverrides')+'>'+cards.map(c=>'<option value="'+E.cardKey(c)+'" '+(c===card?'selected':'')+'>'+escapeHtml(E.cardName(c))+'</option>').join('')+'</select></label>'+
+      '<label>Points<input type="number" inputmode="numeric" data-setting="cardPoint" aria-label="Points for selected card" min="-100" max="100" step="1" value="'+(card?E.cardPoints(card,draft):0)+'" '+(disabled?'disabled':'')+ruleControlAttributes('cardPointOverrides')+'></label>'+
+      '<p>Points for capturing this card. Negative points and zero are allowed. Its play value stays in Card values.</p>'+ruleIssueNote('cardPointOverrides')+'</div>';
   }
-  function targetSetting(){return ruleSelect('winningScore','Winning score',[11,16,21,31,41,50,51,61,62,100,101,121].map(n=>[n,n+' pts']),!!draft.matchDeals);}
+  function targetSetting(){
+    const targets=[...new Set([11,16,21,31,41,50,51,61,62,100,101,121,draft.winningScore,...Object.values(E.PRESETS).map(preset=>preset.winningScore)].filter(Number.isFinite))].sort((a,b)=>a-b);
+    return ruleSelect('winningScore','Winning score',targets.map(n=>[n,n+' pts']),!!draft.matchDeals);
+  }
   function forcedSetting(){const inactive=!E.ruleActivity(draft).forcedOptions.includes(draft.forcedCapture);return ruleSelect('forcedCapture','Compulsory captures',[['optional','Optional'],['faces','Face cards only'],['direct','Direct matches'],['all','Any legal match']],false,inactive?'Previous preference inactive; restores when available.':'');}
   const VARIANT_STORE='fishing-lab-saved-variants-v1';
   let savedVariants=readSavedVariants(),savedVariantSource=null,variantEditorMode='',variantNameText='',variantMessage='',variantMessageError=false;
@@ -2711,7 +2965,7 @@
     const chosen=E.PRESET_CATALOG.find(p=>p.id===draftPreset),saved=savedVariant(draftPreset),groups=[...new Set(E.PRESET_CATALOG.map(p=>p.group))];
     const savedOptions=savedVariants.length?'<optgroup label="Saved variants">'+savedVariants.map(v=>'<option value="'+escapeHtml(v.id)+'" '+(draftPreset===v.id?'selected':'')+'>'+escapeHtml(v.name)+'</option>').join('')+'</optgroup>':'';
     const options=groups.map(group=>'<optgroup label="'+escapeHtml(group)+'">'+E.PRESET_CATALOG.filter(p=>p.group===group).map(p=>'<option value="'+p.id+'" '+(draftPreset===p.id?'selected':'')+'>'+escapeHtml(p.name+(p.status==='preview'?' — preview':''))+'</option>').join('')+'</optgroup>').join('');
-    return '<div class="preset-picker"><label for="variation-picker" class="rules-main-label">Game variation</label><select id="variation-picker" data-setting="preset" aria-label="Game variation"><option value="custom" '+(draftPreset==='custom'?'selected':'')+'>Custom rules</option>'+savedOptions+options+'</select>'+
+    return '<div '+ruleRowAttributes('preset','preset-picker')+'><label for="variation-picker" class="rules-main-label rules-label">'+ruleLabel('preset','Game variation')+'</label><select id="variation-picker" data-setting="preset" aria-label="Game variation"'+ruleControlAttributes('preset')+'><option value="custom" '+(draftPreset==='custom'?'selected':'')+'>Custom rules</option>'+savedOptions+options+'</select>'+ruleIssueNote('preset')+
       '<p class="preset-description">'+escapeHtml(saved?'Saved on this device. Edit the rules and update or save a new copy.':chosen?chosen.note:'Your own combination of fishing-game mechanics.')+'</p>'+
       (draft.presetBlocker?'<div class="preset-preview-note" role="note"><b>Research preview — not playable yet</b><p>'+escapeHtml(draft.presetBlocker)+'</p>'+
       (chosen?.partial?'<button type="button" class="rules-reset" data-action="use-partial-preset">Use available mechanics as Custom</button>':'')+'</div>':'')+renderVariantControls()+'</div>';
@@ -2720,14 +2974,26 @@
     const levels=E.DIFFICULTY_INFO;
     return '<div class="difficulty-heading"><h3>DIFFICULTY</h3><button type="button" class="var-info" data-action="difficulty-info" aria-label="Explain all CPU difficulty levels" aria-expanded="'+difficultyInfoOpen+'">ⓘ</button></div>'+
       '<div class="pill-row diff-row">'+levels.map(([key,title])=>'<button type="button" class="pill-choice '+(draft.difficulty===key?'selected':'')+'" data-action="setup-difficulty" data-value="'+key+'" aria-pressed="'+(draft.difficulty===key)+'">'+title+'</button>').join('')+'</div>'+
-      (difficultyInfoOpen?'<div class="difficulty-explanations">'+levels.map(([key,title,desc])=>'<div class="'+(key===draft.difficulty?'current':'')+'"><b>'+title+'</b><p>'+escapeHtml(desc)+'</p></div>').join('')+'<p class="difficulty-footnote">CPU uses its hand and public information, not the actual hidden human hand or future stock order. Search may stop early to keep the app responsive.</p></div>':'');
+      (difficultyInfoOpen?'<div class="difficulty-explanations">'+levels.map(([key,title,desc])=>'<div class="'+(key===draft.difficulty?'current':'')+'"><b>'+title+'</b><p>'+escapeHtml(desc)+'</p></div>').join('')+'<p class="difficulty-footnote">CPU uses its hand and public information, not the actual hidden human hand or future stock order. '+(E.captureFamilyEnabled?.(draft)?'For this family, Hard and Expert currently use tactical move scoring. Multi-turn search is available in the ordinary capture and building families.':'Search may stop early to keep the app responsive.')+'</p></div>':'');
   }
-  function rulesAccordion(key,title,summary,content){
-    if(key==='lab'){
-      const open=rulesSection==='lab';
-      return '<section class="rules-accordion"><button type="button" class="rules-accordion-head" data-action="rules-section" data-value="lab" aria-controls="rules-area-lab" aria-expanded="'+open+'"><span><b>'+title+'</b><small>'+escapeHtml(summary)+'</small></span><i aria-hidden="true">'+(open?'−':'+')+'</i></button><div id="rules-area-lab" class="rules-accordion-body" '+(open?'':'hidden')+'>'+content+'</div></section>';
-    }
-    return '<section class="rules-page-section" id="rules-area-'+key+'"><div class="rules-page-heading"><h3>'+title+'</h3><small>'+escapeHtml(summary)+'</small></div><div class="rules-page-body">'+content+'</div></section>';
+  function activeRulesTab(){return RULE_TABS.some(([key])=>key===rulesSection)?rulesSection:'players';}
+  function renderRuleTabs(){
+    const selected=activeRulesTab();
+    return '<div class="rules-tabs" role="tablist" aria-label="Rule categories">'+RULE_TABS.map(([key,title])=>{
+      const issues=rulesTabIssues.get(key)||[];
+      return '<button type="button" id="rules-tab-'+key+'" class="rules-tab'+(selected===key?' selected':'')+(issues.length?' has-rule-conflict':'')+'" role="tab" data-action="rules-tab" data-value="'+key+'" aria-controls="rules-area-'+key+'" aria-selected="'+(selected===key)+'" tabindex="'+(selected===key?'0':'-1')+'"'+(issues.length?' aria-label="'+escapeHtml(title)+', '+issues.length+' rule '+(issues.length===1?'warning':'warnings')+'"':'')+'><span>'+escapeHtml(title)+'</span>'+(issues.length?ruleWarningIcon():'')+'</button>';
+    }).join('')+'</div>';
+  }
+  function rulesPanel(key,title,summary,content){
+    const issues=rulesTabIssues.get(key)||[];
+    const uneditable=issues.filter(issue=>issue.keys.some(field=>['multiHandCapture','handCardsPerTurn','actionsPerTurn','tableOnlyBuild','pileAccess'].includes(field)&&!EXTRA_RULE_OPTIONS.some(option=>option.key===field)));
+    const notes=uneditable.length?'<div class="rules-panel-issues">'+uneditable.map(issue=>'<p>'+ruleWarningIcon()+' '+escapeHtml(issue.message)+'</p>').join('')+'</div>':'';
+    const mechanics=EXTRA_RULE_OPTIONS.filter(option=>option.tab===key&&option.key!=='scoreProfile'&&!content.includes('data-setting="'+option.key+'"')).map(option=>{
+      if(option.type==='boolean')return ruleSwitch(option.key,option.label,false,option.hint||'');
+      if(option.type==='number')return ruleNumber(option.key,option.label,option.min??0,option.max??1000,false,option.hint||'');
+      return ruleSelect(option.key,option.label,option.options||[],false,option.hint||'');
+    }).join('');
+    return '<section class="rules-page-section" id="rules-area-'+key+'" role="tabpanel" aria-labelledby="rules-tab-'+key+'" tabindex="0"'+(activeRulesTab()===key?'':' hidden')+'><div class="rules-page-heading"><h3>'+title+'</h3><small>'+escapeHtml(summary)+'</small></div>'+notes+'<div class="rules-page-body">'+content+(mechanics?ruleGroup('Variant mechanics',mechanics):'')+'</div></section>';
   }
   function renderLab(){
     let results='';
@@ -2741,21 +3007,21 @@
   }
   function renderAllRules(){
     const building=draft.builds, multiple=building&&draft.multipleBuilds;
-    const hasSums=draft.additiveCapture;
-    const deckContent='<div class="rules-group">'+ruleSelect('deckMode','Deck size',[['40','40 (A–10)'],['52','52'],['54','54'],['custom','Custom']])+renderDeckChecklist()+ruleSelect('initialTableSize','Starting table',[0,3,4,8].map(n=>[n,n+' cards']))+
+    const hasSums=draft.additiveCapture,sweepActive=draft.seepRules||(draft.sweepValue||'fixed')!=='fixed'||draft.sweepPoints>0;
+    const deckContent='<div class="rules-group">'+ruleSelect('deckMode','Deck size',[['40','40 (A–10)'],['52','52'],['54','54'],['custom','Custom']])+renderDeckChecklist()+ruleSelect('initialTableSize','Starting table',[0,1,2,3,4,5,6,7,8,10,12,13].map(n=>[n,n+' cards']))+
       ruleSelect('dealMode','Dealing method',[['batch','Repeated batches'],['draw','Draw replacement'],['full','All cards at start'],['bid','Seep opening bid']])+handSetting()+
-      ruleSelect('remainderMode','Final deal',[['equal','Smaller equal hands'],['uneven','Unequal hands'],...(draft.dealMode==='batch'?[['strict','Full batches only']]:[])],draft.dealMode==='draw',draft.dealMode==='draw'?'Not used in draw mode':'')+
-      ruleSelect('initialTableRule','Starting table restrictions',[['any','None'],['distinct-nonpoints','Distinct non-point cards'],['no-three-faces','No 3 equal face cards'],['no-three-kings','No 3 kings'],['basra','Basra · no J or 7♦'],['pasur','Pâsur · no J']],!draft.initialTableSize)+
+      ruleSelect('remainderMode','Final deal',[['equal','Smaller equal hands'],['uneven','Unequal hands'],...(draft.dealMode==='batch'?[['strict','Full batches only'],['table','Remainder onto table']]:[])],draft.dealMode==='draw',draft.dealMode==='draw'?'Not used in draw mode':'')+
+      ruleSelect('initialTableRule','Starting table restrictions',[['any','None'],['distinct-nonpoints','Distinct non-point cards'],['no-three-faces','No 3 equal face cards'],['no-three-kings','No 3 kings'],['basra','Basra · no J or 7♦'],['pasur','Pâsur · no J'],['pisti','Pişti concealed opening'],['xeri','Xeri top-card restriction'],['chineseTen','Chinese Ten opening triples'],['mainMerah','Main Merah opening triples'],['shllaat','Shlla’at opening'],['gharat','Ghârat concealed opening'],['ronda','Ronda opening'],['distinct','Distinct opening ranks']],!draft.initialTableSize)+
       ruleSelect('openingCapture','Opening table capture',[['none','None'],['total15','Dealer takes 15 or 30']],!draft.initialTableSize)+'</div>';
     const includedIds=new Set(E.makeDeck(draft).map(c=>c.id));
     const valueOverride=draft.customizeCardValues,hasSpecial=includedIds.has('S2')||includedIds.has('D10');
-    const valuesContent='<div class="rules-group">'+ruleSelect('faceMode','Face cards',[['classic','Rank matching'],['royal','J=11, Q=12, K=13'],['extended','J=12, Q=13, K=14'],['italian','J=8, Q=9, K=10']],valueOverride)+
+    const valuesContent='<div class="rules-group">'+ruleSelect('faceMode','Face cards',[['classic','Rank matching'],['royal','J=11, Q=12, K=13'],['extended','J=12, Q=13, K=14'],['italian','J=8, Q=9, K=10'],['zwicker','J=2/12, Q=3/13, K=4/14'],['tunisian','J=9, Q=8, K=10']],valueOverride)+
       ruleSelect('aceMode','Ace values',[[1,'1'],[11,'1 or 11'],[14,'1 or 14']],valueOverride)+ruleSwitch('royalBigLittle','Special values for 2♠ / 10♦',valueOverride||!hasSpecial,'2 or 15 · 10 or 16')+
       (draft.jokerCount?ruleSelect('jokerValue','Joker value',Array.from({length:30},(_,i)=>i+1),valueOverride):'')+
       ruleSwitch('customizeCardValues','Customize card values')+renderValueEditor()+'</div>';
     const captureContent=ruleGroup('Capture rules',ruleSelect('captureRule','Capture method',[['match','Matching groups'],['total','Played card + table = total'],['matchOrTotal','Matching or total']])+
       ruleNumber('captureTotal','Complementary total',1,30,draft.captureRule==='match')+
-      ruleSelect('cardPowers','Special card powers',[['none','None'],['basra','Basra'],['pasur','Pâsur'],['aceSweep','Ace clears · sweep'],['aceNoSweep','Ace clears · no sweep']]))+
+      ruleSelect('cardPowers','Special card powers',[['none','None'],['basra','Basra'],['pasur','Pâsur'],['aceSweep','Ace clears · sweep'],['aceNoSweep','Ace clears · no sweep'],['cirullaAce','Cirulla ace'],['jackSweep','Jack clears table'],['jokerSweep','Joker clears table']]))+
       ruleGroup('What can be captured',ruleSwitch('directCapture','Allow single card captures',draft.captureRule==='total','8 takes 8')+ruleSwitch('additiveCapture','Allow multiple card / sum captures',draft.captureRule==='total','8 takes 5 + 3')+ruleSwitch('additiveBuilds','Allow single builds in sum captures',!building||!hasSums,'8 takes a single 6-build + 2'))+
       ruleGroup('Capture requirements',forcedSetting()+ruleSwitch('directPriority','Direct matches take priority',!draft.directCapture)+ruleSelect('captureGroups','Groups per capture',[['one','One group'],['unlimited','Multiple groups']])+ruleSelect('captureExtent','Capture extent',[['choice','Selective'],['maximal','Maximal'],['maximum','Maximum cards']]));
     const arithmetic=draft.additiveBuilding!==false||draft.subtractiveBuilds;
@@ -2775,48 +3041,39 @@
         ruleSelect('independentBuilds','Independent builds per player',[['1','One'],['2','Up to two'],['unlimited','Unlimited']],!building)+
         ruleSwitch('pirateCaptures','Allow unrelated captures',!building)+ruleSwitch('allowTrailWithOwnBuild','Allow trailing',!building))+
       (draft.scoreProfile==='seep'?ruleGroup('Seep houses',ruleSelect('seepHouseLimit','Houses on the whole table',[[0,'Unlimited'],[2,'At most two']],!building)):'');
-    const turnContent='<p class="rules-description">'+(draft.scoreProfile==='seep'?'The bidder acts first. Play then moves anticlockwise; partners sit opposite one another.':'Play one hand card per action. Play proceeds around the table, skipping players with empty hands.')+'</p><div class="rules-group">'+
+    const turnContent='<p class="rules-description">'+(draft.dealMode==='bid'?'The bidder acts first; the selected Seep schedule continues after the opening.':draft.multiHandCapture?'Combined captures may spend several hand cards.':draft.actionsPerTurn==='multiple'?'Play exactly one hand card and any permitted table actions, then finish the turn.':'Follow the active action prompt. Declarations, stock cards and responses complete before play advances.')+'</p><div class="rules-group">'+
       ruleSelect('turnDirection','Turn direction',[[1,'Clockwise'],[-1,'Anticlockwise']])+ruleSwitch('extraAfterSweep','Extra turn after opponent sweep')+'</div>';
     const scoreContent='<div class="rules-group">'+ruleSelect('scoreMode','Scoring system',SCORE_MODES)+
-      ruleSelect('matchDeals','Match length',[[0,'Target score'],[1,'1 deal'],[2,'2 deals'],[3,'3 deals'],[4,'4 deals'],[6,'6 deals']])+targetSetting()+
+      ruleSelect('matchDeals','Match length',[[0,'Target score'],[1,'1 deal'],[2,'2 deals'],[3,'3 deals'],[4,'4 deals'],[5,'5 deals'],[6,'6 deals']])+targetSetting()+
       ruleSelect('sweepPoints','Points per sweep',[0,1,5,10,25,50])+ruleSwitch('sweepCancel','Cancel opposing sweeps',!draft.sweepPoints)+
       ruleSelect('sweepCancelMode','Sweep cancellation',[['net','At hand end'],['immediate','As each sweep happens']],!draft.sweepPoints||!draft.sweepCancel)+
-      ruleSwitch('ignoreOpeningSweep','No opening sweep points',!draft.sweepPoints)+ruleSwitch('ignoreFinalSweep','No final sweep points',!draft.sweepPoints)+
-      ruleSwitch('ignoreLastBatchSweep','No sweeps in the last batch',!draft.sweepPoints)+ruleNumber('sweepScoreLimit','Sweep score cutoff',0,1000,!draft.sweepPoints,'0 = no cutoff')+
-      ruleSelect('residueOwner','Remaining table cards',[['lastCapture','Last capturer'],['dealer','Dealer']])+'</div>'+
+      ruleSwitch('ignoreOpeningSweep','No opening sweep points',!sweepActive)+ruleSwitch('ignoreFinalSweep','No final sweep points',!sweepActive)+
+      ruleSwitch('ignoreLastBatchSweep','No sweeps in the last batch',!sweepActive)+ruleNumber('sweepScoreLimit','Sweep score cutoff',0,1000,!sweepActive,'0 = no cutoff')+
+      ruleSelect('residueOwner','Remaining table cards',[['lastCapture','Last capturer'],['dealer','Dealer'],['lastActor','Last player to act'],['none','Leave unclaimed']])+'</div>'+
       ruleGroup('Points on cards',ruleSwitch('customizeCardPoints','Customize points on cards')+renderPointEditor())+
       ruleGroup('Capture bonuses',ruleNumber('sameSuitBonus','Same-suit capture points',0,100)+ruleNumber('largeCaptureBonus','Large-capture points',0,100)+ruleNumber('largeCaptureMinimum','Table cards for large capture',1,53,!draft.largeCaptureBonus)+ruleNumber('previousCardBonus','Previous-card capture points',0,100))+
       ruleGroup('Captured sequences',ruleSelect('sequenceScoring','Sequences',[['none','Off'],['low','From lowest rank'],['both','From both ends']])+ruleSelect('sequenceSuit','Sequence suit',[['S','Spades ♠'],['H','Hearts ♥'],['C','Clubs ♣'],['D','Diamonds ♦']],draft.sequenceScoring==='none'&&!draft.completeSuitWin)+ruleSelect('sequenceMax','Maximum cards per sequence',[['none','No cap'],...[3,4,5,6,7,8,9,10,11,12,13].map(n=>[n,n+' cards'])],draft.sequenceScoring==='none')+ruleSwitch('completeSuitWin','Complete suit wins the match'));
     const captureSummary=captureSummaryLabel();
-    return '<div class="all-rules-heading"><h3>RULES</h3><button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button></div><div class="rules-accordions rules-single-page">'+
-      rulesAccordion('players','Player Setup',playerSetupSummary(),playerSetupContent())+
-      rulesAccordion('deal','Deck & dealing',draft.deckSize+' cards · '+dealLabel()+' · '+draft.initialTableSize+' on table',deckContent)+
-      rulesAccordion('values','Card values',draft.customizeCardValues?'Individual card values':faceLabel()+' · Ace '+(ruleValue('aceMode')===1?'1':'1 or '+ruleValue('aceMode')),valuesContent)+
-      rulesAccordion('capture','Capturing',captureSummary,captureContent)+
-      rulesAccordion('build','Building',buildLabel(),buildContent)+
-      rulesAccordion('turn','Turn order',(draft.turnDirection===-1?'Anticlockwise':'Clockwise')+(draft.extraAfterSweep?' · Extra turn after a sweep':''),turnContent)+
-      rulesAccordion('score','Scoring',(draft.matchDeals?draft.matchDeals+' deals':draft.winningScore+' to win')+' · '+draft.sweepPoints+' per sweep',scoreContent)+
-      rulesAccordion('lab','Rules laboratory',labResult?labResult.completed+' / '+labResult.tested+' deals completed':'Test your custom rules',renderLab())+
+    return '<div class="all-rules-heading"><h3>RULES</h3><button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button></div><div class="rules-tabbed">'+renderRuleTabs()+
+      rulesPanel('players','Player Setup',playerSetupSummary(),playerSetupContent())+
+      rulesPanel('deal','Deck & dealing',draft.deckSize+' cards · '+dealLabel()+' · '+draft.initialTableSize+' on table',deckContent)+
+      rulesPanel('values','Card values',draft.customizeCardValues?'Individual card values':faceLabel()+' · Ace '+(ruleValue('aceMode')===1?'1':'1 or '+ruleValue('aceMode')),valuesContent)+
+      rulesPanel('capture','Capturing',captureSummary,captureContent)+
+      rulesPanel('build','Building',buildLabel(),buildContent)+
+      rulesPanel('turn','Turn order',(draft.turnDirection===-1?'Anticlockwise':'Clockwise')+(draft.extraAfterSweep?' · Extra turn after a sweep':''),turnContent)+
+      rulesPanel('score','Scoring',(draft.dealsPerPlayer?draft.dealsPerPlayer*draft.playerCount+' deals':draft.matchDeals?draft.matchDeals+' deals':draft.winningScore+' to win')+' · '+((draft.seepRules&&draft.seepVariant==='thirty')||(draft.sweepValue||'fixed')!=='fixed'?'Variable sweep points':draft.sweepPoints+' per sweep'),scoreContent)+
+      rulesPanel('lab','Rules laboratory',labResult?labResult.completed+' / '+labResult.tested+' deals completed':'Test your custom rules',renderLab())+
       '</div>';
   }
-  function issueArea(message){
-    if(/multiplayer gameplay|team arrangement|single team with no opponent|four-player partnerships/i.test(message))return 'players';
-    if(/capture method|compulsory direct|cannot make any capture|Rank-only cards/i.test(message))return 'capture';
-    if(/build|obligation/i.test(message))return 'build';
-    if(/score|sweep/i.test(message))return 'score';
-    if(/Italian face|custom card values|numerical card values/i.test(message))return 'values';
-    if(/hand|deck|stock|batch|cards for|divided|bid|joker|player/i.test(message))return 'deal';
-    return '';
-  }
   function rulesFooter(){
-    const validation=E.validateRules(effectiveDraftRules());
-    const issues=[...validation.errors.map(message=>({message,type:'error'})),...validation.unavailable.map(message=>({message,type:'unavailable'})),...validation.warnings.map(message=>({message,type:'warning'}))];
+    const validation=rulesValidation||refreshRulesValidation();
+    const issues=validation.issues;
     const count=validation.errors.length+validation.unavailable.length;
     const status=count?count+' blocking '+(count===1?'issue':'issues'):validation.warnings.length?validation.warnings.length+' '+(validation.warnings.length===1?'warning':'warnings'):'No known conflicts';
-    const detail=issues.length&&rulesIssuesOpen?'<div class="rules-issues" id="rules-issues">'+issues.map(({message,type})=>{
-      const targetArea=issueArea(message),area=type==='unavailable'&&targetArea!=='players'?'':targetArea;
-      return '<div class="rules-issue"><span class="rule-'+(type==='warning'?'warning':'error')+'">'+escapeHtml((type==='unavailable'?'Not available: ':'')+message)+'</span>'+
-        (area?'<button type="button" data-action="rules-jump" data-value="'+area+'">Review ›</button>':'')+'</div>';
+    const detail=issues.length&&rulesIssuesOpen?'<div class="rules-issues" id="rules-issues">'+issues.map(issue=>{
+      const areas=RULE_TABS.filter(([key])=>(rulesTabIssues.get(key)||[]).includes(issue));
+      const controls=areas.length?areas.map(([key,title])=>'<button type="button" data-action="rules-jump" data-value="'+key+'">'+escapeHtml(title)+'</button>').join(''):'<button type="button" data-action="rules-jump" data-value="preset">Game variation</button>';
+      return '<div class="rules-issue"><span class="rule-'+(issue.severity==='warning'?'warning':'error')+'">'+escapeHtml((issue.severity==='unavailable'?'Not available: ':'')+issue.message)+'</span><div class="rules-issue-links">'+controls+'</div></div>';
     }).join('')+(validation.unavailable.length?'<button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button>':'')+'</div>':'';
     return '<div class="rules-footer"><div class="rules-status-line '+(count?'status-blocked':issues.length?'status-warning':'status-ready')+'" role="status">'+
       (issues.length?'<button class="rules-status-button" type="button" data-action="rules-issues" aria-expanded="'+rulesIssuesOpen+'"><span aria-hidden="true">'+(count?'!':'⚠')+'</span> '+status+' <span aria-hidden="true">'+(rulesIssuesOpen?'▴':'▾')+'</span></button>':'<span><span aria-hidden="true">✓</span> '+status+'</span>')+
@@ -2832,6 +3089,7 @@
   }
   function renderSettings(){
     if(!draft)draft=E.normalizeRules(game.rules);
+    refreshRulesValidation();
     return '<div class="dialog-head rules-header"><div><p class="rules-eyebrow">'+escapeHtml(playerHeader())+'</p><h2>'+(settingsOrigin==='newgame'?'New Game':'Game Setup')+'</h2></div><button type="button" data-action="close" class="icon-close" aria-label="Close">×</button></div>'+
       '<div class="dialog-content variations-content unified-setup rules-content">'+renderPresetPicker()+renderDifficulty()+renderAllRules()+renderCpuPlaytestOptions()+'</div>'+rulesFooter();
   }
@@ -2851,25 +3109,32 @@
   }
   function renderRules() {
     const r=game.rules,seep=r.scoreProfile==='seep';
-    const source={seep:'seep',cicera:'cicera',escoba:'escoba',basra:'basra',pasur:'pasur',scopa:'scopa'}[r.scoreProfile]||'casino';
-    const capture=r.captureRule==='total'?`Capture one group for which your played card plus the selected table cards totals <b>${r.captureTotal}</b>.`:r.captureRule==='matchOrTotal'?`Capture matching groups, or one group that adds to <b>${r.captureTotal}</b> including your played card.`:'Capture selected table cards whose values make a legal matching group'+(r.captureGroups==='one'?'.':' or several separate groups.');
+    const catalog=E.PRESET_CATALOG.find(preset=>preset.name===r.name);
+    const sourceMap={...(E.CAPTURE_SOURCES||{}),...(E.BUILDING_SOURCES||{}),...(E.PROFILE_SOURCES||{})};
+    const source=catalog?.source||sourceMap[catalog?.id]||'https://www.pagat.com/fishing/'+({seep:'seep',cicera:'cicera',escoba:'escoba',basra:'basra',pasur:'pasur',scopa:'scopa',cassino:'casino'}[r.scoreProfile]||'')+( ['seep','cicera','escoba','basra','pasur','scopa','cassino'].includes(r.scoreProfile)?'.html':'');
+    const capture=r.tableMode==='stack'?'Play against the exposed top of the central pile. The active pile and special-card rules determine when the whole pile is captured.':r.capturePattern==='pairTen'?'For low cards, pair your card with a table card to total 10. Higher ranks take a matching card, subject to the selected profile.':r.capturePattern==='sequence'?'Start with a matching table rank, then take the consecutive ranks required by the selected sequence rules.':r.captureRule==='total'?`Capture one group for which your played card plus the selected table cards totals <b>${r.captureTotal}</b>.`:r.captureRule==='matchOrTotal'?`Capture matching groups, or one group that adds to <b>${r.captureTotal}</b> including your played card.`:'Capture selected table cards whose values make a legal matching group'+(r.captureGroups==='one'?'.':' or several separate groups.');
     const powers={basra:'Jacks and 7♦ clear the table. A jack never scores a sweep; 7♦ scores one only when the cleared table contains numerical cards totaling at most 10. Queens and kings take all matching ranks.',pasur:'A jack takes numerical cards and other jacks, leaving queens and kings. A queen or king takes one matching card. Jacks do not score sweeps.',aceSweep:'An ace takes an ace if one is present; otherwise it clears the table and can earn a sweep.',aceNoSweep:'An ace takes an ace if one is present; otherwise it clears the table without a sweep.'}[r.cardPowers]||'';
-    const ending=seep?'The difference between the two teams’ points changes the running lead. A lead of 100 wins a baazi. A team scoring fewer than 9 points including sweeps also loses the baazi. This profile plays one baazi.':r.scoreProfile==='basra'?'Scores are added to the match totals. Tied card-majority points carry to the next deal.':'Scores are added to the match totals. Reach the target and lead the other sides to win.';
+    const ending=r.reverseObjective?'Avoid points: the lowest score wins under the selected match-length rule.':seep&&r.seepVariant!=='thirty'?'The difference between the sides’ points changes the running lead. The configured target completes a baazi; the selected profile also defines any minimum-score loss.':r.matchDeals?'The match finishes after '+r.matchDeals+' deal'+(r.matchDeals===1?'':'s')+'.':r.scoreProfile==='basra'?'Scores are added to the match totals. Tied card-majority points carry to the next deal.':'Scores are added to the match totals. The selected scoring and claim rules decide when the target is reached.';
+    const mechanics=EXTRA_RULE_OPTIONS.filter(option=>option.key!=='scoreProfile'&&JSON.stringify(r[option.key])!==JSON.stringify(E.DEFAULT_RULES[option.key])).map(option=>{
+      const value=option.type==='boolean'?(r[option.key]?'On':'Off'):(option.options||[]).find(pair=>String(pair[0])===String(r[option.key]))?.[1]??r[option.key];
+      return '<p><b>'+escapeHtml(option.label)+' · '+escapeHtml(value)+'</b> — '+escapeHtml(option.description||'')+'</p>';
+    }).join('');
     return `<div class="dialog-head"><div><span class="eyebrow">HOW TO PLAY</span><h2>${escapeHtml(r.name)}</h2><p>${r.playerCount} players · ${r.turnDirection===-1?'Anticlockwise':'Clockwise'} play</p></div><button data-action="close" class="icon-close">×</button></div>
       <div class="dialog-content rules-copy">
-      ${seep?'<h3>Opening</h3><p>Bid 9–13 using a card in your four-card hand. The table is then revealed. Build a house at the bid value, or play that value to capture or trail. Everyone receives the remaining cards after this opening play.</p>':''}
-      <h3>Your turn</h3><p>Play one card from your hand. ${capture} <b>Trail</b> to place your card on the table. ${r.forcedCapture==='optional'?'Capturing is optional.':'The selected card must capture when the active capture requirements apply.'}</p>
+      ${catalog?'<p class="selected-profile-note">'+escapeHtml(catalog.note)+'</p>':''}
+      ${r.dealMode==='bid'?'<h3>Opening</h3><p>Bid 9–13 using a card in your four-card hand. The table is then revealed. Build a house at the bid value, or play that value to capture or trail. The selected deal schedule continues after this opening play.</p>':''}
+      <h3>Your turn</h3><p>${r.multiHandCapture?'Select one or more hand cards for a combined capture.':'Select a hand card to see its legal actions.'} ${capture} <b>Trail</b> places a card on the table when legal. ${r.captureFromAnyHand?'Capture when any card in your hand can; otherwise follow the trail or spread prompt.':r.forcedCapture==='optional'?'Capturing is optional.':'The selected card must capture when the active capture requirements apply.'} Follow the action prompt for declarations, responses, stock cards and turns with more than one action.</p>
+      ${mechanics?'<h3>Active variant mechanics</h3>'+mechanics:''}
       ${powers?'<h3>Card powers</h3><p>'+powers+'</p>':''}
-      ${r.builds?'<h3>'+(seep?'Houses':'Building')+'</h3><p>Combine your played card with table cards to create a numerical target. '+(r.buildAnything?'No reserved capture card is required.':'Keep a separate matching card for each house or build you own.')+' Equal groups can form a multiple build, whose value cannot be raised.</p>'+(seep?'<p>Houses range from 9 to 13. Include available table groups totaling the house value and merge matching houses. Cementing an opponent’s house can create shared ownership; both owners keep the required capture card.</p>':''):''}
+      ${r.builds?'<h3>'+(seep?'Houses':'Building')+'</h3><p>Combine cards into a numerical target using the enabled build actions. '+(r.buildAnything?'No reserved capture card is required.':r.mutableBuilds?'Keep a matching reserve for each distinct pile value you own. Equal-valued mutable piles may share one reserve.':'Keep a separate matching card for each house or build you own.')+(r.multipleBuilds?' Equal groups can form a multiple build.':'')+(r.mutableBuilds?' The selected mutable-build rules determine how existing stacks can change.':' A multiple build’s value cannot be raised.')+'</p>'+(seep?'<p>Houses range from 9 to 13. Include available table groups totaling the house value and merge matching houses. Cementing an opponent’s house can create shared ownership; both owners keep the required capture card.</p>':''):''}
       <h3>Scoring</h3><div class="rules-points">${E.scoreCategories(game.rules).filter(([key])=>key!=='total').map(([,label])=>'<span>'+escapeHtml(label)+'</span><b>·</b>').join('')}</div>
       ${E.scoreHelp(r).map(([label,description])=>'<p><b>'+escapeHtml(label)+'</b> — '+escapeHtml(description)+'</p>').join('')}
       ${r.ignoreLastBatchSweep?'<p>No sweeps are awarded in the final batch of cards.</p>':''}
       ${r.sweepScoreLimit?'<p>A side whose previous-deal score is at least '+r.sweepScoreLimit+' cannot earn or cancel sweeps.</p>':''}
       ${r.scoreProfile==='cicera'?'<p>Cicera names these bonuses Picada (previous card), Simili (same suit), and Quadriglia (large capture). Bonuses can combine. Spades represent swords, hearts cups, and diamonds coins.</p>':''}
       ${r.scoreProfile==='pasur'?'<p>When captured points put you in the lead at '+r.winningScore+' or more, <b>Claim win</b> appears. A match already tied at or above '+r.winningScore+' must finish the deal before a winner is decided.</p>':''}
-      ${seep?'<p>Spades score their rank, the other aces score 1 each, and 10♦ scores 6. Sweeps score 50, except 25 on the first play and none on the final play.</p>':''}
-      <h3>After the final deal</h3><p>${r.residueOwner==='dealer'?'The dealer receives':'The last capturer receives'} all remaining table cards. ${ending}</p>
-      <p class="source-note">Rules basis: <a href="https://www.pagat.com/fishing/${source}.html" target="_blank" rel="noopener noreferrer">Pagat</a>. Regional versions differ; Game Variations describes the selected profile. Custom settings can change this game.</p>
+      <h3>After the final deal</h3><p>${ending}</p>
+      <p class="source-note">Rules basis: <a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Selected rules account</a>. The profile description identifies the regional version. Custom settings can change its rules.</p>
       </div><div class="dialog-actions"><button data-action="close" class="action-btn primary">Back to game</button></div>`;
   }
   function renderHistory() {
@@ -2881,14 +3146,14 @@
     const sides=r.sides||E.scoringSides(game);
     const team=game.rules.teamMode!=='freeForAll';
     const label=i=>i===0?(team?'Your team':'You'):sides[i].name;
-    const max=Math.max(...p.map(row=>row.total)),leaders=p.flatMap((row,i)=>row.total===max?[i]:[]);
+    const best=(game.rules.reverseObjective?Math.min:Math.max)(...p.map(row=>row.total)),leaders=p.flatMap((row,i)=>row.total===best?[i]:[]);
     const lead=leaders.length===1?leaders[0]:null;
     const categoryCell=(row,key,i)=>{
-      const v=row[key]??0,leading=p.every((other,j)=>j===i||v>(other[key]??0));
+      const v=row[key]??0,leading=p.every((other,j)=>j===i||(game.rules.reverseObjective?v<(other[key]??0):v>(other[key]??0)));
       return '<td class="'+(leading?'round-leading':'')+'">'+(leading?'<strong>'+v+'</strong>':v)+'</td>';
     };
     const title=ended?(r.winner===null?'Match tied':r.winner===0?(team?'Your team wins!':'You win the match!'):label(r.winner)+' wins the match'):'Hand results';
-    const resultNote=r.seep?(r.seep.reason==='minimum'?'A team scored fewer than 9 points including sweeps; the baazi is complete.':ended?'The match lead reached 100. Baazi complete.':'The difference in this hand changes the running team lead.'):r.claimed?'The match was claimed using points already captured.':r.winReason==='completeSuit'?'A complete '+({S:'spade',H:'heart',C:'club',D:'diamond'}[r.winningSuit]||'')+' suit wins the match.':ended?'Match complete. Play another?':'Scores are added. Continue to the next hand.';
+    const resultNote=r.seep?(r.seep.reason==='minimum'?'A side fell below this profile’s minimum score; the baazi is complete.':ended?'The target lead was reached. Baazi complete.':'The difference in this hand changes the running lead.'):r.claimed?'The match was claimed using points already captured.':r.winReason==='completeSuit'?'A complete '+({S:'spade',H:'heart',C:'club',D:'diamond'}[r.winningSuit]||'')+' suit wins the match.':game.rules.reverseObjective?'The lowest total wins. '+(ended?'Match complete.':'Continue to the next hand.'):ended?'Match complete. Play another?':'Scores are added. Continue to the next hand.';
     return '<div class="dialog-head"><div><span class="eyebrow">'+(r.claimed?'MATCH CLAIMED':'HAND '+r.finishedRound+' COMPLETE')+'</span><h2>'+escapeHtml(title)+'</h2><p>'+resultNote+'</p></div><button data-action="close" class="icon-close">×</button></div>'+
       '<div class="dialog-content"><p class="hand-winner-message">'+(r.winReason==='completeSuit'?escapeHtml(label(r.winner))+' completed the winning suit':lead===null?'Hand tied':escapeHtml(label(lead))+' '+(r.claimed?'leads':'won this hand'))+'</p>'+
       '<div class="multi-results-scores">'+sides.map((side,i)=>'<div style="--side-color:'+gameSeatColor(side.members[0])+'"><small>'+escapeHtml(label(i))+(r.seep?' · lead':'')+'</small><b>'+scores[i]+'</b><span>'+(r.seep?'Scored ':p[i].total>=0?'+':'')+p[i].total+(r.claimed?' captured':' this hand')+'</span>'+
@@ -2906,7 +3171,7 @@
     const scores = game.result.scores;
     const winner = game.result.winner;
     const ended = game.phase === 'gameOver';
-    const resultNote=game.result.claimed?'Claimed using points already captured. Unplayed cards were not awarded.':game.result.winReason==='completeSuit'?'A complete '+({S:'spade',H:'heart',C:'club',D:'diamond'}[game.result.winningSuit]||'')+' suit wins the match.':ended?'Match complete. Play another?':'Scores are added. Continue to the next hand.';
+    const resultNote=game.result.wrongClaim?'The announced target was not secured. The claimant loses the match.':game.result.claimed?'Claimed using points already captured. Unplayed cards were not awarded.':game.result.winReason==='completeSuit'?'A complete '+({S:'spade',H:'heart',C:'club',D:'diamond'}[game.result.winningSuit]||'')+' suit wins the match.':game.rules.reverseObjective?'The lowest total wins. '+(ended?'Match complete.':'Continue to the next hand.'):ended?'Match complete. Play another?':'Scores are added. Continue to the next hand.';
     const signed=n=>(n>=0?'+':'')+n;
     const sweepInfo = game.rules.sweepPoints ? `${game.rules.sweepPoints} each${game.rules.sweepCancel?', net':''}` : '0';
     const fallbackHeads = [
@@ -2917,13 +3182,13 @@
     const fallbackKeys = ['cards','spades','big','little','aces','sweeps','total'];
     const categories=game.result.categories||fallbackKeys.map((key,i)=>[key,fallbackHeads[i]]);
     const keys=categories.map(row=>row[0]),heads=categories.map(row=>row[1]);
-    const lead = p[0].total===p[1].total ? -1 : (p[0].total>p[1].total?0:1);
+    const lead = p[0].total===p[1].total ? -1 : ((game.rules.reverseObjective?p[0].total<p[1].total:p[0].total>p[1].total)?0:1);
     const scoreCell=(key,player)=>{
-      const value=p[player][key],other=p[1-player][key];
-      return `<td class="${value>other?'round-leading':''}">${value>other?`<strong>${value}</strong>`:value}</td>`;
+      const value=p[player][key]??0,other=p[1-player][key]??0,leading=game.rules.reverseObjective?value<other:value>other;
+      return `<td class="${leading?'round-leading':''}">${leading?`<strong>${value}</strong>`:value}</td>`;
     };
     return `<div class="dialog-head"><div><span class="eyebrow">${game.result.claimed?'MATCH CLAIMED':'HAND '+game.result.finishedRound+' COMPLETE'}</span><h2>${ended ? (winner === null ? 'Match tied' : winner === 0 ? 'You win the match!' : 'Computer wins the match') : 'Hand results'}</h2><p>${resultNote}</p></div><button data-action="close" class="icon-close">×</button></div>
-      <div class="dialog-content"><p class="hand-winner-message">${game.result.winReason==='completeSuit'?(winner===0?'You completed':'Computer completed')+' the winning suit':lead<0?'Hand tied':(lead===0?'You':'Computer')+(game.result.claimed?' lead':' won this hand')}</p>
+      <div class="dialog-content"><p class="hand-winner-message">${game.result.wrongClaim?(winner===0?'You win':'Computer wins')+' after an incorrect claim':game.result.winReason==='completeSuit'?(winner===0?'You completed':'Computer completed')+' the winning suit':lead<0?'Hand tied':(lead===0?'You':'Computer')+(game.result.claimed?' lead':' won this hand')}</p>
       <div class="results-scores"><div class="${lead===0?'round-winner':''}"><small>YOU</small><b>${scores[0]}</b><span>${signed(p[0].total)} ${game.result.claimed?'captured':'this hand'}</span></div><div class="result-vs">VS</div><div class="${lead===1?'round-winner':''}"><small>COMPUTER</small><b>${scores[1]}</b><span>${signed(p[1].total)} ${game.result.claimed?'captured':'this hand'}</span></div></div>
       <table class="result-table"><thead><tr><th>Category</th><th>You</th><th>Computer</th></tr></thead><tbody>${heads.map((name,i) => `<tr class="${i === heads.length-1 ? 'totals-row' : ''}"><td>${name}</td>${scoreCell(keys[i],0)}${scoreCell(keys[i],1)}</tr>`).join('')}</tbody></table>
       <p class="smallnote">Cards captured: ${p[0].cardCount}–${p[1].cardCount}. Spades captured: ${p[0].spadeCount}–${p[1].spadeCount}.</p></div>
@@ -2937,7 +3202,7 @@
         <button data-action="confirm-exit" class="action-btn primary">Exit to menu</button></div>`;
   }
   function renderDialogBody() {
-    return modal === 'exit-confirm' ? renderExitConfirm() : modal === 'menu' ? renderMenu() : modal === 'settings' ? renderSettings() : modal === 'rules' ? renderRules() : modal === 'history' ? renderHistory() : modal === 'soundboard' ? renderSoundboard() : renderRound();
+    return modal === 'exit-confirm' ? renderExitConfirm() : modal === 'menu' ? renderMenu() : modal === 'settings' ? renderSettings() : modal === 'rules' ? renderRules() : modal === 'history' ? renderHistory() : modal === 'soundboard' ? renderSoundboard() : modal==='capture-order'?renderCaptureOrder():renderRound();
   }
   function renderModal() {
     const body=renderDialogBody();
@@ -2977,7 +3242,7 @@
     persist(); resetSelection(); sound('tap'); render();
     applyPendingUpdate();
   }
-  function resetSelection() { pickedCard = null; pickedTable.clear(); hintIterator = null; }
+  function resetSelection() { pickedCard = null; pickedHand.clear(); pickedPile=null; pickedTable.clear(); hintIterator = null; hintAction=null;extraMoves=[]; }
   let activeBotSearch=null;
   let preparedBotTurn=null;
   function cancelComputerSearch(){
@@ -3039,9 +3304,9 @@
   function prepareComputerTurn(){
     if(screen!=='game'||game.phase!=='playing'||game.turn===0)return null;
     if(preparedBotTurn?.state===game&&preparedBotTurn.generation===motionGeneration&&
-       preparedBotTurn.moveNumber===game.moveNumber&&preparedBotTurn.actor===game.turn&&preparedBotTurn.openingStage===game.opening?.stage)return preparedBotTurn;
+       preparedBotTurn.moveNumber===game.moveNumber&&preparedBotTurn.actor===game.turn&&preparedBotTurn.openingStage===game.opening?.stage&&preparedBotTurn.stateKey===turnStateKey(game))return preparedBotTurn;
     cancelComputerSearch();
-    const prepared={state:game,generation:motionGeneration,moveNumber:game.moveNumber,actor:game.turn,openingStage:game.opening?.stage,promise:null,error:null};
+    const prepared={state:game,generation:motionGeneration,moveNumber:game.moveNumber,actor:game.turn,openingStage:game.opening?.stage,stateKey:turnStateKey(game),promise:null,error:null};
     try{prepared.promise=requestAdvancedMove(game);}
     catch(error){prepared.error=error;prepared.promise=Promise.resolve(null);}
     preparedBotTurn=prepared;
@@ -3051,8 +3316,8 @@
     if (screen !== 'game' || busy || game.phase !== 'playing' || game.turn === 0) return;
     busy = true;
     render();
-    const startedGame=game,generation=motionGeneration,actor=game.turn,startedMove=game.moveNumber;
-    const stillCurrent=()=>screen==='game'&&busy&&game===startedGame&&generation===motionGeneration&&game.phase==='playing'&&game.turn===actor&&game.moveNumber===startedMove;
+    const startedGame=game,generation=motionGeneration,actor=game.turn,startedMove=game.moveNumber,startedKey=turnStateKey(game);
+    const stillCurrent=()=>screen==='game'&&busy&&game===startedGame&&generation===motionGeneration&&game.phase==='playing'&&game.turn===actor&&game.moveNumber===startedMove&&turnStateKey(game)===startedKey;
     const fail=error=>{
       if(!stillCurrent())return;
       busy=false;turnInMotion=false;toast=`Computer move error: ${error.message}`;render();
@@ -3071,10 +3336,11 @@
         const outcome = E.applyAction(game, move);
         if (!outcome.ok) throw new Error(outcome.reason);
         turnInMotion = true;
-        if (before) { before.finalHand = game.phase !== 'playing'; before.residueOwner=game.rules.residueOwner==='dealer'?game.dealer:game.lastCapture; }
-        const cardsDealt = stockBefore - game.stock.length+(move.kind==='bid'?game.table.filter(e=>e.type==='loose').length:0);
+        if (before) { before.finalHand = game.phase !== 'playing'; before.residueOwner=game.rules.residueOwner==='dealer'?game.dealer:game.rules.residueOwner==='lastActor'?game.lastActor:game.rules.residueOwner==='none'?null:game.lastCapture; }
+        const newHandCards=game.players.reduce((total,player,index)=>total+player.hand.filter(card=>!preSeats[index].includes(card.id)).length,0);
+        const cardsDealt = Math.min(Math.max(0,stockBefore-game.stock.length),newHandCards)+(move.kind==='bid'?game.table.filter(e=>e.type==='loose').length:0);
         if(cardsDealt>0) collectDeal(preHuman,preCpu,move.kind==='bid'?[]:game.table.filter(e=>e.type==='loose').map(e=>e.card.id),preSeats);
-        lastMotion = move.kind;
+        lastMotion = before?.kind||move.kind;
         sound(game.phase !== 'playing' ? 'score' : move.kind);
         persist(); render();
         playMotion(before, () => completeTurn(cardsDealt));
@@ -3094,9 +3360,10 @@
     },600);
   }
   function play(action) {
-    const claiming=action.kind==='claim'&&!dealing&&!turnInMotion&&game.rules.scoreProfile==='pasur'&&E.claimStatus?.(game,0).ok;
-    if (!isHumanTurn()&&!claiming) return;
+    if(!action)return;
     const check = E.validateAction(game, action);
+    const claiming=action.kind==='claim'&&!dealing&&!turnInMotion&&check.ok;
+    if (!isHumanTurn()&&!claiming) return;
     if (!check.ok) { toast = check.reason; render(); return; }
     if(claiming){
       cancelComputerSearch();
@@ -3112,10 +3379,11 @@
     const result = E.applyAction(game, action);
     if (!result.ok) { toast = result.reason; return render(); }
     turnInMotion = true;
-    if (before) { before.finalHand = game.phase !== 'playing'; before.residueOwner=game.rules.residueOwner==='dealer'?game.dealer:game.lastCapture; }
-    const cardsDealt = stockBefore - game.stock.length+(action.kind==='bid'?game.table.filter(e=>e.type==='loose').length:0);
+    if (before) { before.finalHand = game.phase !== 'playing'; before.residueOwner=game.rules.residueOwner==='dealer'?game.dealer:game.rules.residueOwner==='lastActor'?game.lastActor:game.rules.residueOwner==='none'?null:game.lastCapture; }
+    const newHandCards=game.players.reduce((total,player,index)=>total+player.hand.filter(card=>!preSeats[index].includes(card.id)).length,0);
+    const cardsDealt = Math.min(Math.max(0,stockBefore-game.stock.length),newHandCards)+(action.kind==='bid'?game.table.filter(e=>e.type==='loose').length:0);
     if(cardsDealt>0)collectDeal(preHuman,preCpu,action.kind==='bid'?[]:game.table.filter(e=>e.type==='loose').map(e=>e.card.id),preSeats);
-    lastMotion = action.kind;
+    lastMotion = before?.kind||action.kind;
     sound(game.phase !== 'playing' ? 'score' : (action.kind === 'capture' && result.description.includes('sweep') ? 'sweep' : action.kind));
     toast = '';
     resetSelection();
@@ -3199,25 +3467,26 @@
     variationsScrollTop = 0; detailSetting = ''; settingsOrigin = origin; rulesSection=''; rulesIssuesOpen=false; labResult=null; difficultyInfoOpen=false; valueCardKey='S1';valuePickerOpen=false;deckChecklistScroll=0;
     savedVariantSource=null;clearVariantEditor();
     const difficulty = game.rules.difficulty || 'thoughtful';
-    if (origin === 'newgame') {
-      draftPreset = 'classic';
-      draft = E.rulesFor('classic', {difficulty});
-      customDraft = customRules ? {...customRules} : null;
-    } else {
-      draft = E.normalizeRules(game.rules);
-      const saved=savedVariant(draft.savedVariantId);
-      if(saved&&variantRulesMatch(saved.rules,draft)){
-        draft=copySavedRules(saved);draft.difficulty=difficulty;draftPreset=saved.id;savedVariantSource=saved.id;
-      }else{
-      draftPreset = draft.savedVariantId?'custom':Object.keys(E.PRESETS).sort((x,y)=>Number(E.PRESETS[y].name===draft.name)-Number(E.PRESETS[x].name===draft.name)).find(key => {
-        const preset=E.activeRules(E.rulesFor(key)),current=E.activeRules(draft);
-        return Object.keys(E.DEFAULT_RULES).every(prop =>
-          prop === 'name' || prop === 'difficulty' || JSON.stringify(preset[prop]) === JSON.stringify(current[prop]));
-      }) || 'custom';
-      if(draftPreset==='custom'){savedVariantSource=saved?.id||null;delete draft.savedVariantId;}
+    // The persisted match is the last game actually started. Browsing or
+    // canceling a setup draft must not change the next default selection.
+    draft = E.normalizeRules(cloneVariantRules(game.rules));
+    const saved=savedVariant(draft.savedVariantId);
+    if(saved&&variantRulesMatch(saved.rules,draft)){
+      draft=copySavedRules(saved);draft.difficulty=difficulty;draftPreset=saved.id;savedVariantSource=saved.id;
+    }else{
+      const wasSaved=!!draft.savedVariantId;
+      const wasCustom=wasSaved||draft.name==='Custom Fishing';
+      draftPreset = wasCustom?'custom':Object.keys(E.PRESETS)
+        .sort((x,y)=>Number(E.PRESETS[y].name===draft.name)-Number(E.PRESETS[x].name===draft.name))
+        .find(key=>variantRulesMatch(E.rulesFor(key),draft))||'custom';
+      // Active rules omit disabled preferences. Restore the raw custom
+      // snapshot only when it describes this same played configuration.
+      if(draftPreset==='custom'&&!wasSaved&&customRules&&variantRulesMatch(customRules,draft)){
+        draft=E.normalizeRules({...cloneVariantRules(customRules),name:draft.name,difficulty});
       }
-      customDraft = draftPreset === 'custom' ? {...draft} : customRules ? {...customRules} : null;
+      if(draftPreset==='custom'){savedVariantSource=saved?.id||null;delete draft.savedVariantId;}
     }
+    customDraft = draftPreset === 'custom' ? cloneVariantRules(draft) : customRules ? cloneVariantRules(customRules) : null;
     modal = 'settings'; render('overlay');
   }
   function selectVariation(key) {
@@ -3251,11 +3520,11 @@
   }
   function updateDeckCards(ids){
     if(!draft||draft.presetBlocker||draft.deckMode!=='custom')return;
-    const wanted=new Set(ids);draft.deckCards=E.allCards().filter(c=>wanted.has(c.id)).map(c=>c.id);
+    const wanted=new Set(ids);draft.deckCards=E.allCards(draft).filter(c=>wanted.has(c.id)).map(c=>c.id);
     fitHandSize();commitDraftEdit();
   }
   function updateOneDeckCard(id,checked){
-    if(!E.allCards().some(c=>c.id===id)||draft.deckMode!=='custom')return;
+    if(!E.allCards(draft).some(c=>c.id===id)||draft.deckMode!=='custom')return;
     const ids=new Set(E.makeDeck(draft).map(c=>c.id));
     if(checked)ids.add(id);else ids.delete(id);
     updateDeckCards([...ids]);
@@ -3304,7 +3573,7 @@
     }
     if(prop==='deckMode'){
       if(!['40','52','54','custom'].includes(value)||draft.deckMode===value)return;
-      if(value==='custom'&&!Array.isArray(draft.deckCards))draft.deckCards=E.makeDeck(draft).map(c=>c.id);
+      if(value==='custom'&&!Array.isArray(draft.deckCards))draft.deckCards=[...new Set(E.makeDeck(draft).map(c=>c.baseId||c.id))];
       draft.deckMode=value;fitHandSize();valuePickerOpen=false;commitDraftEdit();return;
     }
     if(prop==='deckSize'){
@@ -3328,7 +3597,7 @@
     if(['buildMin','buildMax'].includes(prop)&&(!draft.builds||draft.buildRange!=='custom'||!buildBoundChoices(prop).includes(value)))return;
     if(String(ruleValue(prop))===String(value)&&!(prop==='forcedCapture'&&draft.forcedCapture!==value))return;
     if(prop==='faceMode'){
-      if(!['classic','royal','extended','italian'].includes(value))return;
+      if(!['classic','royal','extended','italian','zwicker','tunisian'].includes(value))return;
       draft.royal=value!=='classic';
       draft.faceValues=value==='classic'||value==='royal'?'standard':value;
     }else if(prop==='scoreMode'){
@@ -3375,6 +3644,7 @@
   }
   function refreshNumericRuleEdit(){
     markCustomDraft();labResult=null;
+    refreshRulesValidation();
     // Updating just the affected elements keeps the numeric field focused
     // and avoids replacing a tapped Start button during a blur event.
     const picker=app.querySelector('#variation-picker');
@@ -3403,9 +3673,44 @@
         if(start&&newStart)start.disabled=newStart.disabled;
       }
     }
-    const lab=app.querySelector('#rules-area-lab');if(lab)lab.innerHTML=renderLab();
-    const labSummary=app.querySelector('[data-action="rules-section"][data-value="lab"] small');if(labSummary)labSummary.textContent='Test your custom rules';
+    syncRuleWarnings();
+    const lab=app.querySelector('#rules-area-lab .rules-page-body');if(lab)lab.innerHTML=renderLab();
+    const labSummary=app.querySelector('#rules-area-lab .rules-page-heading small');if(labSummary)labSummary.textContent='Test your custom rules';
     return true;
+  }
+  function syncRuleWarnings(){
+    // Numeric edits keep the focused input mounted. Update warning state in
+    // place too, so every affected tab changes as soon as the value changes.
+    const tabs=app.querySelector('.rules-tabs');if(tabs)tabs.outerHTML=renderRuleTabs();
+    for(const row of app.querySelectorAll('[data-rule-key]')){
+      const key=row.dataset.ruleKey,issues=rulesFieldIssues.get(key)||[];
+      row.classList.toggle('has-rule-conflict',!!issues.length);
+      const label=row.querySelector('.rules-label'),icon=label?.querySelector('.rule-conflict-icon');
+      if(issues.length&&!icon)label?.insertAdjacentHTML('beforeend',' '+ruleWarningIcon());
+      else if(!issues.length&&icon)icon.remove();
+      const note=row.querySelector('[data-rule-issues="'+key+'"]');
+      if(note)note.remove();
+      if(issues.length)row.insertAdjacentHTML('beforeend',ruleIssueNote(key));
+      for(const control of row.querySelectorAll('[data-setting],[data-action="cycle-team-mode"]')){
+        if(control.closest('[data-rule-key]')!==row)continue;
+        if(issues.length)control.setAttribute('aria-describedby','rule-issues-'+key);
+        else control.removeAttribute('aria-describedby');
+        if(issues.some(issue=>issue.severity!=='warning'))control.setAttribute('aria-invalid','true');
+        else control.removeAttribute('aria-invalid');
+      }
+    }
+  }
+  function selectRulesTab(key,review=false){
+    if(!RULE_TABS.some(([tab])=>tab===key))return;
+    rulesSection=key;detailSetting='';
+    if(review)rulesIssuesOpen=false;
+    render('overlay');
+    const area=app.querySelector('.variations-content'),panel=app.querySelector('#rules-area-'+key),tabs=app.querySelector('.rules-tabs');
+    if(area&&panel&&tabs){
+      area.scrollTop+=panel.getBoundingClientRect().top-area.getBoundingClientRect().top-tabs.getBoundingClientRect().height-8;
+      variationsScrollTop=area.scrollTop;
+    }
+    app.querySelector('#rules-tab-'+key)?.focus({preventScroll:true});
   }
   function finishHandSizeText(target){
     if(!draft||draft.dealMode==='full'||handMaximum()<1)return;
@@ -3432,6 +3737,12 @@
     const value=raw?nearestBuildValue(choices,raw):draft[key];
     if(value!=null&&applyBuildBound(key,value))target.value=String(value);
   }
+  function settingControlValue(prop,target){
+    if(target.type==='checkbox')return target.checked;
+    const choice=EXTRA_RULE_OPTIONS.find(option=>option.key===prop)?.options?.find(pair=>String(pair[0]===null?'none':pair[0])===target.value);
+    if(choice)return choice[0];
+    return (typeof E.DEFAULT_RULES[prop]==='number'||['winningScore','sweepPoints','deckSize','handSize','initialTableSize','aceValue','aceMode','matchDeals','jokerCount','jokerValue','playerCount','seepHouseLimit','turnDirection'].includes(prop))&&target.value!=='4team'?Number(target.value):target.value;
+  }
   app.addEventListener('change', ev => {
     const target = ev.target;
     if (!(target instanceof HTMLElement) || !target.dataset.setting || target.disabled || modal !== 'settings') return;
@@ -3454,8 +3765,7 @@
       const value=target.value.trim()===''||!Number.isFinite(Number(target.value))?draft[prop]:Math.max(Number(target.min),Math.min(Number(target.max),Math.round(Number(target.value))));
       target.value=String(value);return updateDraftSetting(prop,value,true);
     }
-    updateDraftSetting(prop,target.type === 'checkbox' ? target.checked :
-      (target.type==='number'||['winningScore','sweepPoints','deckSize','handSize','initialTableSize','aceValue','aceMode','matchDeals','jokerCount','jokerValue','playerCount','seepHouseLimit','turnDirection'].includes(prop))&&target.value!=='4team' ? Number(target.value) : target.value);
+    updateDraftSetting(prop,settingControlValue(prop,target));
   });
   app.addEventListener('input',ev=>{
     const target=ev.target;
@@ -3561,7 +3871,7 @@
     }
     if (action === 'info-setting' && modal === 'settings') { detailSetting=detailSetting===node.dataset.key?'':node.dataset.key; render('overlay'); return; }
     if(action==='difficulty-info'&&modal==='settings'){difficultyInfoOpen=!difficultyInfoOpen;render('overlay');return;}
-    if(modal==='settings'&&(action==='deck-all'||action==='deck-none'))return updateDeckCards(action==='deck-all'?E.allCards().map(c=>c.id):[]);
+    if(modal==='settings'&&(action==='deck-all'||action==='deck-none'))return updateDeckCards(action==='deck-all'?E.allCards(draft).map(c=>c.id):[]);
     if(modal==='settings'&&action==='toggle-value-picker'){if(draft.customizeCardValues&&E.makeDeck(draft).length){valuePickerOpen=!valuePickerOpen;render('overlay');}return;}
     if(modal==='settings'&&action==='value-card'){if(draft.customizeCardValues&&E.makeDeck(draft).some(c=>E.cardKey(c)===node.dataset.value)){valueCardKey=node.dataset.value;valuePickerOpen=false;render('overlay');}return;}
     if(action==='use-partial-preset'&&modal==='settings'){
@@ -3570,15 +3880,13 @@
       draft=E.normalizeRules({...draft,presetBlocker:'',name:'Custom Fishing'});
       savedVariantSource=null;clearVariantEditor();markCustomDraft();labResult=null;rulesIssuesOpen=false;render('overlay');return;
     }
-    if (action === 'rules-section' && modal === 'settings'){
-      rulesSection=rulesSection==='lab'?'':'lab';render('overlay');return;
-    }
+    if(action==='rules-tab'&&modal==='settings')return selectRulesTab(node.dataset.value);
     if(action==='rules-issues'&&modal==='settings'){rulesIssuesOpen=!rulesIssuesOpen;render('overlay');return;}
     if(action==='rules-jump'&&modal==='settings'){
-      rulesSection='';rulesIssuesOpen=false;detailSetting='';
-      render('overlay');const area=app.querySelector('.variations-content');
-      const header=area?.querySelector('#rules-area-'+node.dataset.value);
-      if(area&&header)area.scrollTop+=header.getBoundingClientRect().top-area.getBoundingClientRect().top;
+      if(node.dataset.value!=='preset')return selectRulesTab(node.dataset.value,true);
+      rulesIssuesOpen=false;detailSetting='';render('overlay');
+      const area=app.querySelector('.variations-content');if(area)area.scrollTop=0;
+      app.querySelector('#variation-picker')?.focus({preventScroll:true});
       return;
     }
     if(action==='reset-rules'&&modal==='settings'){
@@ -3633,26 +3941,53 @@
       return startNewMatch(nextRules, false);
     }
     if (action === 'hand') {
-      if (!isHumanTurn()||game.opening?.stage==='bid') return;
+      if (!isHumanTurn()||game.opening?.stage==='bid'||mechanicStatus().some(status=>status.handSelectable===false)) return;
       const id = node.dataset.id;
-      pickedCard = pickedCard === id ? null : id;
+      selectHandCard(id);
       hintIterator = null; toast = '';
       sound('tap'); return render('selection');
     }
     if (action === 'table' || action === 'inspect-build') {
-      if (!isHumanTurn()||game.opening?.stage==='bid') return;
+      if (!isHumanTurn()||game.opening?.stage==='bid'||mechanicStatus().some(status=>status.tableSelectable===false)) return;
       const id = node.dataset.id;
-      if (pickedTable.has(id)) pickedTable.delete(id); else pickedTable.add(id);
-      hintIterator = null; toast = ''; sound('tap'); return render('selection');
+      if(game.rules.tableMode==='stack')pickedTable=pickedTable.has(id)?new Set():new Set(game.table.map(entry=>entry.id));
+      else if (pickedTable.has(id)) pickedTable.delete(id); else pickedTable.add(id);
+      hintAction=null;hintIterator = null; toast = ''; sound('tap'); return render('selection');
     }
+    if(action==='captured-pile'){
+      if(!isHumanTurn())return;
+      const player=Number(node.dataset.player);pickedPile=pickedPile===player?null:player;
+      hintAction=null;hintIterator=null;toast='';sound('tap');return render('selection');
+    }
+    if(action==='arrange-capture')return beginCaptureOrder();
+    if(action==='move-capture-card'&&modal==='capture-order'&&captureOrderDraft){
+      const index=Number(node.dataset.index),next=index+Number(node.dataset.direction),cards=captureOrderDraft.cards;
+      if(next>=0&&next<cards.length&&cards[index]){[cards[index],cards[next]]=[cards[next],cards[index]];render('overlay');}
+      return;
+    }
+    if(action==='sort-capture'&&modal==='capture-order'&&captureOrderDraft){
+      const direction=node.dataset.order==='descending'?-1:1;
+      captureOrderDraft.cards.sort((a,b)=>direction*((Math.min(...E.cardValues(a,game.rules,'table'))||a.rank)-(Math.min(...E.cardValues(b,game.rules,'table'))||b.rank))||a.id.localeCompare(b.id));
+      return render('overlay');
+    }
+    if(action==='capture-arranged'&&modal==='capture-order'&&captureOrderDraft){
+      const move={...captureOrderDraft.action,captureOrder:captureOrderDraft.cards.map(card=>card.id)};
+      captureOrderDraft=null;modal='';return play(move);
+    }
+    if(action==='mechanic-move')return play(extraMoves[Number(node.dataset.index)]);
     if (action === 'clear') { resetSelection(); toast = ''; return render('selection'); }
     if (action === 'bid') return play({kind:'bid',value:Number(node.dataset.value)});
     if (action === 'claim') return play({kind:'claim',playerIndex:0});
-    if (action === 'trail' || action === 'capture') return play({ kind: action, cardId: pickedCard, targetIds: action === 'trail' ? [] : currentSelection() });
+    if (action === 'trail' || action === 'capture') return play(selectionAction(action));
     if (action === 'build') return play(buildOptions[Number(node.dataset.index)]);
     if (action === 'hint') return suggestMove();
   });
   document.addEventListener('keydown', ev => {
+    if(modal==='settings'&&ev.target?.matches?.('[role="tab"][data-action="rules-tab"]')){
+      const keys=RULE_TABS.map(([key])=>key),index=keys.indexOf(ev.target.dataset.value);
+      const next=ev.key==='Home'?0:ev.key==='End'?keys.length-1:ev.key==='ArrowRight'?(index+1)%keys.length:ev.key==='ArrowLeft'?(index+keys.length-1)%keys.length:null;
+      if(next!==null){ev.preventDefault();selectRulesTab(keys[next]);return;}
+    }
     if (ev.key === 'Escape' && modal) {
       if(modal==='soundboard')return closeSoundboard();
       if (modal === 'exit-confirm') { cancelExit(); return; }

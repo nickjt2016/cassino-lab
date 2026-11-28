@@ -25,7 +25,7 @@ test('A new build remains on the right and does not force the table to recenter'
   assert.match(css,/\.table-stage \.table-builds:not\(:empty\)/);
   assert.match(css,/right:2px!important/);
   const looseCardRules=[...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-    .filter(([,selector])=>selector.trim().split(',').some(part=>/\.table-cards$/.test(part.trim())))
+    .filter(([,selector])=>!selector.includes('.stack-table')&&selector.trim().split(',').some(part=>/\.table-cards$/.test(part.trim())))
     .map(([,selector,declarations])=>({selector,declarations}));
   assert.ok(looseCardRules.length);
   // Scope the assertion to the lane itself; newer toolbars, dialogs and
@@ -66,5 +66,5 @@ test('An empty table has no placeholder outline or minimum width',()=>{
   assert.doesNotMatch(base,/\.empty-table/);
   assert.doesNotMatch(css,/\.empty-table/);
   assert.doesNotMatch(app,/empty-table/);
-  assert.match(app,/class="table-cards" aria-label="Loose table cards"/);
+  assert.match(app,/class="table-cards" aria-label="\$\{game\.rules\.tableMode==='stack'\?'Central pile':'Loose table cards'\}"/);
 });

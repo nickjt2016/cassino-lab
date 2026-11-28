@@ -29,13 +29,14 @@ function harness(cardsDealt=0){
     const E={
       validateAction:()=>({ok:true}),
       chooseComputerMove:()=>({kind:'trail'}),
-      applyAction:(g)=>{g.turn=1-g.turn;if(g.turn===1)g.stock.splice(0,${cardsDealt});return {ok:true,description:'trail'};}
+      applyAction:(g)=>{g.turn=1-g.turn;if(g.turn===1){g.stock.splice(0,${cardsDealt});for(let i=0;i<${cardsDealt};i++)g.players[0].hand.push({id:'draw'+i});}return {ok:true,description:'trail'};}
     };
     const isHumanTurn=()=>game.turn===0&&!busy;
     const takeMotionSnapshot=()=>({});
     const rememberStockOrigin=()=>{},collectDeal=()=>{},sound=()=>{},persist=()=>{},resetSelection=()=>{};
     const playMotion=(snapshot,after)=>{animationDone=after;};
     const setTimeout=(fn,delay)=>{timer=fn;timerDelay=delay;return 1;};
+    ${app.slice(app.indexOf('  function turnStateKey('),app.indexOf('  function persist()'))}
     ${app.slice(start,end)}
     ${app.slice(moveStart,moveEnd)}
     return {play,frames,finish:()=>animationDone(),cpu:()=>timer(),

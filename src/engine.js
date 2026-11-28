@@ -30,8 +30,70 @@
     sweepCancelMode:'net', residueOwner:'lastCapture',
     sameSuitBonus:0, largeCaptureBonus:0, largeCaptureMinimum:3, previousCardBonus:0,
     sequenceScoring:'none', sequenceSuit:'D', sequenceMax:null, completeSuitWin:false,
-    seepRules:false, seepHouseLimit:0
+    seepRules:false, seepHouseLimit:0,
+    packCount:1, contextualValues:'none', jokerSet:'ordinary', dealSchedule:'regular',
+    mutableBuilds:false, buildForPartner:false, identicalCaptureBonus:'none',
+    reverseObjective:false, forcedSweep:false, sweepSetupReward:false, doubleIdenticalSweep:false,
+    removeCourtsOnDeal:false, africanRules:'none', pluck:false,rankCaptureCount:'one',raiseWithTableCards:false,
+    seepVariant:'hundred',
+    handDeclaration:'none', claimRule:'none', claimFailure:'reject',
+    profileOpening:'none', profileCapture:'standard', distinctCaptureRanks:false,
+    allMatchingFaces:false, captureFromAnyHand:false, requireAllDirect:false,
+    sweepValue:'fixed', endgameRule:'standard', completeRankBonus:0,
+    highSequenceMax:null, declarationBank15:false, protectedBuilds:false,
+    orangeClaims:false, profileEconomy:'none', dealsPerPlayer:0, lockedRankBuilds:false, haitianSetBonus:false,
+    tableMode:'spread',capturePattern:'standard',capturePileRule:'none',stockTurn:false,drawBeforePlay:false,repeatAfterCapture:false,
+    stackJackCapture:false,stackBonus:'none',specialCaptureCards:'none',sequenceWrap:false,sequenceResponse:'none',familyCalls:'none'
   });
+  const BUILDING_RULE_OPTIONS=Object.freeze([
+    {key:'raiseWithTableCards',label:'Include table cards when raising a build',type:'boolean',tab:'build',description:'A hand card and unbuilt table cards may jointly increase one single build, backed by the new capture value.'},
+    {key:'rankCaptureCount',label:'Non-numerical rank captures',type:'select',options:[['one','One matching card'],['odd','One, three, or another odd number']],tab:'capture',description:'Odd matching counts pair the played card with table cards of the same non-numerical rank.'},
+    {key:'multiHandCapture',label:'Combine hand cards for a capture',type:'boolean',tab:'capture',description:'Spend several hand cards whose total matches each table group. Requires multiple hand cards per turn.'},
+    {key:'handCardsPerTurn',label:'Hand cards per turn',type:'select',options:[['one','Exactly one'],['multiple','Several in a combined capture']],tab:'turn',description:'Multiple cards are supported for summed captures; multi-action building turns still use exactly one.'},
+    {key:'tableOnlyBuild',label:'Build using table cards only',type:'boolean',tab:'build',description:'Combine or augment table cards without spending the turn’s hand card. Requires multi-action turns.'},
+    {key:'actionsPerTurn',label:'Actions per turn',type:'select',options:[['single','One action'],['multiple','Table actions and one hand card']],tab:'turn',description:'Make permitted table actions before or after the one hand card, then explicitly finish the turn.'},
+    {key:'pileAccess',label:'Access to exposed captured cards',type:'select',options:[['none','Off'],['build','Augment builds'],['capture','Capture directly'],['both','Build and capture']],tab:'capture',description:'Uses the Swazi or South African rule for eligible top cards, ownership and timing.'},
+
+    {key:'packCount',label:'Copies of the pack',type:'number',min:1,max:2,tab:'deal',description:'Two packs use distinct physical cards with shared printed identities.'},
+    {key:'contextualValues',label:'Hand and table values',type:'select',options:[['none','Same values everywhere'],['aces','Aces: hand 14, table 1'],['finnish','Finnish: A 14/1, 2♠ 15/2, 10♦ 16/10']],tab:'values',description:'The hand value applies to a played card; exposed unbuilt table cards use their table value.'},
+    {key:'jokerSet',label:'Joker identities',type:'select',options:[['ordinary','Ordinary equal-valued jokers'],['zwicker','Zwicker: 15, 20 and 25']],tab:'deal',description:'Zwicker adds three distinct jokers to the selected pack.'},
+    {key:'dealSchedule',label:'Deal schedule',type:'select',options:[['regular','Same hand size each batch'],['zwicker','4, then 4, then 5'],['krypkasino','Krypkasino opening, then 4']],tab:'deal',description:'Named schedules validate the required deck and player count.'},
+    {key:'mutableBuilds',label:'Mutable Zwicker piles',type:'boolean',tab:'build',description:'Play onto at most one pile. Add, subtract or stack a matching value; the whole pile stays changeable.'},
+    {key:'buildForPartner',label:'Build for a signalled partner',type:'boolean',tab:'build',description:'A previous build publicly proves a matching reserve until that partner plays the value.'},
+    {key:'identicalCaptureBonus',label:'Identical-card bonus',type:'select',options:[['none','Off'],['exactFive','5 points, identical card only'],['playedValue','Played value, other captures allowed']],tab:'score',description:'A Mulle requires the same printed suit and rank from another physical pack.'},
+    {key:'reverseObjective',label:'Lowest score wins',type:'boolean',tab:'score',description:'A fixed number of deals ends with the lowest cumulative score winning.'},
+    {key:'forcedSweep',label:'A possible sweep is compulsory',type:'boolean',tab:'capture',description:'If any held card can clear the table, it must be played to clear it.'},
+    {key:'sweepSetupReward',label:'Credit the sweep setter',type:'boolean',tab:'score',description:'Subtract each sweep penalty from the previous player; the dealer sets up the opening.'},
+    {key:'doubleIdenticalSweep',label:'Double identical-card sweeps',type:'boolean',tab:'score',description:'An identical card capturing the only table card counts as two sweeps.'},
+    {key:'removeCourtsOnDeal',label:'Set table courts aside at each deal',type:'boolean',tab:'deal',description:'All exposed J/Q/K wait for the last capturer; they stay in the physical-card ledger.'},
+    {key:'africanRules',label:'African building and pile rules',type:'select',options:[['none','Off'],['swazi','Swazi: multi-action augmentation'],['southAfrican','South African: exposed top-card access']],tab:'build',description:'Controls base ownership, accessible captured cards and first-batch restrictions.'},
+    {key:'pluck',label:'Pluck an unbuilt table card',type:'boolean',tab:'capture',description:'Once each batch, take one non-scoring unbuilt table card before or after playing. Never the last table card or the card you just trailed.'}
+  ]);
+  // Declarative descriptors are shared with setup; every mechanic can be
+  // changed independently and conflicting combinations are validated below.
+  const PROFILE_RULE_OPTIONS = Object.freeze([
+    {key:'handDeclaration',label:'Hand declarations',type:'select',options:[['none','None'],['cirulla','Cirulla'],['cirullone','Cirullone'],['chorizo','Chorizo'],['baciga','Báciga']],tab:'turn',description:'Declare a qualifying exposed three-card hand before playing it. Cirullone allows successive declared groups.'},
+    {key:'claimRule',label:'Announced victory',type:'select',options:[['none','End of deal'],['cassino','First correct target claim'],['hungarian','Hungarian target claim']],tab:'score',description:'A player may announce the target using captured points and majorities that cannot be overtaken.'},
+    {key:'claimFailure',label:'Incorrect victory claim',type:'select',options:[['reject','Prevent the claim'],['lose','Claimant loses']],tab:'score',description:'Choose whether an incorrect announced win loses the game.'},
+    {key:'profileOpening',label:'Special opening',type:'select',options:[['none','Ordinary deal'],['elewenjewe','Fixed diamond K Q J 9'],['chkobba','Chkobba keep or table'],['cirulla','Cirulla ace restriction'],['noJacks','Put opening jacks below stock'],['zandari','Opening jacks to cutter'],['callabra','Short Callabra deal']],tab:'deal',description:'Select a documented opening procedure and initial public information.'},
+    {key:'profileCapture',label:'Special capture pattern',type:'select',options:[['standard','Ordinary matching and sums'],['snitchems','Snitch’ems eights and tens'],['snitchemsPaired','Snitch’ems totals need a matching card'],['papillon','Papillon pairs and hannetons']],tab:'capture',description:'Use the named capture structure, including its special combinations.'},
+    {key:'distinctCaptureRanks',label:'Distinct ranks in a capture',type:'boolean',tab:'capture',description:'For a multi-card capture, table ranks must be different from each other and the played rank (Yorùbá rules).'},
+    {key:'allMatchingFaces',label:'Capture multiple matching faces',type:'boolean',tab:'capture',description:'One rank-only face card may capture any number of equal face cards.'},
+    {key:'captureFromAnyHand',label:'Capture if any hand card can',type:'boolean',tab:'capture',description:'Trailing is permitted only when no card in the current hand can legally capture.'},
+    {key:'requireAllDirect',label:'Include every direct match',type:'boolean',tab:'capture',description:'A capture must include all unbuilt table cards matching the played value; sum groups remain optional.'},
+    {key:'sweepValue',label:'Variable sweep score',type:'select',options:[['fixed','Configured points'],['sum','Sum of captured values'],['bellaDonna','Black 1 / red 2 per card'],['tuxedo','5 or 10 by table-card count']],tab:'score',description:'Choose a score calculated from the captured cards instead of a fixed sweep value.'},
+    {key:'endgameRule',label:'Special endgame',type:'select',options:[['standard','Ordinary target'],['orderedCassino','Count Cassino categories in order'],['dominican','Dominican 18 / 19 / 20 restrictions'],['callabra','Callabra first majority']],tab:'score',description:'Apply the documented special victory condition.'},
+    {key:'completeRankBonus',label:'Four sevens / sixes / aces',type:'number',min:0,max:20,tab:'score',description:'Award this many points for each complete set of four sevens, sixes, or aces.'},
+    {key:'highSequenceMax',label:'High sequence cap',type:'select',options:[[null,'No cap'],[3,'Three cards'],[4,'Four cards'],[5,'Five cards'],[6,'Six cards'],[7,'Seven cards'],[8,'Eight cards'],[9,'Nine cards'],[10,'Ten cards'],[11,'Eleven cards'],[12,'Twelve cards'],[13,'Thirteen cards']],tab:'score',description:'Limit the high-suit sequence separately from the low sequence; Cirulla scores only K-Q-J.'},
+    {key:'declarationBank15',label:'Escoba en mano',type:'boolean',tab:'turn',description:'In Chorizo or Báciga, retire a whole three-card hand totalling 15 for one extra point.'},
+    {key:'protectedBuilds',label:'Esun protected piles',type:'boolean',tab:'build',description:'Create immutable protected piles. They must be captured alone, and their owner must keep a capturing card.'},
+    {key:'lockedRankBuilds',label:'Lock equal-rank builds',type:'boolean',tab:'build',description:'Equal-rank cards form a locked tripe at that rank, not their arithmetic sum; only more cards of that rank may be added.'},
+    {key:'haitianSetBonus',label:'Four kings / four aces',type:'boolean',tab:'score',description:'In Haitian Kazino, award 10 points for each complete set of kings or aces.'},
+    {key:'orangeClaims',label:'Tuxedo orange calls',type:'boolean',tab:'turn',description:'Capturing red and yellow table cards opens a claim window; an opponent can claim a missed orange.'},
+    {key:'profileEconomy',label:'Historical counter scoring',type:'select',options:[['none','Ordinary points'],['papillon','Papillon counters and pool']],tab:'score',description:'Track transfers and a shared pool as abstract game counters.'},
+    {key:'dealsPerPlayer',label:'Deals per player',type:'number',min:0,max:10,tab:'score',description:'End after this many dealer circuits; zero uses the ordinary match length.'},
+    {key:'seepVariant',label:'Seep scoring tradition',type:'select',options:[['hundred','100-point Seep'],['thirty','30-point Seep']],tab:'score',description:'Thirty-point Seep changes point cards, sweep values, the opening floor and Satthi scoring.'}
+  ]);
   const PRESETS = Object.freeze({
   "classic": {
     "name": "Classic Cassino"
@@ -72,18 +134,40 @@
     "matchDeals": 2
   },
   "dominican": {
-    "name": "Dominican Cassino",
-    "presetBlocker": "Dominican capture and endgame scoring require implementation."
+    "name": "Dominican Cassino (Lockward)",
+    "royal": true,
+    "royalAces": true,
+    "turnDirection": -1,
+    "raiseOwnBuild": false,
+    "pirateCaptures": true,
+    "pirateBuilds": true,
+    "forcedCapture": "direct",
+    "requireAllDirect": true,
+    "sweepPoints": 1,
+    "sweepCancel": true,
+    "endgameRule": "dominican"
   },
   "haitian": {
-    "name": "Haitian Cassino",
-    "presetBlocker": "Exact scoring and final collection rules require verification."
+    "name": "Haitian Kazino (Lakou Jwèt, two players)",
+    "royal": true,
+    "royalAces": true,
+    "raiseOwnBuild": false,
+    "pirateCaptures": true,
+    "pirateBuilds": true,
+    "captureExtent": "maximal",
+    "lockedRankBuilds": true,
+    "scoreProfile": "haitian",
+    "winningScore": 160
   },
   "diamond": {
-    "name": "Diamond Cassino",
-    "deckSize": 40,
+    "name": "Diamond Cassino (Parlett)",
+    "deckMode": "40",
     "handSize": 3,
-    "presetBlocker": "Exact deck and scoring rules require verification."
+    "forcedCapture": "all",
+    "scoreProfile": "diamond",
+    "sweepPoints": 1,
+    "completeRankBonus": 2,
+    "winningScore": 11
   },
   "partnership": {
     "name": "Partnership Cassino",
@@ -96,9 +180,14 @@
     "remainderMode": "uneven"
   },
   "twentyOne": {
-    "name": "Twenty-one Point Cassino",
-    "winningScore": 21,
-    "presetBlocker": "Mid-deal victory claims are not implemented; ordinary end-of-deal scoring is available in Classic."
+    "name": "Twenty-one Point Cassino (announced win)",
+    "rankCaptureCount": "odd",
+    "raiseWithTableCards": true,
+    "sweepPoints": 1,
+    "claimRule": "cassino",
+    "claimFailure": "lose",
+    "endgameRule": "orderedCassino",
+    "winningScore": 21
   },
   "diloti": {
     "name": "Diloti",
@@ -113,17 +202,7 @@
     "ignoreOpeningSweep": true,
     "winningScore": 61
   },
-  "zwicker": {
-    "name": "Zwicker / Zwickern",
-    "royal": true,
-    "faceValues": "extended",
-    "aceValue": 11,
-    "subtractiveBuilds": true,
-    "singleCardBuild": true,
-    "additiveBuilds": true,
-    "allowTrailWithOwnBuild": true,
-    "presetBlocker": "Variable-valued jokers, fuller arithmetic on builds, special dealing and scoring remain unimplemented."
-  },
+  "zwicker": {name:'Zwicker (Dithmarschen)',royal:true,faceValues:'zwicker',aceValue:11,deckMode:'52',jokerSet:'zwicker',playerCount:4,teamMode:'pairs',handSize:4,initialTableSize:3,dealSchedule:'zwicker',mutableBuilds:true,buildForPartner:true,subtractiveBuilds:true,singleCardBuild:true,additiveBuilds:true,allowTrailWithOwnBuild:true,pirateCaptures:true,pirateBuilds:true,scoreProfile:'zwicker',sweepPoints:1,matchDeals:4},
   "seep": {
     "name": "Seep (100-point partnerships)",
     "seepRules": true,
@@ -147,35 +226,10 @@
     "ignoreFinalSweep": true,
     "winningScore": 100
   },
-  "african": {
-    "name": "African Casino (Swazi)",
-    "royal": true,
-    "aceValue": 14,
-    "handSize": 12,
-    "raiseOwnBuild": false,
-    "mergeSameValue": true,
-    "pirateCaptures": true,
-    "presetBlocker": "Captured-pile stealing, table-only moves, multiple actions and phase restrictions are not implemented."
-  },
-  "southAfrican": {
-    "name": "African Casino (South African)",
-    "presetBlocker": "Pip-only 40-card deck, pile access and phase restrictions are not implemented."
-  },
-  "hungarian": {
-    "name": "Hungarian Kaszinó",
-    "royal": true,
-    "builds": false,
-    "multipleBuilds": false,
-    "handSize": 3,
-    "sweepPoints": 1,
-    "extraAfterSweep": true,
-    "winningScore": 11,
-    "presetBlocker": "Multi-card actions, special redeal order and early victory claims are not implemented."
-  },
-  "pluck": {
-    "name": "Pluck Cassino",
-    "presetBlocker": "Pluck actions are not implemented."
-  },
+  "african": {name:'African Casino (Swazi)',royal:true,aceValue:14,playerCount:4,teamMode:'pairs',turnDirection:-1,handSize:12,dealMode:'full',raiseOwnBuild:false,mergeSameValue:true,pirateCaptures:true,pirateBuilds:true,allowTrailWithOwnBuild:true,tableOnlyBuild:true,actionsPerTurn:'multiple',pileAccess:'build',africanRules:'swazi',buildForPartner:true,forcedCapture:'all',captureExtent:'maximal',scoreProfile:'swazi',matchDeals:4},
+  "southAfrican": {name:'Casino (South African)',deckMode:'40',handSize:10,initialTableSize:0,raiseOwnBuild:false,pirateCaptures:true,pirateBuilds:true,pileAccess:'both',allowTrailWithOwnBuild:true,africanRules:'southAfrican',scoreProfile:'southAfrican',matchDeals:2},
+  "hungarian": {name:'Hungarian Kaszinó (Kirchner)',royal:true,builds:false,multipleBuilds:false,handSize:3,sweepPoints:1,multiHandCapture:true,handCardsPerTurn:'multiple',winningScore:11,claimRule:'cassino'},
+  "pluck": {name:'Pluck Cassino',pluck:true,rankCaptureCount:'odd',raiseWithTableCards:true,claimRule:'cassino',claimFailure:'lose',endgameRule:'orderedCassino'},
   "nordic": {
     "name": "Swedish Kasino",
     "builds": false,
@@ -186,14 +240,9 @@
     "sweepPoints": 1,
     "winningScore": 16
   },
-  "mulle": {
-    "name": "Mulle",
-    "presetBlocker": "Double deck and identical-card bonuses are not implemented."
-  },
-  "krypkasino": {
-    "name": "Krypkasino",
-    "presetBlocker": "Reverse objective and strategy are not implemented."
-  },
+  "mulleGlimne": {name:"Mulle (Dan Glimne)",royal:true,deckMode:"52",packCount:2,handSize:4,initialTableSize:8,contextualValues:"finnish",scoreProfile:"mulleGlimne",sweepPoints:1,identicalCaptureBonus:"playedValue",matchDeals:2},
+  "mulle": {name:'Mulle (Ola Sassersson)',royal:true,aceValue:14,builds:false,multipleBuilds:false,deckMode:'52',packCount:2,handSize:5,initialTableSize:5,remainderMode:'uneven',scoreProfile:'mulle',sweepPoints:1,identicalCaptureBonus:'exactFive',winningScore:16},
+  "krypkasino": {name:'Krypkasino',royal:true,builds:false,multipleBuilds:false,deckMode:'52',packCount:2,contextualValues:'aces',handSize:6,initialTableSize:4,dealSchedule:'krypkasino',scoreProfile:'krypkasino',forcedCapture:'all',captureExtent:'maximal',forcedSweep:true,reverseObjective:true,sweepPoints:5,sweepSetupReward:true,doubleIdenticalSweep:true,removeCourtsOnDeal:true,matchDeals:2},
   "tablic": {
     "name": "Tablić",
     "royal": true,
@@ -223,12 +272,29 @@
     "winningScore": 101
   },
   "tablanette": {
-    "name": "Tablanette",
-    "presetBlocker": "Jack sweep and regional scoring are not implemented."
+    "name": "Tablanette (251 points)",
+    "builds": false,
+    "multipleBuilds": false,
+    "royal": true,
+    "faceValues": "extended",
+    "aceValue": 11,
+    "handSize": 6,
+    "profileOpening": "noJacks",
+    "cardPowers": "jackSweep",
+    "scoreProfile": "tablic",
+    "sweepValue": "sum",
+    "claimRule": "cassino",
+    "claimFailure": "lose",
+    "winningScore": 251
   },
   "elewenjewe": {
-    "name": "Eléwénjewé",
-    "presetBlocker": "Exact local restrictions and scoring require verification."
+    "name": "Eléwénjewé (professional, normal rules)",
+    "builds": false,
+    "multipleBuilds": false,
+    "profileOpening": "elewenjewe",
+    "residueOwner": "lastActor",
+    "scoreProfile": "cardCount",
+    "matchDeals": 3
   },
   "kontsina": {
     "name": "Kontsina",
@@ -239,11 +305,13 @@
     "winningScore": 21
   },
   "spathi": {
-    "name": "Spathi",
+    "name": "Spathi (VITOWEB, two players)",
     "builds": false,
     "multipleBuilds": false,
-    "captureGroups": "one",
-    "presetBlocker": "Exact local capture rules and scoring require verification."
+    "captureGroups": "unlimited",
+    "scoreProfile": "spathi",
+    "winningScore": 21,
+    "forcedCapture": "all"
   },
   "scopa": {
     "name": "Scopa",
@@ -279,7 +347,9 @@
     "sweepPoints": 1,
     "ignoreFinalSweep": true,
     "customizeCardPoints": true,
-    "cardPointOverrides": {"D13": 1},
+    "cardPointOverrides": {
+      "D13": 1
+    },
     "winningScore": 11
   },
   "scopaNapola": {
@@ -366,22 +436,23 @@
     "initialTableSize": 0
   },
   "chkobba": {
-    "name": "Chkobba",
     "deckSize": 40,
     "handSize": 3,
     "royal": true,
-    "faceValues": "italian",
+    "faceValues": "tunisian",
     "builds": false,
     "multipleBuilds": false,
     "captureGroups": "one",
     "forcedCapture": "all",
     "directPriority": true,
-    "initialTableRule": "no-three-kings",
-    "scoreProfile": "scopa",
+    "initialTableRule": "any",
+    "scoreProfile": "chkobba",
     "sweepPoints": 1,
     "ignoreFinalSweep": true,
-    "winningScore": 11,
-    "presetBlocker": "Regional scoring and deal rules need verification."
+    "winningScore": 21,
+    "turnDirection": -1,
+    "name": "Chkobba (Tunisian)",
+    "profileOpening": "chkobba"
   },
   "cicera": {
     "name": "Cicera",
@@ -403,8 +474,32 @@
     "winningScore": 51
   },
   "cirulla": {
-    "name": "Cirulla",
-    "presetBlocker": "Opening declarations and bonus scoring are not implemented."
+    "deckSize": 40,
+    "handSize": 3,
+    "royal": true,
+    "faceValues": "italian",
+    "builds": false,
+    "multipleBuilds": false,
+    "captureGroups": "one",
+    "forcedCapture": "all",
+    "directPriority": false,
+    "initialTableRule": "any",
+    "scoreProfile": "scopa",
+    "sweepPoints": 1,
+    "ignoreFinalSweep": true,
+    "winningScore": 51,
+    "turnDirection": -1,
+    "name": "Cirulla (Genoese)",
+    "profileOpening": "cirulla",
+    "openingCapture": "total15",
+    "captureRule": "matchOrTotal",
+    "captureTotal": 15,
+    "cardPowers": "cirullaAce",
+    "handDeclaration": "cirulla",
+    "sequenceScoring": "both",
+    "sequenceMax": 6,
+    "highSequenceMax": 3,
+    "completeSuitWin": true
   },
   "hurrikan": {
     "name": "Hurrikan (single match)",
@@ -442,12 +537,48 @@
     "winningScore": 21
   },
   "chorizo": {
-    "name": "Chorizo",
-    "presetBlocker": "Complementary captures and declarations are not implemented."
+    "deckSize": 40,
+    "handSize": 3,
+    "royal": true,
+    "faceValues": "italian",
+    "builds": false,
+    "multipleBuilds": false,
+    "captureGroups": "one",
+    "forcedCapture": "all",
+    "directPriority": false,
+    "initialTableRule": "any",
+    "scoreProfile": "chorizo",
+    "sweepPoints": 1,
+    "ignoreFinalSweep": false,
+    "winningScore": 21,
+    "turnDirection": -1,
+    "name": "Chorizo (Flores)",
+    "captureRule": "total",
+    "captureTotal": 15,
+    "openingCapture": "total15",
+    "handDeclaration": "chorizo"
   },
   "baciga": {
-    "name": "Báciga",
-    "presetBlocker": "Complementary captures and combination scoring are not implemented."
+    "deckSize": 40,
+    "handSize": 3,
+    "royal": true,
+    "faceValues": "italian",
+    "builds": false,
+    "multipleBuilds": false,
+    "captureGroups": "one",
+    "forcedCapture": "all",
+    "directPriority": false,
+    "initialTableRule": "any",
+    "scoreProfile": "chorizo",
+    "sweepPoints": 1,
+    "ignoreFinalSweep": false,
+    "winningScore": 21,
+    "turnDirection": -1,
+    "name": "Báciga (Flores scoring)",
+    "captureRule": "total",
+    "captureTotal": 15,
+    "openingCapture": "total15",
+    "handDeclaration": "baciga"
   },
   "basra": {
     "name": "Basra",
@@ -463,8 +594,15 @@
     "winningScore": 101
   },
   "zandari": {
-    "name": "Žandari",
-    "presetBlocker": "Special jack captures and scoring are not implemented."
+    "name": "Žandari (Bosnian)",
+    "builds": false,
+    "multipleBuilds": false,
+    "profileOpening": "zandari",
+    "cardPowers": "jackSweep",
+    "captureGroups": "one",
+    "forcedCapture": "all",
+    "scoreProfile": "kontsina",
+    "winningScore": 21
   },
   "pasur": {
     "name": "Pâsur",
@@ -543,100 +681,304 @@
     "winningScore": 11
   },
   "ronda": {
-    "name": "Ronda",
-    "presetBlocker": "Sequence captures and declarations are not implemented."
+      "name": "Ronda",
+      "deckSize": 40,
+      "handSize": 3,
+      "turnDirection": -1,
+      "builds": false,
+      "additiveCapture": false,
+      "capturePattern": "sequence",
+      "forcedCapture": "all",
+      "sequenceResponse": "ronda",
+      "familyCalls": "ronda",
+      "initialTableRule": "ronda",
+      "scoreProfile": "ronda",
+      "winningScore": 41
   },
   "cuarenta": {
-    "name": "Cuarenta",
-    "presetBlocker": "Sequence captures and immediate bonuses are not implemented."
+      "name": "Cuarenta",
+      "deckSize": 40,
+      "handSize": 5,
+      "initialTableSize": 0,
+      "builds": false,
+      "capturePattern": "sequence",
+      "captureGroups": "one",
+      "familyCalls": "cuarenta",
+      "scoreProfile": "cuarenta",
+      "residueOwner": "none",
+      "winningScore": 40
   },
   "porrazo": {
-    "name": "Porrazo",
-    "presetBlocker": "Sequence captures and penalties are not implemented."
+      "name": "Porrazo",
+      "handSize": 3,
+      "initialTableSize": 0,
+      "builds": false,
+      "additiveCapture": false,
+      "capturePattern": "sequence",
+      "forcedCapture": "all",
+      "sequenceWrap": false,
+      "sequenceResponse": "porrazo",
+      "familyCalls": "porrazo",
+      "scoreProfile": "porrazo",
+      "winningScore": 61
   },
   "bellaDonna": {
-    "name": "Bella Donna",
-    "presetBlocker": "Immediate-capture scoring is not implemented."
+    "name": "Bella Donna (Maltese, one deal)",
+    "builds": false,
+    "multipleBuilds": false,
+    "handSize": 3,
+    "turnDirection": -1,
+    "captureGroups": "one",
+    "scoreProfile": "bellaDonna",
+    "sweepValue": "bellaDonna",
+    "previousCardBonus": 0,
+    "matchDeals": 1
   },
   "snitchems": {
-    "name": "Snitch’ems",
-    "presetBlocker": "Special capture totals and scoring are not implemented."
+    "name": "Snitch’ems (Pagat reconstruction)",
+    "builds": false,
+    "multipleBuilds": false,
+    "handSize": 3,
+    "profileCapture": "snitchems",
+    "captureFromAnyHand": true,
+    "scoreProfile": "cardCount",
+    "matchDeals": 1
   },
   "casitaRobada": {
-    "name": "Casita Robada",
-    "presetBlocker": "Whole-pile stealing is not implemented."
+      "name": "Casita Robada",
+      "deckSize": 40,
+      "turnDirection": -1,
+      "builds": false,
+      "additiveCapture": false,
+      "forcedCapture": "all",
+      "captureExtent": "maximal",
+      "capturePileRule": "whole",
+      "scoreProfile": "countCards",
+      "matchDeals": 1
   },
   "bellaDonnaHalliel": {
-    "name": "Bella Donna Ħalliel",
-    "presetBlocker": "Whole-pile stealing is not implemented."
+      "name": "Bella Donna Ħalliel",
+      "builds": false,
+      "captureGroups": "one",
+      "capturePileRule": "whole",
+      "scoreProfile": "bellaDonnaThief",
+      "winningScore": 150
   },
   "shllaat": {
-    "name": "Shlla’at",
-    "presetBlocker": "Capture-pile access is not implemented."
+      "name": "Shlla’at",
+      "deckMode": "54",
+      "playerCount": 3,
+      "remainderMode": "uneven",
+      "builds": false,
+      "additiveCapture": false,
+      "specialCaptureCards": "shllaat",
+      "capturePileRule": "topGroup",
+      "drawBeforePlay": true,
+      "repeatAfterCapture": true,
+      "initialTableRule": "shllaat",
+      "scoreProfile": "shllaat",
+      "winningScore": 500
   },
   "cauRobat": {
-    "name": "Cau Robat",
-    "presetBlocker": "Whole-pile stealing is not implemented."
+      "name": "Cau Robat",
+      "deckSize": 40,
+      "playerCount": 3,
+      "handSize": 12,
+      "dealMode": "full",
+      "turnDirection": -1,
+      "builds": false,
+      "additiveCapture": false,
+      "capturePattern": "sequence",
+      "forcedCapture": "all",
+      "sequenceWrap": true,
+      "sequenceResponse": "cau",
+      "capturePileRule": "sequence",
+      "initialTableRule": "distinct",
+      "scoreProfile": "cau",
+      "residueOwner": "none",
+      "matchDeals": 1
   },
   "pisti": {
-    "name": "Pişti",
-    "presetBlocker": "Stack capture and special scores are not implemented."
+      "name": "Pişti",
+      "playerCount": 4,
+      "teamMode": "pairs",
+      "turnDirection": -1,
+      "builds": false,
+      "forcedCapture": "all",
+      "additiveCapture": false,
+      "tableMode": "stack",
+      "stackJackCapture": true,
+      "stackBonus": "pisti",
+      "initialTableRule": "pisti",
+      "scoreProfile": "pisti",
+      "winningScore": 151
   },
   "xeri": {
-    "name": "Xeri",
-    "presetBlocker": "Stack capture and Xeri scoring are not implemented."
+      "name": "Xeri",
+      "handSize": 6,
+      "builds": false,
+      "forcedCapture": "all",
+      "additiveCapture": false,
+      "tableMode": "stack",
+      "stackJackCapture": true,
+      "stackBonus": "xeri",
+      "initialTableRule": "xeri",
+      "scoreProfile": "xeri",
+      "matchDeals": 1
   },
   "mitaines": {
-    "name": "Mitaines",
-    "presetBlocker": "Stack capture is not implemented."
+      "name": "Mitaines",
+      "handSize": 6,
+      "builds": false,
+      "additiveCapture": false,
+      "tableMode": "stack",
+      "stackJackCapture": true,
+      "familyCalls": "mitaines",
+      "scoreProfile": "mitaines",
+      "winningScore": 500
   },
   "hockey": {
-    "name": "Hockey",
-    "presetBlocker": "Stack capture is not implemented."
+      "name": "Hockey",
+      "handSize": 5,
+      "initialTableSize": 0,
+      "builds": false,
+      "additiveCapture": false,
+      "tableMode": "stack",
+      "familyCalls": "hockey",
+      "scoreProfile": "hockey",
+      "matchDeals": 3,
+      "residueOwner": "none"
   },
   "money": {
-    "name": "Money",
-    "presetBlocker": "Stack capture is not implemented."
+      "name": "Money (Egyptian)",
+      "initialTableSize": 0,
+      "handSize": 20,
+      "builds": false,
+      "additiveCapture": false,
+      "tableMode": "stack",
+      "familyCalls": "money",
+      "scoreProfile": "money",
+      "matchDeals": 1
   },
   "gharat": {
-    "name": "Ghârat",
-    "presetBlocker": "Stack capture and pile stealing are not implemented."
+      "name": "Ghârat",
+      "turnDirection": -1,
+      "builds": false,
+      "forcedCapture": "all",
+      "additiveCapture": false,
+      "tableMode": "stack",
+      "capturePileRule": "rankRuns",
+      "initialTableRule": "gharat",
+      "scoreProfile": "gharat",
+      "residueOwner": "none",
+      "winningScore": 500
   },
   "laugh": {
-    "name": "Laugh and Lie Down",
-    "presetBlocker": "Set capture and elimination are not implemented."
+      "name": "Laugh and Lie Down",
+      "playerCount": 5,
+      "handSize": 8,
+      "initialTableSize": 12,
+      "builds": false,
+      "additiveCapture": false,
+      "familyCalls": "laugh",
+      "scoreProfile": "laugh",
+      "residueOwner": "dealer",
+      "matchDeals": 5
   },
   "chineseTen": {
-    "name": "Chinese Ten",
-    "presetBlocker": "Extra stock actions and complementary captures are not implemented."
+      "name": "Chinese Ten",
+      "handSize": 12,
+      "builds": false,
+      "forcedCapture": "all",
+      "additiveCapture": false,
+      "capturePattern": "pairTen",
+      "stockTurn": true,
+      "initialTableRule": "chineseTen",
+      "scoreProfile": "chineseTen",
+      "residueOwner": "none",
+      "matchDeals": 1
   },
   "redFrog": {
-    "name": "Red Frog Black Frog",
-    "presetBlocker": "Extra stock actions and local scoring are not implemented."
+      "name": "Red Frog Black Frog",
+      "handSize": 12,
+      "builds": false,
+      "forcedCapture": "all",
+      "additiveCapture": false,
+      "capturePattern": "pairTen",
+      "stockTurn": true,
+      "initialTableRule": "chineseTen",
+      "scoreProfile": "redFrog",
+      "residueOwner": "none",
+      "matchDeals": 1
   },
   "mainMerah": {
-    "name": "Main Merah",
-    "presetBlocker": "Extra stock actions and local scoring are not implemented."
+      "name": "Main Merah",
+      "handSize": 10,
+      "initialTableSize": 12,
+      "builds": false,
+      "forcedCapture": "all",
+      "additiveCapture": false,
+      "capturePattern": "pairTen",
+      "stockTurn": true,
+      "initialTableRule": "mainMerah",
+      "scoreProfile": "mainMerah",
+      "residueOwner": "none",
+      "matchDeals": 1
   },
   "california": {
     "name": "California Cassino",
-    "presetBlocker": "Exact historical rules require further research."
+    "allMatchingFaces": true,
+    "dealsPerPlayer": 2,
+    "matchDeals": 4
   },
   "skwitz": {
     "name": "Skwitz",
-    "presetBlocker": "Exact historical rules require further research."
+    "builds": false,
+    "multipleBuilds": false,
+    "turnDirection": -1,
+    "allMatchingFaces": true,
+    "captureFromAnyHand": true,
+    "scoreProfile": "skwitz",
+    "sweepPoints": 1,
+    "winningScore": 7,
+    "presetBlocker": "The 1858 primary rules do not unambiguously settle table residue or point carry after a deal without an Out claim. Confirmed card scoring is available for Custom games; the historical pool game remains unavailable."
   },
   "callabra": {
-    "name": "Callabra",
-    "presetBlocker": "Exact historical rules require further research."
+    "name": "Callabra (Parlett short deal)",
+    "builds": false,
+    "multipleBuilds": false,
+    "royal": true,
+    "handSize": 3,
+    "initialTableSize": 5,
+    "turnDirection": -1,
+    "forcedCapture": "all",
+    "profileOpening": "callabra",
+    "scoreProfile": "cardCount",
+    "endgameRule": "callabra",
+    "matchDeals": 1
   },
   "papillon": {
-    "name": "Papillon",
-    "presetBlocker": "Exact historical rules require further research."
+    "name": "Papillon (Salon des Jeux)",
+    "playerCount": 3,
+    "turnDirection": -1,
+    "handSize": 3,
+    "initialTableSize": 7,
+    "builds": false,
+    "multipleBuilds": false,
+    "profileCapture": "papillon",
+    "captureFromAnyHand": true,
+    "profileEconomy": "papillon",
+    "scoreProfile": "ledger",
+    "matchDeals": 3
   },
   "tuxedo": {
-    "name": "Tuxedo",
-    "presetBlocker": "Special Rook deck and exact rules are not implemented."
+    "name": "Tuxedo (Rook colours mapped to suits)",
+    "deckMode": "40",
+    "remainderMode": "table",
+    "scoreProfile": "tuxedo",
+    "sweepValue": "tuxedo",
+    "orangeClaims": true,
+    "winningScore": 100
   },
   "cassinoSweep": {
     "name": "Cassino with sweeps",
@@ -684,8 +1026,121 @@
     "scoreProfile": "overspader",
     "sweepPoints": 1,
     "winningScore": 21
+  },
+  "elewenjeweYoruba": {
+    "name": "Eléwénjewé (professional, Yorùbá rules)",
+    "builds": false,
+    "multipleBuilds": false,
+    "profileOpening": "elewenjewe",
+    "residueOwner": "lastActor",
+    "scoreProfile": "cardCount",
+    "matchDeals": 3,
+    "distinctCaptureRanks": true
+  },
+  "cirullone": {
+    "deckSize": 40,
+    "handSize": 9,
+    "royal": true,
+    "faceValues": "italian",
+    "builds": false,
+    "multipleBuilds": false,
+    "captureGroups": "one",
+    "forcedCapture": "all",
+    "directPriority": false,
+    "initialTableRule": "any",
+    "scoreProfile": "scopa",
+    "sweepPoints": 1,
+    "ignoreFinalSweep": true,
+    "winningScore": 101,
+    "turnDirection": -1,
+    "name": "Cirullone (nine-card partnerships)",
+    "playerCount": 4,
+    "teamMode": "pairs",
+    "dealMode": "full",
+    "profileOpening": "cirulla",
+    "openingCapture": "total15",
+    "captureRule": "matchOrTotal",
+    "captureTotal": 15,
+    "cardPowers": "cirullaAce",
+    "handDeclaration": "cirullone",
+    "sequenceScoring": "both",
+    "sequenceMax": 6,
+    "highSequenceMax": 3,
+    "completeSuitWin": true
+  },
+  "seepTwoPlayer": {
+    "name": "Seep (two players, 100 points)",
+    "seepRules": true,
+    "playerCount": 2,
+    "teamMode": "freeForAll",
+    "turnDirection": -1,
+    "royal": true,
+    "handSize": 12,
+    "dealMode": "bid",
+    "buildRange": "9-13",
+    "raiseOwnBuild": false,
+    "mergeSameValue": true,
+    "absorbMatching": true,
+    "allowTrailWithOwnBuild": true,
+    "pirateCaptures": true,
+    "pirateBuilds": true,
+    "forcedCapture": "all",
+    "captureExtent": "maximal",
+    "scoreProfile": "seep",
+    "sweepPoints": 50,
+    "ignoreFinalSweep": true,
+    "winningScore": 100
+  },
+  "seepThirty": {
+    "name": "Seep (30-point partnerships)",
+    "seepRules": true,
+    "playerCount": 4,
+    "teamMode": "pairs",
+    "turnDirection": -1,
+    "royal": true,
+    "handSize": 12,
+    "dealMode": "bid",
+    "buildRange": "9-13",
+    "raiseOwnBuild": false,
+    "mergeSameValue": true,
+    "absorbMatching": true,
+    "allowTrailWithOwnBuild": true,
+    "pirateCaptures": true,
+    "pirateBuilds": true,
+    "forcedCapture": "all",
+    "captureExtent": "maximal",
+    "scoreProfile": "seep",
+    "sweepPoints": 0,
+    "ignoreFinalSweep": true,
+    "winningScore": 30,
+    "seepVariant": "thirty"
   }
 });
+  const PROFILE_SOURCES = Object.freeze({
+    dominican:'https://www.pagat.com/fishing/royal_casino.html',
+    haitian:'https://lakoujwet.com/en/jeux/kazino',
+    diamond:'https://rexresearch1.com/CardGamesLibrary/PenguinBookCardGames.pdf',
+    twentyOne:'https://www.catsatcards.com/Games/Cassino.html',
+    tablanette:'https://www.catsatcards.com/Games/Tablanette.html',
+    elewenjewe:'https://www.pagat.com/fishing/elewenjewe.html',
+    elewenjeweYoruba:'https://www.pagat.com/fishing/elewenjewe.html',
+    spathi:'https://vitoweb.al/rregullat/spathi',
+    chkobba:'https://www.pagat.com/fishing/scopa.html#chkobba',
+    cirulla:'https://www.pagat.com/fishing/cirulla.html',
+    cirullone:'https://www.pagat.com/fishing/cirulla.html',
+    chorizo:'https://www.pagat.com/fishing/chorizo.html',
+    baciga:'https://www.pagat.com/fishing/chorizo.html',
+    zandari:'https://www.pagat.com/fishing/zandari.html',
+    bellaDonna:'https://www.pagat.com/national/malta.html',
+    snitchems:'https://www.pagat.com/fishing/snitchems.html',
+    california:'https://www.catsatcards.com/Games/Cassino.html',
+    skwitz:'https://sammlungen.ub.uni-frankfurt.de/sdd/download/pdf/15098765',
+    callabra:'https://rexresearch1.com/CardGamesLibrary/PenguinBookCardGames.pdf',
+    papillon:'https://www.salondesjeux.fr/papillon.htm',
+    tuxedo:'https://www.pagat.com/fishing/royal_casino.html',
+    seepTwoPlayer:'https://www.pagat.com/fishing/seep.html',
+    seepThirty:'https://www.pagat.com/fishing/seep.html'
+  });
   const PRESET_CATALOG = Object.freeze([
   {
     "id": "classic",
@@ -745,27 +1200,27 @@
   },
   {
     "id": "dominican",
-    "name": "Dominican Cassino",
+    "name": "Dominican Cassino (Lockward)",
     "group": "Small variations",
-    "note": "Regional capture and scoring.",
-    "status": "preview",
+    "note": "Lockward’s Dominican rules: compulsory direct matches, cancellable sweeps and the exact 18/19/20-point endgame restrictions.",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "haitian",
-    "name": "Haitian Cassino",
+    "name": "Haitian Kazino (Lakou Jwèt, two players)",
     "group": "Small variations",
-    "note": "Regional scoring and collection.",
-    "status": "preview",
+    "note": "Lakou Jwèt’s published two-player solo rules: locked tripe builds, capture bands and a target of 160. Four-kings/four-aces bonuses are optional.",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "diamond",
-    "name": "Diamond Cassino",
+    "name": "Diamond Cassino (Parlett)",
     "group": "Small variations",
-    "note": "Reduced deck and short hands.",
-    "status": "preview",
-    "partial": true
+    "note": "Parlett’s numeral-only forty-card Cassino: three-card hands, diamond scoring, complete rank bonuses and a target of 11.",
+    "status": "playable",
+    "partial": false
   },
   {
     "id": "partnership",
@@ -785,11 +1240,11 @@
   },
   {
     "id": "twentyOne",
-    "name": "Twenty-one Point Cassino",
+    "name": "Twenty-one Point Cassino (announced win)",
     "group": "Small variations",
-    "note": "21-point target and optional early victory claim.",
-    "status": "preview",
-    "partial": true
+    "note": "Announced victory: the first correct claim wins; a false claim loses. End-of-deal points count cards, spades, big, little, individual aces and sweeps in order.",
+    "status": "playable",
+    "partial": false
   },
   {
     "id": "diloti",
@@ -801,11 +1256,12 @@
   },
   {
     "id": "zwicker",
-    "name": "Zwicker / Zwickern",
+    "name": "Zwicker (Dithmarschen)",
     "group": "Major variations",
-    "note": "Subtractive arithmetic and mutable builds.",
-    "status": "preview",
-    "partial": true
+    "note": "Dietrich Jensen’s partnership version: 55 cards, 15/20/25 jokers, 4–4–5 deals, mutable builds and publicly signalled partner reserves.",
+    "status": "playable",
+    "partial": false,
+    "source": "https://www.pagat.com/fishing/zwicker.html"
   },
   {
     "id": "seep",
@@ -819,33 +1275,37 @@
     "id": "african",
     "name": "African Casino (Swazi)",
     "group": "Major variations",
-    "note": "Reuse opponents’ captured cards in builds.",
-    "status": "preview",
-    "partial": true
+    "note": "Jonathan Dushoff’s Swazi account; multi-action turns, shared partnership piles and top-card augmentation. Computer opponents insist on complete captures and available friendly-build augmentation.",
+    "status": "playable",
+    "partial": false,
+    "source": "https://www.pagat.com/fishing/african_casino.html"
   },
   {
     "id": "southAfrican",
-    "name": "African Casino (South African)",
+    "name": "Casino (South African)",
     "group": "Major variations",
-    "note": "Capture from exposed winnings.",
-    "status": "preview",
-    "partial": false
+    "note": "Faizal Asmal’s pip-only account: exposed-top captures, ordered piles and phase-dependent drifting. Lowest previous-deal scorer starts next; a tied lowest score rotates clockwise (explicit tie convention).",
+    "status": "playable",
+    "partial": false,
+    "source": "https://www.pagat.com/fishing/african_casino.html"
   },
   {
     "id": "hungarian",
-    "name": "Hungarian Kaszinó",
+    "name": "Hungarian Kaszinó (Kirchner)",
     "group": "Major variations",
-    "note": "Play several cards from hand in one capture.",
-    "status": "preview",
-    "partial": true
+    "note": "David Kirchner’s account: three-card hands, combined hand totals without a 13 cap, no building and an announced 11-point win. Excludes the distinct Ulmann/Nagy variants.",
+    "status": "playable",
+    "partial": false,
+    "source": "https://www.pagat.com/fishing/royal_casino.html"
   },
   {
     "id": "pluck",
     "name": "Pluck Cassino",
     "group": "Major variations",
-    "note": "Special table-card removals.",
-    "status": "preview",
-    "partial": false
+    "note": "The published pluck rule: once per batch before or after a normal turn, excluding point cards, builds, the last table card and the just-trailed card.",
+    "status": "playable",
+    "partial": false,
+    "source": "https://www.catsatcards.com/Games/Cassino.html"
   },
   {
     "id": "nordic",
@@ -857,19 +1317,30 @@
   },
   {
     "id": "mulle",
-    "name": "Mulle",
+    "name": "Mulle (Ola Sassersson)",
     "group": "Major variations",
-    "note": "Double-deck fishing.",
-    "status": "preview",
+    "note": "104 physical cards, five-card batches, five table cards, +5 for an identical-only capture; Swedish scoring with one spade-majority point and no card-majority point. Uses replay on a tied target score.",
+    "status": "playable",
+    "partial": false,
+    "source": "https://www.pagat.com/fishing/nordic_casino.html"
+  },
+  {
+    "id": "mulleGlimne",
+    "name": "Mulle (Dan Glimne)",
+    "group": "Major variations",
+    "note": "104 cards, four-card batches, eight table cards, contextual Finnish capture values, ordinary building and a played-value identical-card bonus.",
+    "source": "https://www.pagat.com/fishing/nordic_casino.html",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "krypkasino",
     "name": "Krypkasino",
     "group": "Major variations",
-    "note": "Avoid capturing points.",
-    "status": "preview",
-    "partial": false
+    "note": "Pagat’s Swedish reverse game: double pack, contextual aces, compulsory sweeps, balanced setter credits, double identical sweeps and court cards set aside at each deal.",
+    "status": "playable",
+    "partial": false,
+    "source": "https://www.pagat.com/fishing/krypkasino.html"
   },
   {
     "id": "tablic",
@@ -889,18 +1360,18 @@
   },
   {
     "id": "tablanette",
-    "name": "Tablanette",
+    "name": "Tablanette (251 points)",
     "group": "Major variations",
-    "note": "Special jack clears.",
-    "status": "preview",
+    "note": "Six-card hands, jacks clear, non-jack clears score their captured values. First correct announced total of 251 wins.",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "elewenjewe",
-    "name": "Eléwénjewé",
+    "name": "Eléwénjewé (professional, normal rules)",
     "group": "Major variations",
-    "note": "Restricted capture combinations.",
-    "status": "preview",
+    "note": "Professional normal rules: fixed diamond K-Q-J-9 opening, residue to the final actor, three deals scored by card count. Esun is an independent option.",
+    "status": "playable",
     "partial": false
   },
   {
@@ -913,11 +1384,11 @@
   },
   {
     "id": "spathi",
-    "name": "Spathi",
+    "name": "Spathi (VITOWEB, two players)",
     "group": "Major variations",
-    "note": "Albanian relative of Kontsina.",
-    "status": "preview",
-    "partial": true
+    "note": "VITOWEB’s two-player rules: multiple additive groups, compulsory captures with the selected card, split card-majority points at 26–26 and a target of 21.",
+    "status": "playable",
+    "partial": false
   },
   {
     "id": "scopa",
@@ -969,11 +1440,11 @@
   },
   {
     "id": "chkobba",
-    "name": "Chkobba",
+    "name": "Chkobba (Tunisian)",
     "group": "Major variations",
-    "note": "North African Scopa family.",
-    "status": "preview",
-    "partial": true
+    "note": "Tunisian keep-or-table opening, three-equal-rank redeal, J=9/Q=8 and Barmīla decided by sevens then sixes; target 21.",
+    "status": "playable",
+    "partial": false
   },
   {
     "id": "cicera",
@@ -985,10 +1456,10 @@
   },
   {
     "id": "cirulla",
-    "name": "Cirulla",
+    "name": "Cirulla (Genoese)",
     "group": "Major variations",
-    "note": "Declarations and capture variants.",
-    "status": "preview",
+    "note": "Pagat’s three-card Cirulla: declarations, declared seven-of-hearts value, complement-to-15 captures, diamond sequences and immediate complete-suit victory.",
+    "status": "playable",
     "partial": false
   },
   {
@@ -1009,18 +1480,18 @@
   },
   {
     "id": "chorizo",
-    "name": "Chorizo",
+    "name": "Chorizo (Flores)",
     "group": "Major variations",
-    "note": "Escoba with declarations.",
-    "status": "preview",
+    "note": "Flores tradition: cumulative hand declarations, total-15 captures, two of clubs worth four, numeral prime and shared partial ties. Optional Escoba en mano.",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "baciga",
-    "name": "Báciga",
+    "name": "Báciga (Flores scoring)",
     "group": "Major variations",
-    "note": "Escoba with extra combination scoring.",
-    "status": "preview",
+    "note": "Báciga within the Flores rules: any hand total of nine or less earns two declaration points. Other Chorizo declarations remain cumulative.",
+    "status": "playable",
     "partial": false
   },
   {
@@ -1033,10 +1504,10 @@
   },
   {
     "id": "zandari",
-    "name": "Žandari",
+    "name": "Žandari (Bosnian)",
     "group": "Major variations",
-    "note": "Jack sweeps.",
-    "status": "preview",
+    "note": "Opening jacks go to the cutter; later jacks clear the table. One capture group, compulsory captures and club scoring to 21.",
+    "status": "playable",
     "partial": false
   },
   {
@@ -1075,192 +1546,209 @@
     "id": "ronda",
     "name": "Ronda",
     "group": "Major variations",
-    "note": "Consecutive sequence captures.",
-    "status": "preview",
+    "note": "Moroccan 40-card version with declarations, legal bluffing, challenges and live points; 41 points.",
+    "source": "https://www.pagat.com/fishing/ronda.html",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "cuarenta",
     "name": "Cuarenta",
     "group": "Major variations",
-    "note": "Sequences and bonuses.",
-    "status": "preview",
+    "note": "Ecuadorian two-player version; declarations and remembered bonuses are adjudicated automatically; 40 points.",
+    "source": "https://www.pagat.com/fishing/cuarenta.html",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "porrazo",
     "name": "Porrazo",
     "group": "Major variations",
-    "note": "Sequences and penalties.",
-    "status": "preview",
+    "note": "Documented options: final tendido, no king-to-ace wrap, automatic declaration claims; 61 points.",
+    "source": "https://www.pagat.com/fishing/porrazo.html",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "bellaDonna",
-    "name": "Bella Donna",
+    "name": "Bella Donna (Maltese, one deal)",
     "group": "Major variations",
-    "note": "Immediate capture bonuses.",
-    "status": "preview",
+    "note": "Maltese card and fixxa/stoppa scoring, three-card hands. One-deal comparison is an explicit session choice because the source specifies no match target.",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "snitchems",
-    "name": "Snitch’ems",
+    "name": "Snitch’ems (Pagat reconstruction)",
     "group": "Major variations",
-    "note": "Special capture totals.",
-    "status": "preview",
+    "note": "Pagat’s stated reconstruction: pairs or totals of eight/ten, compulsory capture from the whole hand and one-deal card majority. The paired-total alternative is selectable.",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "casitaRobada",
     "name": "Casita Robada",
     "group": "Other fishing games",
-    "note": "Steal entire capture piles.",
-    "status": "preview",
+    "note": "Argentine 40-card, anticlockwise version; one agreed deal.",
+    "source": "https://www.pagat.com/fishing/bundle.html",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "bellaDonnaHalliel",
     "name": "Bella Donna Ħalliel",
     "group": "Other fishing games",
-    "note": "Match opponents’ capture-pile top card.",
-    "status": "preview",
+    "note": "CatsAtCards version: four-card hands, one capture group, 150 points; stolen cards keep their enhanced values.",
+    "source": "https://www.catsatcards.com/Games/Cassino.html",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "shllaat",
     "name": "Shlla’at",
     "group": "Other fishing games",
-    "note": "Capturing opponents’ winnings.",
-    "status": "preview",
+    "note": "Sudanese 54-card version; top-set stealing and draw-before-play capture chains; 500 points.",
+    "source": "https://www.pagat.com/fishing/shllaat.html",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "cauRobat",
     "name": "Cau Robat",
     "group": "Other fishing games",
-    "note": "Simplified pile stealing.",
-    "status": "preview",
+    "note": "Full hands, wrapping sequences, whole-pile theft, counter-captures and owed-card payments; one agreed hand.",
+    "source": "https://www.pagat.com/fishing/cau.html",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "pisti",
     "name": "Pişti",
     "group": "Other fishing games",
-    "note": "Central stack fishing.",
-    "status": "preview",
+    "note": "Four-player partnership Pişti; concealed opening and exposed bottom stock card; 151 points.",
+    "source": "https://www.pagat.com/fishing/pishti.html",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "xeri",
     "name": "Xeri",
     "group": "Other fishing games",
-    "note": "Central stack fishing.",
-    "status": "preview",
+    "note": "Two-player Xeri, one agreed round; single-card bonuses 10 or 20.",
+    "source": "https://www.pagat.com/fishing/xeri.html",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "mitaines",
     "name": "Mitaines",
     "group": "Other fishing games",
-    "note": "Central stack fishing.",
-    "status": "preview",
+    "note": "Two-player calls, completion obligations, steals, doubles and opening combinations; 500 points.",
+    "source": "https://www.pagat.com/fishing/mitaines.html",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "hockey",
     "name": "Hockey",
     "group": "Other fishing games",
-    "note": "Canadian stack fishing.",
-    "status": "preview",
+    "note": "Modern two-player rules: three periods and sudden-death overtime; jacks create breakaways.",
+    "source": "https://www.pagat.com/fishing/hockey.html",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "money",
-    "name": "Money",
+    "name": "Money — Egyptian",
     "group": "Other fishing games",
-    "note": "Simple stack fishing.",
-    "status": "preview",
+    "note": "Egyptian version with compulsory matches, freely timed purchases, bottom-queue purchases; Q=5, K=10, J=15.",
+    "source": "https://www.pagat.com/war/money.html",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "gharat",
     "name": "Ghârat",
     "group": "Other fishing games",
-    "note": "Capture play and winnings piles.",
-    "status": "preview",
+    "note": "Ordinary Iranian version; one chosen top run per play; table residue does not score.",
+    "source": "https://www.pagat.com/fishing/gharat.html",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "laugh",
     "name": "Laugh and Lie Down",
     "group": "Other fishing games",
-    "note": "Matching sets and dropping out.",
-    "status": "preview",
+    "note": "Willughby/Parlett five-player reconstruction; five deals; proven pair claims are adjudicated automatically.",
+    "source": "https://www.parlettgames.uk/histocs/laughand.html",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "chineseTen",
     "name": "Chinese Ten",
     "group": "Other fishing games",
-    "note": "Extra stock card each turn.",
-    "status": "preview",
+    "note": "Two-player Chinese Ten; hand play then revealed stock play; net score above 105.",
+    "source": "https://www.pagat.com/fishing/chinten.html",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "redFrog",
     "name": "Red Frog Black Frog",
     "group": "Other fishing games",
-    "note": "Chinese Ten relative.",
-    "status": "preview",
+    "note": "Thai scoring with Chinese Ten play; one deal.",
+    "source": "https://www.pagat.com/fishing/chinten.html#redfrog",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "mainMerah",
     "name": "Main Merah",
     "group": "Other fishing games",
-    "note": "Indonesian Chinese Ten relative.",
-    "status": "preview",
+    "note": "Indonesian two-player version; dealer starts; opening impossibility safeguards; one deal.",
+    "source": "https://www.pagat.com/fishing/chinten.html#mainmerah",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "california",
     "name": "California Cassino",
     "group": "Historical research",
-    "note": "Peripheral or historical fishing-game research.",
-    "status": "preview",
+    "note": "Any number of matching face cards may be taken together. No sweeps; every player deals twice and cumulative points decide the winner.",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "skwitz",
     "name": "Skwitz",
     "group": "Historical research",
-    "note": "Peripheral or historical fishing-game research.",
+    "note": "1858 rules: table residue and point carry after a deal without an Out claim remain ambiguous. Confirmed card scoring is available for Custom games; the historical pool game is blocked.",
     "status": "preview",
     "partial": false
   },
   {
     "id": "callabra",
-    "name": "Callabra",
+    "name": "Callabra (Parlett short deal)",
     "group": "Historical research",
-    "note": "Peripheral or historical fishing-game research.",
-    "status": "preview",
+    "note": "Parlett’s short deal: three cards per player and five on the table, with the rest unused. First majority or exhausted hand/table ends the deal.",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "papillon",
-    "name": "Papillon",
+    "name": "Papillon (Salon des Jeux)",
     "group": "Historical research",
-    "note": "Peripheral or historical fishing-game research.",
-    "status": "preview",
+    "note": "Salon des Jeux rules with compulsory hand spreading, hannetons, ace payments, sweep payments, counter pool and final-papillon precedence. One dealer circuit, extended for an unclaimed pool.",
+    "status": "playable",
     "partial": false
   },
   {
     "id": "tuxedo",
-    "name": "Tuxedo",
+    "name": "Tuxedo (Rook colours mapped to suits)",
     "group": "Historical research",
-    "note": "Peripheral or historical fishing-game research.",
-    "status": "preview",
+    "note": "Pagat’s forty-card Tuxedo, with Rook colours mapped to suits. Orange calls use an explicit pass/claim window; final stock remainder is placed on the table.",
+    "status": "playable",
     "partial": false
   },
   {
@@ -1318,6 +1806,38 @@
     "note": "Swedish Kasino with one point for each spade beyond six; replay tied targets.",
     "status": "playable",
     "partial": false
+  },
+  {
+    "id": "elewenjeweYoruba",
+    "name": "Eléwénjewé (professional, Yorùbá rules)",
+    "group": "Regional variations",
+    "note": "Professional Yorùbá rules: multi-card captures must have distinct ranks. Fixed opening, final-actor residue and three deals. Esun is optional.",
+    "status": "playable",
+    "partial": false
+  },
+  {
+    "id": "cirullone",
+    "name": "Cirullone (nine-card partnerships)",
+    "group": "Regional variations",
+    "note": "Nine-card partnership Cirullone: declare and play each exposed three-card group before another group. Cirulla scoring with a target of 101.",
+    "status": "playable",
+    "partial": false
+  },
+  {
+    "id": "seepTwoPlayer",
+    "name": "Seep (two players, 100 points)",
+    "group": "Regional variations",
+    "note": "Complete two-player 100-point Seep: twelve-card hands, a second twelve-card deal, opening bid and the usual houses and baazi rules.",
+    "status": "playable",
+    "partial": false
+  },
+  {
+    "id": "seepThirty",
+    "name": "Seep (30-point partnerships)",
+    "group": "Regional variations",
+    "note": "Complete four-player 30-point Seep: special point cards, forbidden opening cards, card-value sweeps, Satthi and a 30-point lead.",
+    "status": "playable",
+    "partial": false
   }
 ]);
   const DIFFICULTY_INFO = Object.freeze([
@@ -1344,7 +1864,12 @@
 ]);
 
   function rulesFor(preset = 'classic', overrides = {}) {
-    const profile=PRESETS[preset]||PRESETS.classic;
+    const profile={...(PRESETS[preset]||PRESETS.classic)};
+    const players=overrides.playerCount??profile.playerCount??2;
+    if(profile.africanRules==='swazi'){profile.dealMode=players===2?'batch':'full';profile.handSize=players===3?16:12;profile.initialTableSize=4;if(players!==4)profile.teamMode='freeForAll';}
+    if(profile.africanRules==='southAfrican'){profile.handSize=players===3?13:10;profile.initialTableSize=players===3?1:0;}
+    if(profile.dealSchedule==='krypkasino'){profile.handSize=({2:6,3:5,4:5,5:4,6:5})[players]||4;profile.initialTableSize=({2:4,3:5,4:4,5:4,6:2})[players]||4;profile.matchDeals=players;}
+
     return normalizeRules({...DEFAULT_RULES,...profile,...overrides,dealMode:overrides.dealMode??(Object.hasOwn(overrides,'drawMode')?(overrides.drawMode?'draw':'batch'):(profile.dealMode??(profile.drawMode?'draw':'batch')))});
   }
   // Seating is a rules-level model shared by setup, validation and any
@@ -1423,7 +1948,7 @@
   function ruleActivity(input={}){
     const r=normalizeRules(input),deck=makeDeck(r),numeric=availableValues(r).length>0;
     const building=r.builds,arithmetic=r.additiveBuilding!==false||r.subtractiveBuilds;
-    const noBuild=!building||!numeric;
+    const noBuild=!building||!numeric,sweepActive=r.seepRules||(r.sweepValue||'fixed')!=='fixed'||r.sweepPoints>0;
     const canCreate=arithmetic||r.multipleBuilds||r.singleCardBuild;
     const faces=deck.some(c=>c.rank>=11&&c.rank<=13);
     const matching=r.captureRule!=='total',complementary=r.captureRule!=='match',powered=r.cardPowers!=='none';
@@ -1431,7 +1956,7 @@
     const disabled={
       faceMode:r.customizeCardValues||!faces,
       aceMode:r.customizeCardValues||!deck.some(c=>c.rank===1),
-      royalBigLittle:r.customizeCardValues||!deck.some(c=>c.id==='S2'||c.id==='D10'),
+      royalBigLittle:r.customizeCardValues||!deck.some(c=>cardKey(c)==='S2'||cardKey(c)==='D10'),
       jokerValue:r.customizeCardValues||!r.jokerCount,
       teamMode:teamModesFor(r.playerCount).length<2,
       handSize:r.dealMode==='full'||deck.length<r.playerCount,
@@ -1448,12 +1973,12 @@
       mergeSameValue:noBuild||!r.multipleBuilds,absorbMatching:noBuild||!r.multipleBuilds,
       buildObligation:noBuild||!canCreate,independentBuilds:noBuild||!canCreate,
       pirateCaptures:noBuild||!canCreate,allowTrailWithOwnBuild:noBuild||!canCreate,
-      winningScore:!!r.matchDeals,
+      winningScore:!!r.matchDeals||!!r.dealsPerPlayer,
       largeCaptureMinimum:!r.largeCaptureBonus,
       sequenceSuit:r.sequenceScoring==='none'&&!r.completeSuitWin,
       sequenceMax:r.sequenceScoring==='none',
-      sweepCancel:!r.sweepPoints,ignoreOpeningSweep:!r.sweepPoints,ignoreFinalSweep:!r.sweepPoints,
-      ignoreLastBatchSweep:!r.sweepPoints,sweepScoreLimit:!r.sweepPoints,sweepCancelMode:!r.sweepPoints||!r.sweepCancel
+      sweepCancel:!r.sweepPoints,ignoreOpeningSweep:!sweepActive,ignoreFinalSweep:!sweepActive,
+      ignoreLastBatchSweep:!sweepActive,sweepScoreLimit:!sweepActive,sweepCancelMode:!r.sweepPoints||!r.sweepCancel
     };
     const forcedOptions=['optional',...(capturableFaces?['faces']:[]),...(matching&&r.directCapture?['direct']:[]),...(complementary||powered||r.directCapture||r.additiveCapture?['all']:[])];
     return {disabled,forcedOptions};
@@ -1492,7 +2017,7 @@
         if(rules.captureRule==='match')continue;
         const targets=cardValues(played,rules).map(v=>rules.captureTotal-v).filter(v=>v>0);
         const sums=new Set([0]),max=Math.max(0,...targets);
-        for(const c of rest){const before=[...sums];for(const v of cardValues(c,rules))for(const n of before)if(n+v<=max)sums.add(n+v);}
+        for(const c of rest){const before=[...sums];for(const v of tableCardValues(c,rules))for(const n of before)if(n+v<=max)sums.add(n+v);}
         if(targets.some(v=>sums.has(v)))return true;
       }
       return false;
@@ -1500,11 +2025,11 @@
     for(const played of deck){
       const values=cardValues(played,rules);
       const remaining=deck.filter(c=>c.id!==played.id);
-      if(rules.directCapture&&remaining.some(c=>values.length?cardValues(c,rules).some(v=>values.includes(v)):rankMatch(c,played,rules)))return true;
+      if(rules.directCapture&&remaining.some(c=>values.length?tableCardValues(c,rules).some(v=>values.includes(v)):rankMatch(c,played,rules)))return true;
       if(!rules.additiveCapture||!values.length)continue;
       let one=0,many=0;
       for(const c of remaining){
-        const vals=cardValues(c,rules),oldOne=one,oldMany=many;
+        const vals=tableCardValues(c,rules),oldOne=one,oldMany=many;
         for(const v of vals){one|=1<<v;many|=(oldOne|oldMany)<<v;}
         one&=0x7fffffff;many&=0x7fffffff;
       }
@@ -1512,82 +2037,935 @@
     }
     return false;
   }
+  // Capture-family modules. A family uses explicit rule switches, the same
+  // physical-card zones as Cassino, and legal action descriptions shared by UI/AI.
+  const CAPTURE_RULE_OPTIONS = [
+    {key:'tableMode',label:'Table layout',type:'select',options:[['spread','Separate cards'],['stack','One central pile']],tab:'capture',description:'Only the exposed top of a central pile can begin a match.'},
+    {key:'capturePattern',label:'Capture pattern',type:'select',options:[['standard','Matching and configured sums'],['pairTen','One pair totalling ten; 10 and faces match'],['sequence','Match, then take the ascending sequence']],tab:'capture',description:'Changes the legal table-card combinations.'},
+    {key:'capturePileRule',label:'Capture-pile stealing',type:'select',options:[['none','Off'],['whole','Whole pile by matching its top'],['rankRuns','Top run of equal cards'],['topGroup','Top captured set'],['sequence','Whole pile within a sequence']],tab:'capture',description:'Captured piles become additional capture targets.'},
+    {key:'stockTurn',label:'Play a face-up stock card after each hand card',type:'boolean',tab:'turn',description:'Resolve the revealed stock card before the turn passes.'},
+    {key:'drawBeforePlay',label:'Draw before playing',type:'boolean',tab:'turn',description:'Draw privately at the start of each play while stock remains.'},
+    {key:'repeatAfterCapture',label:'Continue capturing while stock remains',type:'boolean',tab:'turn',description:'After a capture, draw and play again; drawing the final stock card ends this privilege.'},
+    {key:'stackJackCapture',label:'Jacks capture the central pile',type:'boolean',tab:'capture',description:'A jack clears any nonempty central pile.'},
+    {key:'stackBonus',label:'Single-card pile bonus',type:'select',options:[['none','Off'],['pisti','Pişti: 10 / double-jack 20; no opening or final bonus'],['xeri','Xeri: 10 / double-jack 20']],tab:'score',description:'A matching capture of a single exposed card earns the bonus.'},
+    {key:'specialCaptureCards',label:'Special rank-capture cards',type:'select',options:[['none','Off'],['shllaat','Shlla’at aces and jokers']],tab:'capture',description:'Jokers choose a rank; aces cannot take joker-protected sets.'},
+    {key:'sequenceWrap',label:'Sequences continue from king to ace',type:'boolean',tab:'capture',description:'Use the ranks present in the chosen deck, skipping removed ranks.'},
+    {key:'sequenceResponse',label:'Counter-capture responses',type:'select',options:[['none','Off'],['ronda','Ronda: 1 / 5 / 10'],['porrazo','Porrazo / counter / San Benito'],['cau','Cau / recau / contracau with card payments']],tab:'turn',description:'The next player may counter a match of the previous trailed card.'},
+    {key:'familyCalls',label:'Game-specific play protocol',type:'select',options:[['none','Off'],['mitaines','Mitaines calls and obligations'],['hockey','Hockey breakaways and goals'],['money','Money banks and purchases'],['laugh','Laugh and Lie Down elimination'],['ronda','Ronda declarations'],['cuarenta','Cuarenta declarations and live scores'],['porrazo','Porrazo declarations and tendido']],tab:'turn',description:'Enables the named protocol and its visible decisions.'}
+  ];
+  const CAPTURE_SCORE_PROFILES=['countCards','pisti','xeri','chineseTen','redFrog','mainMerah','shllaat','gharat','bellaDonnaThief','mitaines','hockey','money','laugh','ronda','cuarenta','porrazo','cau'];
+  const captureFamilyEnabled=r=>r.tableMode==='stack'||['pairTen','sequence'].includes(r.capturePattern)||['whole','rankRuns','topGroup','sequence'].includes(r.capturePileRule)||!!r.stockTurn||!!r.drawBeforePlay||!!r.repeatAfterCapture||r.specialCaptureCards==='shllaat'||!!r.familyCalls&&r.familyCalls!=='none'||!!r.sequenceResponse&&r.sequenceResponse!=='none'||!!r.stackJackCapture||!!r.stackBonus&&r.stackBonus!=='none'||['pisti','xeri','chineseTen','mainMerah','shllaat','gharat','ronda','distinct'].includes(r.initialTableRule);
+  const familyRanks=r=>[...new Set(makeDeck(r).filter(c=>c.suit!=='X').map(c=>c.rank))].sort((a,b)=>a-b);
+  const familySpecial=c=>c.rank===1||c.suit==='X';
+  const familyLast=a=>a[a.length-1];
+  const familyEntry=(state,card)=>({id:`t${state.nextId++}`,type:'loose',card});
+  const familySetGroups=cards=>Object.values(cards.reduce((groups,c)=>{(groups[c.rank]??=[]).push(c);return groups;},{}));
+  const familyMoveKey=a=>JSON.stringify([a.kind,a.cardId||null,(a.cardIds||[]).slice().sort(),(a.targetIds||[]).slice().sort(),(a.pilePlayers||[]).slice().sort((x,y)=>x-y),a.pilePlayer??null,a.callSize??null,a.addTop??false,a.declare??null,a.playerIndex??null,a.purchaseCount??null,(a.moneyIds||[]).slice().sort(),(a.changeIds||[]).slice().sort(),a.source??null,a.accept??null]);
+  function validateCaptureFamilyRules(r,issue){
+    for(const descriptor of CAPTURE_RULE_OPTIONS)if(descriptor.type==='select'&&!descriptor.options.some(([value])=>value===r[descriptor.key]))issue('error','Invalid setting: '+descriptor.key+'.',[descriptor.key]);
+    if(!captureFamilyEnabled(r))return;
+    const familyKeys=CAPTURE_RULE_OPTIONS.filter(option=>r[option.key]!==DEFAULT_RULES[option.key]).map(option=>option.key);
+    if(!familyKeys.length)familyKeys.push('initialTableRule');
+    // These options have independent action/finish protocols. Reject the
+    // undefined combination instead of dispatching past an enabled mechanic.
+    const protocolKeys=['profileOpening','openingCapture','claimRule','endgameRule','orangeClaims','profileEconomy','dealsPerPlayer','dealSchedule','removeCourtsOnDeal','pluck','africanRules','extraAfterSweep','reverseObjective'];
+    const protocolConflicts=protocolKeys.filter(key=>r[key]!==DEFAULT_RULES[key]);
+    if(protocolConflicts.length)issue('error','The selected capture-family protocol cannot share these opening, turn or victory rules.',[...familyKeys,...protocolConflicts]);
+    const policyKeys=['captureFromAnyHand','requireAllDirect','distinctCaptureRanks','allMatchingFaces','forcedSweep','rankCaptureCount'];
+    const policyConflicts=policyKeys.filter(key=>r[key]!==DEFAULT_RULES[key]);
+    if(policyConflicts.length)issue('error','These general capture policies are not defined for the selected capture-family protocol.',[...familyKeys,...policyConflicts]);
+    const scoreKeys=['sameSuitBonus','largeCaptureBonus','previousCardBonus','identicalCaptureBonus','sweepSetupReward','doubleIdenticalSweep','sweepValue','completeSuitWin'];
+    const scoreConflicts=scoreKeys.filter(key=>r[key]!==DEFAULT_RULES[key]);
+    if(CAPTURE_SCORE_PROFILES.includes(r.scoreProfile))for(const key of ['sequenceScoring','completeRankBonus','haitianSetBonus','spadeScoring','sweepPoints'])if(r[key]!==DEFAULT_RULES[key])scoreConflicts.push(key);
+    if(r.sweepPoints&&(r.familyCalls!=='none'||r.sequenceResponse!=='none'))scoreConflicts.push('sweepPoints');
+    if(scoreConflicts.length)issue('error','The selected capture-family scoring does not combine with these additional bonus or victory rules.',['scoreProfile',...familyKeys,...scoreConflicts]);
+    if(!['any','pisti','xeri','chineseTen','mainMerah','shllaat','gharat','ronda','distinct'].includes(r.initialTableRule))issue('error','Choose a capture-family opening restriction or an unrestricted initial table.',['initialTableRule',...familyKeys]);
+    if(['pisti','gharat'].includes(r.initialTableRule)&&r.tableMode!=='stack')issue('error','Concealed opening cards require a central pile.',['initialTableRule','tableMode']);
+    if(['hockey','money','porrazo'].includes(r.familyCalls)&&r.dealMode!=='batch')issue('error','This named turn protocol uses batch dealing.',['familyCalls','dealMode']);
+    if(['ronda','distinct'].includes(r.initialTableRule)&&r.initialTableSize>new Set(makeDeck(r).map(card=>card.rank)).size)issue('error','The opening needs more distinct ranks than this deck contains.',['initialTableRule','initialTableSize','deckMode','deckCards']);
+    if((r.capturePattern!=='standard'||r.tableMode==='stack'||r.specialCaptureCards!=='none')&&(r.customizeCardValues||r.contextualValues!=='none'||r.royalAces||r.royalBigLittle))issue('error','This capture pattern uses printed ranks rather than custom or contextual numerical values.',['capturePattern','tableMode','specialCaptureCards','customizeCardValues','contextualValues','royalAces','royalBigLittle']);
+    if(r.builds)issue('error','These capture protocols require building to be disabled.',['builds',...CAPTURE_RULE_OPTIONS.filter(x=>r[x.key]!==DEFAULT_RULES[x.key]).map(x=>x.key)]);
+    if(r.profileCapture&&r.profileCapture!=='standard')issue('error','The selected table-capture profiles cannot be combined.',['profileCapture','tableMode','capturePattern','capturePileRule','familyCalls']);
+    if(r.seepRules)issue('error','Seep house rules cannot be combined with these capture protocols.',['seepRules','tableMode','capturePattern','capturePileRule','familyCalls']);
+    if(r.multiHandCapture||r.handCardsPerTurn==='multiple'||r.actionsPerTurn==='multiple'||r.tableOnlyBuild||r.pileAccess!=='none')issue('error','Use the capture-family actions rather than the general multi-action/build-pile switches.',['multiHandCapture','handCardsPerTurn','actionsPerTurn','tableOnlyBuild','pileAccess']);
+    if((r.handDeclaration&&r.handDeclaration!=='none')||r.cardPowers!=='none'||r.captureRule!=='match')issue('error','These capture protocols use their own capture and declaration actions.',['familyCalls','capturePattern','capturePileRule','handDeclaration','cardPowers','captureRule']);
+    if(r.familyCalls==='money'&&(makeDeck(r).length!==52||makeDeck(r).some(c=>c.suit==='X')||r.initialTableSize!==0||r.handSize!==20))issue('error','Egyptian Money uses 52 ordinary cards, no initial floor cards and twenty hidden number cards per player.',['familyCalls','deckMode','deckCards','initialTableSize','handSize']);
+    if((r.sequenceResponse!=='none'||['ronda','cuarenta','porrazo'].includes(r.familyCalls))&&(r.stockTurn||r.drawBeforePlay||r.repeatAfterCapture))issue('error','Sequence response and batch-declaration phases cannot combine with extra stock or draw actions.',['sequenceResponse','familyCalls','stockTurn','drawBeforePlay','repeatAfterCapture']);
+    if(r.initialTableRule==='pisti'&&r.capturePileRule!=='none'||r.initialTableRule==='gharat'&&r.capturePileRule!=='rankRuns')issue('error','The concealed opening uses its matching complete-pile or top-run capture policy.',['initialTableRule','capturePileRule']);
+    if(r.stockTurn&&(r.drawBeforePlay||r.repeatAfterCapture||r.dealMode!=='batch'))issue('error','A stock second action uses batch dealing without drawing or capture repetition.',['stockTurn','drawBeforePlay','repeatAfterCapture','dealMode']);
+    if(r.stockTurn&&makeDeck(r).length-r.initialTableSize!==2*r.playerCount*r.handSize)issue('error','A stock second action needs exactly one undealt card for every starting hand card.',['stockTurn','deckMode','deckCards','initialTableSize','handSize','playerCount']);
+    if(r.repeatAfterCapture&&!r.drawBeforePlay)issue('error','Capture repetition requires drawing before each play.',['repeatAfterCapture','drawBeforePlay']);
+    if(r.tableMode==='stack'&&r.capturePattern!=='standard')issue('error','Complementary and sequence captures require separate table cards.',['tableMode','capturePattern']);
+    if(r.capturePileRule==='rankRuns'&&r.tableMode!=='stack')issue('error','Top-run captures require the central-pile layout.',['capturePileRule','tableMode']);
+    if(r.specialCaptureCards==='shllaat'&&!['none','topGroup'].includes(r.capturePileRule))issue('error','Shlla’at special cards support disabled pile access or top-set access.',['specialCaptureCards','capturePileRule']);
+    if(r.capturePileRule==='rankRuns'&&r.stackJackCapture)issue('error','Equal-rank top-run captures and jack clearing use different central-pile rules.',['capturePileRule','stackJackCapture']);
+    if(['mitaines','hockey','money','laugh'].includes(r.familyCalls)){const changed=['capturePattern','capturePileRule','specialCaptureCards','sequenceResponse','stockTurn','drawBeforePlay','repeatAfterCapture','stackBonus'].filter(key=>r[key]!==DEFAULT_RULES[key]);if(changed.length)issue('error','The selected play protocol cannot combine these independent turn or capture modules.',['familyCalls',...changed]);}
+    if(['hockey','money','laugh'].includes(r.familyCalls)&&r.stackJackCapture)issue('error','This play protocol does not use jack pile-clearing.',['familyCalls','stackJackCapture']);
+    if(r.familyCalls==='laugh'&&r.tableMode!=='spread')issue('error','Laugh and Lie Down requires separate floor cards.',['familyCalls','tableMode']);
+    if(r.capturePileRule==='topGroup'&&r.specialCaptureCards!=='shllaat')issue('error','Captured-set access requires Shlla’at special-card rules.',['capturePileRule','specialCaptureCards']);
+    if(r.specialCaptureCards==='shllaat'&&(r.tableMode!=='spread'||r.capturePattern!=='standard'))issue('error','Shlla’at special cards require a spread matching table.',['specialCaptureCards','tableMode','capturePattern']);
+    if(r.capturePileRule==='sequence'&&r.capturePattern!=='sequence')issue('error','Sequence pile stealing requires sequence captures.',['capturePileRule','capturePattern']);
+    if(r.sequenceResponse!=='none'&&r.capturePattern!=='sequence')issue('error','Counter-capture responses require sequence captures.',['sequenceResponse','capturePattern']);
+    if(r.stackBonus!=='none'&&r.tableMode!=='stack')issue('error','Single-card pile bonuses require the central-pile layout.',['stackBonus','tableMode']);
+    if(r.stackJackCapture&&r.tableMode!=='stack')issue('error','The stack-jack rule requires a central pile.',['stackJackCapture','tableMode']);
+    const stackCalls=['mitaines','hockey','money'];
+    if(stackCalls.includes(r.familyCalls)&&r.tableMode!=='stack')issue('error','This play protocol requires a central pile.',['familyCalls','tableMode']);
+    if(['ronda','cuarenta','porrazo'].includes(r.familyCalls)&&r.capturePattern!=='sequence')issue('error','This play protocol requires sequence captures.',['familyCalls','capturePattern']);
+    if(['hockey','money'].includes(r.familyCalls)&&r.playerCount!==2)issue('error','This play protocol is defined for two players.',['familyCalls','playerCount']);
+    if(r.familyCalls==='laugh'&&(r.playerCount!==5||r.handSize!==8||r.initialTableSize!==12||makeDeck(r).length!==52))issue('error','The implemented Laugh and Lie Down reconstruction uses five players, eight cards each and twelve on the table.',['familyCalls','playerCount','handSize','initialTableSize','deckMode']);
+    if(r.familyCalls==='mitaines'&&!(r.playerCount===2||r.playerCount===3||r.playerCount===4&&r.teamMode==='pairs'))issue('error','Mitaines supports two or three individuals or four players in pairs.',['familyCalls','playerCount','teamMode']);
+    if(r.familyCalls==='cuarenta'&&!(r.playerCount===2||r.playerCount===4&&r.teamMode==='pairs'))issue('error','Cuarenta supports two players or four in partnerships.',['familyCalls','playerCount','teamMode']);
+    if(r.capturePattern==='pairTen'&&(r.customizeCardValues||r.royalAces||r.royalBigLittle))issue('error','Pair-to-ten captures use printed ranks and cannot use custom or Royal card values.',['capturePattern','customizeCardValues','royalAces','royalBigLittle']);
+  }
+  function familyCardPoints(card,rules){
+    const red=card.suit==='H'||card.suit==='D',p=rules.scoreProfile,key=cardKey(card);
+    if(p==='countCards'||p==='cau')return 1;
+    if(p==='pisti')return (card.rank===1||card.rank===11?1:0)+(key==='C2'?2:0)+(key==='D10'?3:0);
+    if(p==='xeri')return (card.rank===1||card.rank>=10?1:0)+(key==='C2'||key==='D10'?1:0);
+    if(p==='chineseTen'||p==='mainMerah')return red?(card.rank===1?20:card.rank>=9?10:card.rank):(p==='chineseTen'&&card.rank===1?(card.suit==='S'&&rules.playerCount>=3?30:card.suit==='C'&&rules.playerCount===4?40:0):0);
+    if(p==='redFrog')return red?0:card.rank===1?(card.suit==='S'?50:0):Math.min(card.rank,10);
+    if(p==='shllaat')return card.suit==='X'?50:card.rank===1?25:card.rank===11?2:1;
+    if(p==='gharat')return card.rank===1?20:card.rank>=11?10:5;
+    if(p==='bellaDonnaThief')return red?(card.rank===1||card.rank>=10?2:1):0;
+    if(p==='mitaines')return key==='D10'?50:0;
+    return 0;
+  }
+  function familyScoreHand(state){
+    const sides=scoringSides(state),p=state.rules.scoreProfile,counts=sides.map(s=>s.captured.length),best=Math.max(...counts),winners=counts.filter(n=>n===best).length;
+    return sides.map((side,i)=>{
+      const cardPoints=side.captured.reduce((sum,c)=>sum+cardPointsForFamily(c,state.rules)+(p==='bellaDonnaThief'?(state.family?.cardBonuses?.[c.id]||0):0),0),events=side.members.reduce((sum,seat)=>sum+(state.family?.bonus?.[seat]||0),0);
+      let majority=(p==='pisti'||p==='xeri')&&counts[i]===best&&winners===1?3:0,adjustment=0;
+      if(p==='chineseTen')adjustment=-({2:105,3:80,4:70}[state.rules.playerCount]||0);
+      if(p==='ronda')majority=Math.max(0,counts[i]-(sides.length===3?13:20));
+      if(p==='porrazo')majority=counts[i]===best&&winners===1?best-Math.max(...counts.filter((_,j)=>j!==i)):0;
+      if(p==='cuarenta'){
+        if(best>=20){if(counts[i]>=20&&(counts[i]>20||winners===1||!side.members.includes(state.dealer)))majority=6+2*Math.ceil(Math.max(0,counts[i]-20)/2);}
+        else if(counts[i]===best&&(winners===1||!side.members.includes(state.dealer)))majority=2;
+      }
+      if(p==='laugh')adjustment=-6-(side.members.includes(state.dealer)?1:0)+(state.family?.lastIn!=null&&side.members.includes(state.family.lastIn)?5:0);
+      const earned=p==='laugh'?counts[i]/2:cardPoints;
+      return {cardPoints:earned,events,majority,adjustment,total:earned+events+majority+adjustment,cardCount:counts[i],sweepCount:side.sweeps};
+    });
+  }
+  const cardPointsForFamily=(card,rules)=>rules.customizeCardPoints&&rules.cardPointOverrides&&Object.hasOwn(rules.cardPointOverrides,cardKey(card))?rules.cardPointOverrides[cardKey(card)]:familyCardPoints(card,rules);
+  function familyScoreCategories(r){
+    return [['cardPoints',r.scoreProfile==='laugh'?'Captured pairs':'Captured card points'],['events','Play and declaration bonuses'],['majority','Card-count bonus'],['adjustment',r.scoreProfile==='chineseTen'?'Break-even deduction':r.scoreProfile==='laugh'?'Stake / last-player adjustment':'Adjustments'],['total','This hand (total)']];
+  }
+  function familyOpeningValid(state){
+    const r=state.rules,cards=state.table.map(e=>e.card),groups=familySetGroups(cards),kind=r.initialTableRule;
+    if(kind==='xeri')return familyLast(cards)?.rank!==11&&(cards.length<2||familyLast(cards).rank!==cards[cards.length-2].rank);
+    if(kind==='mainMerah')return !groups.some(g=>[5,10,11,12,13].includes(g[0].rank)&&g.length>=3)&&![[1,9],[2,8],[3,7],[4,6]].some(pair=>cards.filter(c=>pair.includes(c.rank)).length>=5);
+    if(kind==='shllaat')return !cards.some(familySpecial)&&!state.players.some(p=>p.hand.filter(familySpecial).length>=3||familySetGroups(p.hand.filter(c=>!familySpecial(c))).some(g=>g.length>=3))&&!groups.some(g=>g.length>=3);
+    if(kind==='ronda'||kind==='distinct'){
+      if(groups.some(g=>g.length>1))return false;
+      const ranks=familyRanks(r),idx=cards.map(c=>ranks.indexOf(c.rank)).sort((a,b)=>a-b);
+      return kind!=='ronda'||idx.some((n,i)=>i&&n!==idx[i-1]+1);
+    }
+    return true;
+  }
+  function familyAdjustOpening(state,random){
+    const kind=state.rules.initialTableRule;
+    if(kind==='xeri'){
+      for(let attempt=0;attempt<2048&&!familyOpeningValid(state);attempt++){
+        state.stock=shuffle([...state.stock,...state.table.map(e=>e.card)],random);state.table=[];
+        for(let i=0;i<state.rules.initialTableSize;i++)state.table.push(familyEntry(state,state.stock.pop()));
+      }
+      return familyOpeningValid(state);
+    }
+    if(kind==='ronda'||kind==='distinct'){
+      // Keep accepted cards and all dealt hands. Replace only a duplicate,
+      // or the last card of a forbidden four-card ascending sequence.
+      const original=state.table.map(e=>e.card);state.table=[];
+      let tries=0;
+      for(let i=0;i<original.length;i++){
+        let candidate=original[i];
+        for(;;){
+          const duplicate=state.table.some(e=>e.card.rank===candidate.rank),ranks=familyRanks(state.rules),indices=[...state.table.map(e=>ranks.indexOf(e.card.rank)),ranks.indexOf(candidate.rank)].sort((a,b)=>a-b),sequence=kind==='ronda'&&indices.length===4&&indices.every((v,j)=>!j||v===indices[j-1]+1);
+          if(!duplicate&&!sequence){state.table.push(familyEntry(state,candidate));break;}
+          if(++tries>2048)return false;
+          state.stock=shuffle([...state.stock,candidate],random);candidate=state.stock.pop();
+        }
+      }
+    }
+    if(kind==='shllaat'){
+      const initial=state.table.map(e=>e.card);
+      if(initial.filter(familySpecial).length>=3||familySetGroups(initial.filter(c=>!familySpecial(c))).some(g=>g.length>=3)||state.players.some(p=>p.hand.filter(familySpecial).length>=3||familySetGroups(p.hand.filter(c=>!familySpecial(c))).some(g=>g.length>=3)))return false;
+      for(let i=0;i<state.table.length;i++){
+        let card=state.table[i].card,tries=0;
+        while(familySpecial(card)){
+          if(++tries>256||!state.stock.length)return false;
+          const index=Math.floor(random()*Math.max(1,state.stock.length-1));state.stock.splice(index,0,card);card=state.stock.pop();
+        }
+        state.table[i]=familyEntry(state,card);
+      }
+    }
+    return true;
+  }
+
+  function beginCaptureFamily(state,random){
+    const r=state.rules,n=state.players.length;
+    state.family={bonus:Array(n).fill(0),stage:'play',hiddenCapturedIds:Array.from({length:n},()=>[]),captureSets:Array.from({length:n},()=>[]),batch:0};
+    state.stockCard=null;state.knownStockBottom=null;state.hiddenTable=[];
+    if(r.familyCalls==='money'){beginMoney(state,random);return;}
+    for(let attempt=0;attempt<2048;attempt++){
+      state.table=[];state.hiddenTable=[];for(const p of state.players)p.hand=[];
+      if(attempt)state.stock=shuffle(makeDeck(r),random);
+      if(r.initialTableRule==='pisti'){
+        let i=state.stock.findIndex(c=>c.rank!==11);
+        if(i>0)[state.stock[0],state.stock[i]]=[state.stock[i],state.stock[0]];
+        state.knownStockBottom=state.stock[0];
+      }
+      for(let i=0;i<r.initialTableSize&&state.stock.length;i++)state.table.push(familyEntry(state,state.stock.pop()));
+      familyDealBatch(state,true);
+      if(!familyAdjustOpening(state,random)||!familyOpeningValid(state))continue;
+      if(r.initialTableRule==='pisti'){
+        let shown=1;
+        while(shown<state.table.length&&state.table[state.table.length-shown].card.rank===11)shown++;
+        if(state.table.every(e=>e.card.rank===11))continue;
+        // Turn up cards from the original top until a non-jack is exposed.
+        const visible=state.table.splice(-shown).reverse();state.hiddenTable=state.table;state.table=visible;
+      }
+      if(r.initialTableRule==='gharat')state.hiddenTable=state.table.splice(0,Math.max(0,state.table.length-1));
+      break;
+    }
+    if(!state.players.some(p=>p.hand.length)||!familyOpeningValid(state))throw Error('The supplied shuffle could not produce a legal opening.');
+    if(r.initialTableRule==='chineseTen'){
+      const groups=familySetGroups(state.table.map(e=>e.card));
+      state.family.tripleRanks=groups.filter(g=>g.length===3&&[5,10,11,12,13].includes(g[0].rank)).map(g=>g[0].rank);
+      if(groups.length===1&&groups[0].length===4&&[5,10,11,12,13].includes(groups[0][0].rank)){
+        state.players[state.dealer].captured.push(...state.table.map(e=>e.card));state.table=[];state.lastCapture=state.dealer;
+      }
+    }
+    if(r.familyCalls==='mitaines')state.family.initialCallPoints=familySetGroups(state.table.map(e=>e.card)).reduce((sum,g)=>sum+(g.length>=2?mitainesValue(g.length,g[0].rank):0),0);
+    if(r.familyCalls==='laugh'){
+      for(const group of familySetGroups(state.table.map(e=>e.card)))if(group.length===4){state.players[state.dealer].captured.push(...group);const ids=new Set(group.map(c=>c.id));state.table=state.table.filter(e=>!ids.has(e.card.id));}
+      state.family.laidDown=Array(n).fill(false);state.family.stage='laughForeplay';state.family.foreplaySeats=state.players.map((_,i)=>seatAfter(r,state.dealer,i+1));state.family.resumeTurn=state.turn;state.turn=state.family.foreplaySeats[0];
+    }
+    if(r.initialTableRule==='mainMerah')state.turn=state.dealer;
+    familyBeginDeclarations(state);
+    familyPrepareTurn(state);
+  }
+  function familyDealBatch(state,initial=false){
+    const r=state.rules,n=state.players.length;
+    let handSize=r.handSize;
+    if(r.familyCalls==='hockey')handSize=state.stock.length===12?6:state.round>3?4:r.handSize;
+    let count=r.dealMode==='full'?state.stock.length:Math.min(state.stock.length,n*handSize);
+    if(r.familyCalls==='porrazo')count=Math.min(n*handSize,Math.max(0,state.stock.length-4));
+    if(r.remainderMode==='table')count-=count%n;
+    for(let j=0;j<count;j++)state.players[seatAfter(r,state.dealer,j%n+1)].hand.push(state.stock.pop());
+    if(r.remainderMode==='table'&&state.stock.length<n)while(state.stock.length)state.table.push(familyEntry(state,state.stock.pop()));
+    if(r.familyCalls==='porrazo'&&state.stock.length>4&&state.stock.length<4+n*handSize){while(state.stock.length>4)state.table.push(familyEntry(state,state.stock.pop()));}
+    if(state.knownStockBottom&&!state.stock.some(c=>c.id===state.knownStockBottom.id))state.knownStockBottom=null;
+    state.family.batch++;
+    if(!initial){state.previousPlay=null;state.turn=seatAfter(r,state.dealer);familyBeginDeclarations(state);}
+  }
+  function familyPrepareTurn(state){
+    if(state.phase!=='playing'||state.family?.stage!=='play'||state.stockCard)return;
+    if(state.rules.drawBeforePlay&&state.stock.length){const card=state.stock.pop();state.players[state.turn].hand.push(card);if(state.knownStockBottom?.id===card.id)state.knownStockBottom=null;state.family.drawnThisTurn=true;}
+  }
+  function familySubsets(items,visit){
+    const chosen=[];
+    function walk(i){if(i===items.length){if(chosen.length)visit(chosen.slice());return;}walk(i+1);chosen.push(items[i]);walk(i+1);chosen.pop();}
+    walk(0);
+  }
+  function familySums(table,target){
+    const candidates=table.filter(e=>e.type==='loose'&&e.card.rank<=10&&e.card.rank<=target),out=[];
+    function walk(i,sum,chosen){if(sum===target){if(chosen.length)out.push(chosen);return;}for(let j=i;j<candidates.length;j++)if(sum+candidates[j].card.rank<=target)walk(j+1,sum+candidates[j].card.rank,[...chosen,candidates[j]]);}
+    walk(0,0,[]);return out;
+  }
+  function familyCaptureOutcomes(state,card,fromStock=false){
+    const r=state.rules,seat=state.turn,table=state.table,top=familyLast(table),out=[];
+    const offer=(selected=[],piles=[],extra={})=>{
+      const kind=fromStock?'stockCapture':!selected.length&&piles.length?'steal':'capture';
+      out.push({action:{kind,...(!fromStock?{cardId:card.id}:{}),targetIds:selected.map(e=>e.id),...(piles.length?{pilePlayers:piles}:{}),label:extra.label||`Capture with ${cardName(card)}${piles.length?' · pile '+piles.map(p=>p+1).join(', '):''}`},card,selected,piles,...extra});
+    };
+    if(r.specialCaptureCards==='shllaat'){
+      const rankOptions=familySpecial(card)?[...new Set([...table.filter(e=>!familySpecial(e.card)).map(e=>e.card.rank),...state.players.flatMap((p,i)=>i===seat?[]:state.family.captureSets[i].slice(-1).map(g=>g.rank))])]:[card.rank];
+      for(const rank of rankOptions){
+        const candidates=table.filter(e=>!familySpecial(card)?e.card.rank===rank||familySpecial(e.card):!familySpecial(e.card)&&e.card.rank===rank).map(e=>({entry:e}));
+        for(let i=0;i<state.players.length;i++)if(r.capturePileRule==='topGroup'&&i!==seat){const group=familyLast(state.family.captureSets[i]);if(group?.rank===rank&&!(card.rank===1&&state.players[i].captured.some(c=>c.suit==='X'&&group.cardIds.includes(c.id))))candidates.push({pile:i});}
+        familySubsets(candidates,items=>offer(items.filter(x=>x.entry).map(x=>x.entry),items.filter(x=>x.pile!=null).map(x=>x.pile),{setRank:rank}));
+      }
+      return out;
+    }
+    if(r.capturePileRule==='rankRuns'){
+      if(top&&top.card.rank===card.rank){const selected=[];for(let i=table.length-1;i>=0&&table[i].card.rank===card.rank;i--)selected.unshift(table[i]);offer(selected,[],{rankRun:true});}
+      for(let i=0;i<state.players.length;i++)if(familyLast(state.players[i].captured)?.rank===card.rank)offer([],[i],{rankRun:true});
+      return out;
+    }
+    if(r.tableMode==='stack'){
+      if(top&&(top.card.rank===card.rank||r.stackJackCapture&&card.rank===11))offer(table.slice(),[],{stack:true});
+    }else if(r.capturePattern==='pairTen'){
+      const matching=table.filter(e=>card.rank<10?card.rank+e.card.rank===10:e.card.rank===card.rank);
+      if(state.family.tripleRanks?.includes(card.rank)&&matching.length===3)offer(matching);
+      else for(const e of matching)offer([e]);
+    }else if(r.capturePattern==='sequence'){familySequenceOutcomes(state,card,offer);}
+    else{
+      const direct=table.filter(e=>e.card.rank===card.rank),plainValues=!r.customizeCardValues&&r.contextualValues==='none'&&!r.royal&&!r.royalAces&&!r.royalBigLittle;
+      if(!r.additiveCapture&&plainValues){if(r.directCapture){if(r.captureGroups==='one')for(const e of direct)offer([e]);else familySubsets(direct,s=>offer(s));}}
+      else if(r.captureGroups==='one'&&plainValues){
+        if(r.directCapture)for(const e of direct)offer([e]);
+        if(r.additiveCapture&&card.rank<=10&&!(r.directPriority&&direct.length))for(const selected of familySums(table,card.rank))if(selected.length>1)offer(selected);
+      }else for(const move of rawCaptureMoves(state,card)){
+        const selected=table.filter(e=>move.targetIds.includes(e.id));
+        if(describeCapture(selected,card,r,table).ok&&!(r.directPriority&&direct.length&&!selected.some(e=>direct.includes(e))))offer(selected);
+      }
+    }
+    if(r.capturePileRule==='whole')for(let i=0;i<state.players.length;i++)if(i!==seat&&familyLast(state.players[i].captured)?.rank===card.rank)offer([],[i]);
+    return out;
+  }
+  function familyOutcomes(state,cardId){
+    if(!state||state.phase!=='playing'||!captureFamilyEnabled(state.rules))return [];
+    if(state.rules.familyCalls==='money')return moneyOutcomes(state);
+    if(state.family?.stage!=='play')return familyPhaseOutcomes(state);
+    if(state.rules.familyCalls==='laugh')return laughOutcomes(state,cardId);
+    const out=[];
+    if(state.rules.familyCalls==='ronda')for(const d of state.family.declarations||[])if(d.seat!==state.turn&&!sameSide(state.rules,d.seat,state.turn)&&d.size>0&&!d.revealed&&!d.penalized)out.push({action:{kind:'familyChallenge',playerIndex:d.seat,targetIds:[],label:'Challenge '+state.players[d.seat].name+'’s declaration (a wrong challenge loses the game)'},phaseAction:true,priority:-100});
+    const hand=state.stockCard?[state.stockCard]:state.players[state.turn].hand.filter(c=>!cardId||c.id===cardId);
+    for(const card of hand){
+      if(state.rules.familyCalls==='mitaines'){out.push(...mitainesOutcomes(state,card));continue;}
+      if(state.rules.familyCalls==='hockey'){out.push({action:{kind:'trail',cardId:card.id,targetIds:[],label:`Play ${cardName(card)}`},card,selected:[],piles:[],hockey:true});continue;}
+      let captures=familyCaptureOutcomes(state,card,!!state.stockCard);
+      if(state.rules.captureExtent==='maximal'||state.rules.captureExtent==='maximum'){const all=captures;captures=all.filter(o=>!all.some(other=>other!==o&&other.piles.length===o.piles.length&&other.selected.length>o.selected.length&&(state.rules.captureExtent==='maximum'||o.selected.every(e=>other.selected.includes(e)))));}
+      out.push(...captures);
+      const forced=state.rules.forcedCapture;
+      const compulsory=forced==='all'||forced==='faces'&&card.rank>=11||forced==='direct'&&captures.some(o=>o.selected.some(e=>e.card.rank===card.rank)||o.piles.length);
+      const inPlace=state.rules.familyCalls==='porrazo'&&card.rank<=4&&state.table.length+1===card.rank;
+      if(!captures.length||!compulsory||inPlace)out.push({action:{kind:state.stockCard?'stockTrail':'trail',...(!state.stockCard?{cardId:card.id}:{}),targetIds:[],label:`${inPlace?'Play in place: ':state.stockCard?'Trail revealed ': 'Trail '}${cardName(card)}`},card,selected:[],piles:[],inPlace});
+    }
+    return out;
+  }
+  function familyActions(state,cardId){return familyOutcomes(state,cardId).map(o=>o.action);}
+  function validateFamilyAction(state,action){
+    const key=familyMoveKey(action),outcome=familyOutcomes(state,action.cardId).find(o=>familyMoveKey(o.action)===key);
+    if(!outcome)return {ok:false,reason:state.stockCard?'Resolve the revealed stock card using one of the legal stock actions.':'Choose a legal action for the current capture protocol and phase.'};
+    return {ok:true,...outcome,remainingTable:state.table.filter(e=>!outcome.selected?.some(s=>s.id===e.id))};
+  }
+  function familyFinish(state,forcedWinner=null){
+    const r=state.rules;
+    if(state.hiddenTable?.length){state.table.unshift(...state.hiddenTable);state.hiddenTable=[];}
+    if(r.familyCalls==='laugh'){
+      const live=state.players.flatMap((p,i)=>p.hand.length?[i]:[]);state.family.lastIn=live.length===1?live[0]:state.family.lastIn;
+      for(const p of state.players){state.players[state.dealer].captured.push(...p.hand);p.hand=[];}
+    }
+    const recipient=r.residueOwner==='none'?null:r.residueOwner==='lastActor'?state.lastActor:r.residueOwner==='dealer'?state.dealer:state.lastCapture;
+    if(state.table.length){const residue=state.table.flatMap(cardsInElement);if(recipient!=null)state.players[recipient].captured.push(...residue);else state.unclaimed.push(...residue);state.table=[];}
+    const totals=CAPTURE_SCORE_PROFILES.includes(r.scoreProfile)?familyScoreHand(state):scoreHand(state),sides=scoringSides(state),scores=sides.map((s,i)=>s.score+totals[i].total),best=Math.max(...scores),leaders=scores.flatMap((v,i)=>v===best?[i]:[]);
+    for(let i=0;i<state.players.length;i++)state.players[i].score=scores[sideFor(r,i)];
+    let reached=r.matchDeals?state.round>=r.matchDeals:scores.some(s=>s>=r.winningScore),winner=forcedWinner??(reached&&leaders.length===1?leaders[0]:null);
+    if(r.familyCalls==='hockey'){
+      reached=state.round>=3&&(leaders.length===1||state.round>=4);
+      if(!reached)winner=null;
+    }
+    state.phase=forcedWinner!=null||reached&&(r.matchDeals||winner!=null)?'gameOver':'roundOver';
+    state.result={points:totals,scores,winner,finishedRound:state.round,categories:scoreCategories(r),...(state.players.length>2?{sides:sides.map(({id,members,name})=>({id,members,name}))}:{})};
+    state.family.stage='finished';
+  }
+  function familyImmediateWin(state,seat){
+    const totals=familyScoreHand(state),sides=scoringSides(state),scores=sides.map((s,i)=>s.score+totals[i].events);
+    for(let i=0;i<state.players.length;i++)state.players[i].score=scores[sideFor(state.rules,i)];
+    state.phase='gameOver';state.family.stage='finished';
+    state.result={points:totals.map(p=>({...p,total:p.events})),scores,winner:sideFor(state.rules,seat),finishedRound:state.round,categories:scoreCategories(state.rules),sides:sides.map(({id,members,name})=>({id,members,name})),immediate:true};
+  }
+  function familyAddBonus(state,seat,points){
+    state.family.bonus[seat]+=points;
+    if(['ronda','cuarenta','porrazo'].includes(state.rules.familyCalls)){
+      const members=scoringSides(state)[sideFor(state.rules,seat)].members,score=state.players[seat].score+members.reduce((sum,i)=>sum+state.family.bonus[i],0);
+      if(score>=state.rules.winningScore)familyImmediateWin(state,seat);
+    }
+  }
+  function familyCompleteTurn(state,seat,captured){
+    if(state.phase!=='playing')return;
+    const r=state.rules;
+    if(r.stockTurn&&!state.stockCard&&state.family.lastWasStock!==true&&state.stock.length){state.stockCard=state.stock.pop();if(state.knownStockBottom?.id===state.stockCard.id)state.knownStockBottom=null;state.family.stage='play';return;}
+    state.family.lastWasStock=false;
+    if(r.dealMode==='draw'&&!r.drawBeforePlay&&state.stock.length&&state.players[seat].hand.length<r.handSize){const card=state.stock.pop();state.players[seat].hand.push(card);if(state.knownStockBottom?.id===card.id)state.knownStockBottom=null;}
+    const repeat=r.repeatAfterCapture&&captured&&state.stock.length>0;
+    state.turn=repeat?seat:seatAfter(r,seat);
+    if(state.players.every(p=>!p.hand.length)){
+      familyEndDeclarations(state);
+      if(state.phase!=='playing')return;
+      if(state.stock.length&&!r.stockTurn)familyDealBatch(state);
+      else {familyFinish(state);return;}
+    }
+    for(let i=0;i<state.players.length&&!state.players[state.turn].hand.length;i++)state.turn=seatAfter(r,state.turn);
+    familyPrepareTurn(state);
+  }
+  function familyTakePiles(state,piles,mode){
+    const taken=[];
+    for(const seat of piles){
+      const p=state.players[seat];let count=p.captured.length;
+      if(mode==='rankRuns'){const rank=familyLast(p.captured)?.rank;count=0;for(let i=p.captured.length-1;i>=0&&p.captured[i].rank===rank;i--)count++;}
+      if(mode==='topGroup'){const group=state.family.captureSets[seat].pop();count=group?.cardIds.length||0;}
+      taken.push(...p.captured.splice(p.captured.length-count,count));
+    }
+    return taken;
+  }
+  function familyStoreCapture(state,seat,cards,played,setRank){
+    const player=state.players[seat];
+    if(state.rules.specialCaptureCards==='shllaat'){
+      const rank=setRank||played.rank,normal=cards.filter(c=>c.rank===rank&&!familySpecial(c)),special=cards.filter(c=>!normal.includes(c));
+      const arranged=normal.length>1?[normal[0],...special,...normal.slice(1)]:[...special,...normal];
+      player.captured.push(...arranged);
+      const previous=familyLast(state.family.captureSets[seat]);
+      if(previous?.rank===rank)previous.cardIds.push(...arranged.map(c=>c.id));else state.family.captureSets[seat].push({rank,cardIds:arranged.map(c=>c.id)});
+    }else player.captured.push(...cards.filter(c=>c.id!==played.id),played);
+  }
+  function applyFamilyAction(state,action){
+    const checked=validateFamilyAction(state,action);if(!checked.ok)return checked;
+    if(checked.phaseAction)return applyFamilyPhase(state,checked);
+    if(state.rules.familyCalls==='money')return applyMoney(state,checked);
+    if(state.rules.familyCalls==='laugh')return applyLaugh(state,checked);
+    const seat=state.turn,player=state.players[seat],card=checked.card,r=state.rules,fromStock=!!state.stockCard;
+    if(!fromStock)player.hand=player.hand.filter(c=>c.id!==card.id);else {state.stockCard=null;state.family.lastWasStock=true;}
+    let captured=checked.selected.length>0||checked.piles.length>0,description=checked.action.label+'.';
+    if(checked.mitaines)return applyMitainesPlay(state,checked,seat);
+    if(checked.hockey){
+      const top=familyLast(state.table),match=top?.card.rank===card.rank,previous=state.family.breakaway;
+      if(card.rank===11)state.family.breakaway=seat;
+      else if(match){if(previous===seat){familyAddBonus(state,seat,1);state.family.breakaway=null;description='Goal for '+player.name+'!';}else state.family.breakaway=seat;}
+      else if(previous===seat)state.family.breakaway=null;
+      state.table.push(familyEntry(state,card));
+      if(state.round>3&&state.family.bonus[seat]>0){state.lastAction=description;familyImmediateWin(state,seat);return {ok:true,description};}
+    }else if(captured){
+      if(r.sequenceResponse!=='none'&&familyShouldRespond(state,checked))return startFamilyResponse(state,checked,seat);
+      const top=familyLast(state.table),initialCount=state.table.length+(state.hiddenTable?.length||0);
+      state.table=checked.remainingTable;
+      let cards;
+      if(r.capturePileRule==='sequence'&&checked.sequenceOrder){cards=[];for(const item of checked.sequenceOrder.slice().reverse())cards.push(...(item.entry?cardsInElement(item.entry):familyTakePiles(state,[item.pile],'whole')));cards.push(card);}
+      else cards=[...checked.selected.flatMap(cardsInElement),...familyTakePiles(state,checked.piles,r.capturePileRule),card];
+      if(r.initialTableRule==='pisti'&&state.hiddenTable.length){const hidden=state.hiddenTable.flatMap(cardsInElement);cards.unshift(...hidden);state.family.hiddenCapturedIds[seat].push(...hidden.map(c=>c.id));state.hiddenTable=[];}
+      if(checked.rankRun&&state.table.length===0)while(state.hiddenTable.length){const reveal=state.hiddenTable.pop();if(reveal.card.rank===card.rank)cards.unshift(reveal.card);else {state.table.push(reveal);break;}}
+      familyStoreCapture(state,seat,cards,card,checked.setRank);state.lastCapture=seat;
+      if(r.sequenceResponse==='cau')familySettleDebts(state);
+      const final=!state.stock.length&&!state.stockCard&&state.players.every(p=>!p.hand.length);
+      if(r.stackBonus!=='none'&&initialCount===1&&top.card.rank===card.rank&&!(r.stackBonus==='pisti'&&(state.moveNumber===0||final)))familyAddBonus(state,seat,card.rank===11?20:10);
+      if(r.scoreProfile==='bellaDonnaThief'&&checked.selected.length){const fixxa=state.previousPlay?.kind==='trail'&&checked.selected.some(e=>e.card.id===state.previousPlay.cardId),stoppa=state.table.length===0;const bonus=Number(fixxa)+Number(stoppa);for(const won of cards)(state.family.cardBonuses??={})[won.id]=(state.family.cardBonuses?.[won.id]||0)+bonus;}
+      familySequenceBonus(state,checked,seat,final);
+      if(state.table.length===0&&r.sweepPoints>0&&!CAPTURE_SCORE_PROFILES.includes(r.scoreProfile)&&sweepEligible(state,card,checked.selected))recordSweep(state,seat);
+    }else{
+      state.table.push(familyEntry(state,card));
+      if(checked.inPlace)familyAddBonus(state,seat,card.rank);
+    }
+    if(state.phase==='playing')familyRecordDeclaredPlay(state,seat,card);
+    state.previousPlay={playerIndex:seat,cardId:card.id,rank:card.rank,kind:captured?'capture':'trail'};state.lastActor=seat;state.moveNumber++;
+    state.lastAction=description;state.log.push(description);if(state.log.length>35)state.log.shift();
+    if(state.phase==='playing')familyCompleteTurn(state,seat,captured);
+    return {ok:true,description};
+  }
+  function familyMoveScore(state,move){
+    const o=familyOutcomes(state,move.cardId).find(o=>familyMoveKey(o.action)===familyMoveKey(move));if(!o)return -1e9;
+    return familyOutcomeScore(state,o);
+  }
+  function familyOutcomeScore(state,o){
+    const move=o.action;
+    if(o.phaseAction||o.money)return o.priority||0;
+    if(move.kind==='laughDown')return -100;
+    if(move.kind==='laughSet')return 10;
+    const selected=o.selected||[],piles=o.piles||[],cards=[...selected.flatMap(cardsInElement),...piles.flatMap(i=>state.players[i].captured),...(o.card?[o.card]:[])];
+    let score=cards.reduce((sum,c)=>sum+.1+cardPointsForFamily(c,state.rules),0)+selected.length+piles.reduce((s,i)=>s+state.players[i].captured.length*.7,0);
+    if(move.kind==='trail'||move.kind==='stockTrail')score=-.1-(o.card?cardPointsForFamily(o.card,state.rules)*.5:0)+(o.inPlace?o.card.rank:0);
+    if(o.mitaines)score+=o.award||o.callSize&&mitainesValue(o.callSize,o.card.rank)*.15||0;
+    if(o.hockey){const top=familyLast(state.table),match=top?.card.rank===o.card.rank;score=state.family.breakaway===state.turn&&match&&o.card.rank!==11?100:match||o.card.rank===11?10:0;}
+    return score;
+  }
+  function familyStatus(state,viewer=0){
+    if(!captureFamilyEnabled(state.rules))return null;
+    if(state.stockCard)return {title:'Revealed stock card',message:'Resolve '+cardName(state.stockCard)+' before the turn passes.',handSelectable:false,tableSelectable:true};
+    const f=state.family||{};
+    if(f.response)return {title:'Counter-capture response',message:'Play another '+({1:'A',11:'J',12:'Q',13:'K'}[f.response.rank]||f.response.rank)+' or pass the response.',handSelectable:true,tableSelectable:false};
+    if(f.stage==='rondaReview')return {title:'Winning declaration',message:'Accept the announced winning points or challenge before they are awarded. An incorrect challenge loses the game.',handSelectable:false,tableSelectable:false};
+    if(f.stage==='laughForeplay')return {title:'Opening pair claims',message:'Bank eligible prials or four of a kind, then finish checking your hand.',handSelectable:false,tableSelectable:false};
+    if(f.stage==='declarations')return {title:'Declarations',message:'Make a declaration before playing this batch.',handSelectable:false,tableSelectable:false};
+    if(f.stage==='tendido')return {title:'Tendido',message:'The final four stock cards are laid out and scored before play.',handSelectable:false,tableSelectable:false};
+    if(f.call)return {details:[{label:'Called rank',value:String({1:'A',11:'J',12:'Q',13:'K'}[f.call.rank]||f.call.rank)},{label:'Still required',value:String(f.call.remaining)}],title:'Called '+({2:'mitten',3:'glove',4:'sock'}[f.call.size]),message:state.players[f.call.owner].name+' must complete the call unless it is stolen.',handSelectable:true,tableSelectable:false};
+    if(state.rules.familyCalls==='money')return {details:[...state.players.map((p,i)=>({label:p.name+' · bank',value:(f.banks?.[i]||[]).map(c=>cardName(c)+' = '+moneyValue(c)).join(', ')||'Empty'})),{label:'Floor money',value:(f.floorBank||[]).map(c=>cardName(c)+' = '+moneyValue(c)).join(', ')||'None'},{label:'Hidden play stacks',value:state.players.map(p=>p.name+': '+p.hand.length).join(' · ')}],title:'Money',message:'Turn over the top card of the face-down stack. Cards may also be bought before playing.',handHidden:true,handSelectable:false,tableSelectable:false};
+    if(state.rules.familyCalls==='hockey')return {title:f.breakaway!=null?'Breakaway: '+state.players[f.breakaway].name:'Hockey',message:'Match on your next play to score; a jack creates a breakaway.',handSelectable:true,tableSelectable:false};
+    const details=[];
+    for(let seat=0;seat<state.players.length;seat++)if(sameSide(state.rules,seat,viewer)){const known=new Set(f.hiddenCapturedIds?.[seat]||[]),cards=state.players[seat].captured.filter(c=>known.has(c.id));if(cards.length)details.push({label:'Opening cards seen by your side',value:cards.map(cardName).join(', ')});}
+    details.push(...(f.declarations||[]).filter(d=>d.size>0).map(d=>({label:state.players[d.seat].name,value:(d.size===3?'Three of a kind':'Pair')+(d.revealed?' · '+({1:'A',11:'J',12:'Q',13:'K'}[d.rank]||d.rank):' · rank concealed')})));
+    return {details,title:state.rules.tableMode==='stack'?'Central pile':'Fishing rules',message:state.rules.capturePileRule!=='none'?'Capture piles are available through the legal actions below.':'Choose a hand card to see complete legal plays.',handSelectable:true,tableSelectable:state.rules.tableMode!=='stack'};
+  }
+  function familySequenceOutcomes(state,card,offer){
+    const r=state.rules,table=state.table,ranks=familyRanks(r),start=ranks.indexOf(card.rank),bases=table.filter(e=>e.card.rank===card.rank).map(e=>[e]);
+    if(r.additiveCapture&&card.rank<=10)bases.push(...familySums(table,card.rank).filter(s=>s.length>1));
+    for(const base of bases){
+      function extend(offset,selected,piles,order){
+        const next=start+offset;if(offset>=ranks.length||!r.sequenceWrap&&next>=ranks.length){offer(selected,piles,{sequenceOrder:order});return;}
+        const rank=ranks[next%ranks.length],matches=table.filter(e=>e.card.rank===rank&&!selected.includes(e));
+        if(matches.length){for(const entry of matches)extend(offset+1,[...selected,entry],piles,[...order,{entry}]);return;}
+        const available=r.capturePileRule==='sequence'?state.players.flatMap((p,i)=>i!==state.turn&&!piles.includes(i)&&familyLast(p.captured)?.rank===rank?[i]:[]):[];
+        if(available.length){for(const pile of available)extend(offset+1,selected,[...piles,pile],[...order,{pile}]);return;}
+        offer(selected,piles,{sequenceOrder:order});
+      }
+      extend(1,base,[],base.map(entry=>({entry})));
+    }
+    return [];
+  }
+  function familyShouldRespond(state,checked){
+    const previous=state.previousPlay;
+    return previous?.kind==='trail'&&previous.rank===checked.card.rank&&checked.selected.some(e=>e.card.id===previous.cardId);
+  }
+  function familySequenceBonus(state,checked,seat,final){
+    const r=state.rules;if(r.capturePattern!=='sequence')return;
+    const caida=familyShouldRespond(state,checked),clear=state.table.length===0;
+    if(r.familyCalls==='cuarenta'){
+      const priorScore=familyCurrentScore(state,seat);
+      if(caida){familyAddBonus(state,seat,2);const origin=state.previousPlay.playerIndex,declaration=state.family.declarations?.find(d=>d.seat===origin);if(declaration?.actualSize>=3&&declaration.rank===checked.card.rank&&!sameSide(r,origin,seat))(state.family.rondaCaptures??=[]).push(seat);}
+      const current=state.players[seat].score+scoringSides(state)[sideFor(r,seat)].members.reduce((s,i)=>s+state.family.bonus[i],0);
+      if(clear&&priorScore<38&&state.phase==='playing')familyAddBonus(state,seat,2);
+    }else if(r.sequenceResponse==='cau'){
+      if(clear)familyCauSweep(state,seat);
+    }else if(r.familyCalls==='ronda'){
+      if(caida)familyAddBonus(state,seat,1);
+      if(clear&&!final&&state.phase==='playing')familyAddBonus(state,seat,1);
+    }else if(r.familyCalls==='porrazo'){
+      if(caida)familyAddBonus(state,seat,familyPorrazoValue(checked.card.rank));
+      if(clear&&!final&&state.phase==='playing'){const last=familyLast(checked.sequenceOrder||[])?.entry?.card||checked.card;familyAddBonus(state,seat,familyPorrazoValue(last.rank));}
+    }
+  }
+  const familyPorrazoValue=rank=>rank===13?4:rank===12?3:rank===11?2:1;
+  function startFamilyResponse(state,checked,seat){
+    const previous=state.previousPlay;
+    state.family.response={rank:checked.card.rank,origin:previous.playerIndex,actors:[seat],cards:[checked.card],targetIds:checked.selected.map(e=>e.id),piles:checked.piles.slice(),sequenceOrder:checked.sequenceOrder?.map(item=>item.entry?{entryId:item.entry.id}:{pile:item.pile})||[],previous};
+    state.family.stage='response';state.lastActor=seat;state.moveNumber++;
+    familyRecordDeclaredPlay(state,seat,checked.card);
+    if(state.phase!=='playing')return {ok:true,description:state.lastAction};
+    state.lastAction=state.players[seat].name+' calls '+(state.rules.sequenceResponse==='cau'?'cau':state.rules.sequenceResponse==='porrazo'?'porrazo':'one')+'.';state.log.push(state.lastAction);
+    state.turn=seatAfter(state.rules,seat);
+    const canCounter=state.rules.sequenceResponse!=='ronda'||state.players.length>2;
+    if(!canCounter||!state.players[state.turn].hand.length)resolveFamilyResponse(state);
+    return {ok:true,description:state.lastAction};
+  }
+  function familyPayCards(state,from,to,count){
+    if(from===to||!count)return;
+    (state.family.debts??=[]).push({from,to,count});familySettleDebts(state);
+  }
+  function familySettleDebts(state){
+    let progress=true;
+    while(progress){progress=false;for(const debt of state.family.debts||[]){const payer=state.players[debt.from],n=Math.min(debt.count,payer.captured.length);if(n){state.players[debt.to].captured.push(...payer.captured.splice(-n));debt.count-=n;progress=true;}}state.family.debts=(state.family.debts||[]).filter(d=>d.count);}
+  }
+  function familyCauSweep(state,seat){for(let k=1;k<state.players.length;k++)familyPayCards(state,seatAfter(state.rules,seat,k),seat,1);}
+  function resolveFamilyResponse(state){
+    const response=state.family.response,seat=familyLast(response.actors),r=state.rules,selected=state.table.filter(e=>response.targetIds.includes(e.id)),selectedMap=new Map(selected.map(e=>[e.id,e]));
+    let cards=selected.flatMap(cardsInElement);
+    if(r.capturePileRule==='sequence'&&response.sequenceOrder.length){cards=[];for(const item of response.sequenceOrder.slice().reverse()){if(item.entryId)cards.push(...cardsInElement(selectedMap.get(item.entryId)));else cards.push(...familyTakePiles(state,[item.pile],'whole'));}}
+    else cards.push(...familyTakePiles(state,response.piles,r.capturePileRule));
+    cards.push(...response.cards);
+    state.table=state.table.filter(e=>!response.targetIds.includes(e.id));state.players[seat].captured.push(...cards);state.lastCapture=seat;
+    const final=!state.stock.length&&state.players.every(p=>!p.hand.length),clear=state.table.length===0,depth=response.actors.length;
+    state.family.response=null;state.family.stage='play';
+    if(r.sequenceResponse==='cau'){
+      familySettleDebts(state);
+      const chain=[response.origin,...response.actors];for(let i=chain.length-2;i>=0;i--)for(let j=i+1;j<chain.length;j++)familyPayCards(state,chain[i],chain[j],j-i);
+      if(clear)familyCauSweep(state,seat);
+    }else if(r.sequenceResponse==='porrazo'){
+      if(depth===3){familyImmediateWin(state,seat);return;}
+      familyAddBonus(state,seat,familyPorrazoValue(response.rank)*(depth===1?1:3));
+      if(clear&&!final&&state.phase==='playing'){const lastId=familyLast(response.sequenceOrder)?.entryId,last=selectedMap.get(lastId)?.card;familyAddBonus(state,seat,familyPorrazoValue(last?.rank||response.rank));}
+    }else {familyAddBonus(state,seat,[0,1,5,10][depth]);if(clear&&!final&&state.phase==='playing')familyAddBonus(state,seat,1);}
+    state.previousPlay={playerIndex:seat,cardId:familyLast(response.cards).id,rank:response.rank,kind:'capture'};
+    if(state.phase==='playing')familyCompleteTurn(state,seat,true);
+  }
+  function familyBeginDeclarations(state){
+    const kind=state.rules.familyCalls;
+    if(!['ronda','cuarenta','porrazo'].includes(kind))return;
+    state.family.exposedHands={};for(const player of state.players)player.exposedCardIds=[];
+    const declarations=state.players.map((p,seat)=>{const group=familySetGroups(p.hand).sort((a,b)=>b.length-a.length||b[0].rank-a[0].rank)[0];return {seat,actualSize:group?.length||0,rank:group?.[0].rank||0,size:0,played:[],handIds:p.hand.map(c=>c.id),dealtCount:p.hand.length,revealed:false};});
+    state.family.declarations=declarations;state.family.declarationAwards=[];state.family.rondaCaptures=[];
+    if(kind==='ronda'){state.family.stage='declarations';state.family.declarationSeats=state.players.map((_,i)=>seatAfter(state.rules,state.dealer,i+1));state.family.resumeTurn=seatAfter(state.rules,state.dealer);state.turn=state.family.declarationSeats[0];return;}
+    for(const d of declarations)d.size=d.actualSize>=2?d.actualSize:0;
+    if(kind==='cuarenta'){
+      for(const d of declarations)if(d.actualSize===4){familyImmediateWin(state,d.seat);state.result.winReason='fourOfAKind';return;}
+      for(const d of declarations)if(d.actualSize===3&&familyCurrentScore(state,d.seat)<30){familyAddBonus(state,d.seat,4);d.announced=true;if(state.phase!=='playing')return;}
+    }
+    if(kind==='porrazo'&&state.stock.length===4){
+      const cards=[];while(state.stock.length)cards.push(state.stock.pop());
+      const orders=[];for(const swapA of [false,true])for(const swapB of [false,true])for(const reverse of [false,true]){let a=cards.slice(0,2),b=cards.slice(2);if(swapA)a.reverse();if(swapB)b.reverse();let order=[...a,...b];if(reverse)order.reverse();orders.push(order);}
+      const points=order=>order.reduce((sum,c,i)=>sum+(c.rank===i+1?i+1:0),0);
+      orders.sort((a,b)=>points(b)-points(a));state.table.push(...orders[0].map(c=>familyEntry(state,c)));
+      const sets=familySetGroups(state.table.map(e=>e.card)).reduce((sum,g)=>sum+(g.length===2?1:g.length===3?3:g.length===4?6:0)*familyPorrazoValue(g[0].rank),0);
+      familyAddBonus(state,state.dealer,points(orders[0])+sets);state.family.tendido={cardIds:orders[0].map(c=>c.id),points:points(orders[0])+sets};
+    }
+  }
+  const familyCurrentScore=(state,seat)=>state.players[seat].score+scoringSides(state)[sideFor(state.rules,seat)].members.reduce((sum,i)=>sum+state.family.bonus[i],0);
+  function familyRecordDeclaredPlay(state,seat,card){
+    if(state.players[seat].exposedCardIds)state.players[seat].exposedCardIds=state.players[seat].exposedCardIds.filter(id=>id!==card.id);
+    if(state.family.exposedHands?.[seat])state.family.exposedHands[seat]=state.family.exposedHands[seat].filter(id=>id!==card.id);
+    const d=state.family.declarations?.find(x=>x.seat===seat);if(!d)return;
+    d.played.push(card.rank);
+    if(state.rules.familyCalls==='ronda')familyResolveRondaDeclarations(state);
+  }
+  function familyRondaPenalty(state,d,amount){
+    const already=d.penaltyAmount||0;if(amount<=already)return;d.penalized=true;d.penaltyAmount=amount;
+    if(!already)for(const award of state.family.declarationAwards||[])if(award.from===d.seat){state.family.bonus[award.to]-=award.points;award.points=0;}
+    for(const side of scoringSides(state).filter(s=>!s.members.includes(d.seat))){familyAddBonus(state,side.members[0],amount-already);if(state.phase!=='playing')return;}
+  }
+  function familyResolveRondaDeclarations(state,force=false){
+    const declarations=state.family.declarations||[];
+    for(const d of declarations){
+      const played=familySetGroups(d.played.map((rank,i)=>({rank,id:String(i)}))),shown=Math.max(0,...played.map(g=>g.length)),left=state.players[d.seat].hand.length;
+      if(!d.size&&shown>=2){familyRondaPenalty(state,d,shown>=3?5:1);if(state.phase!=='playing')return;}
+      if(d.size&&(force||d.played.length>=(d.dealtCount||state.rules.handSize)||shown+left<d.size)&&d.actualSize!==d.size){familyRondaPenalty(state,d,d.size===3?5:1);if(state.phase!=='playing')return;}
+      d.revealed=force||shown>=d.size&&d.size>0||!left;
+    }
+    const valid=declarations.filter(d=>d.size>0&&!d.penalized),sides=new Set(valid.map(d=>sideFor(state.rules,d.seat)));
+    if(!valid.length||state.family.declarationsSettled)return;
+    let winners;
+    if(sides.size===1)winners=[valid[0]];
+    else{
+      const revealed=valid.filter(d=>d.revealed);if(!revealed.length)return;
+      const best=Math.max(...revealed.map(d=>d.size*100+d.rank));
+      const publicCards=[...state.players.flatMap(p=>p.captured),...state.table.flatMap(cardsInElement),...(state.family.response?.cards||[])];
+      for(const d of valid.filter(d=>!d.revealed)){
+        const left=state.players[d.seat].hand.length,possibilities=familyRanks(state.rules).filter(rank=>{
+          const shown=d.played.filter(v=>v===rank).length,unseen=makeDeck(state.rules).filter(c=>c.rank===rank).length-publicCards.filter(c=>c.rank===rank).length;
+          return shown+Math.min(left,unseen)>=d.size;
+        });
+        if(possibilities.some(rank=>d.size*100+rank>=best))return;
+      }
+      winners=revealed.filter(d=>d.size*100+d.rank===best);
+    }
+    const winnerSides=[...new Set(winners.map(d=>sideFor(state.rules,d.seat)))],total=valid.reduce((sum,d)=>sum+(d.size===3?5:1),0),each=Math.floor(total/winnerSides.length),credits=valid.map(d=>({from:d.seat,left:d.size===3?5:1}));
+    state.family.declarationsSettled=true;
+    for(const side of winnerSides){
+      const to=winners.find(d=>sideFor(state.rules,d.seat)===side).seat;let remaining=each;
+      for(const credit of credits){const points=Math.min(remaining,credit.left);if(points){state.family.declarationAwards.push({from:credit.from,to,points});credit.left-=points;remaining-=points;}}
+      familyAddBonus(state,to,each);if(state.phase!=='playing')return;
+    }
+  }
+  function familyEndDeclarations(state){
+    const kind=state.rules.familyCalls,declarations=state.family.declarations||[];
+    if(kind==='ronda'){familyResolveRondaDeclarations(state,true);state.family.declarationsSettled=false;}
+    if(kind==='porrazo'){
+      const valid=declarations.filter(d=>d.size>=2),best=Math.max(0,...valid.map(d=>d.size*100+d.rank));
+      const order=state.players.map((_,i)=>seatAfter(state.rules,state.dealer,i+1)),winner=valid.filter(d=>d.size*100+d.rank===best).sort((a,b)=>order.indexOf(a.seat)-order.indexOf(b.seat))[0];
+      if(winner){const scorers=valid.filter(d=>sameSide(state.rules,d.seat,winner.seat));for(const d of scorers){familyAddBonus(state,d.seat,familyPorrazoValue(d.rank)*(d.size===3?3:1));if(state.phase!=='playing')return;}}
+    }
+    if(kind==='cuarenta')for(const seat of state.family.rondaCaptures||[])if(familyCurrentScore(state,seat)<30){familyAddBonus(state,seat,10);if(state.phase!=='playing')return;}
+  }
+  function familyPhaseOutcomes(state){
+    const f=state.family;
+    if(f.stage==='rondaReview'){return [{action:{kind:'familyAllowDeclaration',targetIds:[],label:'Accept the declaration and its winning points'},phaseAction:true,priority:0},...f.declarations.filter(d=>d.size>0&&!d.penalized&&!sameSide(state.rules,d.seat,state.turn)).map(d=>({action:{kind:'familyChallenge',playerIndex:d.seat,targetIds:[],label:'Challenge '+state.players[d.seat].name+' before the points are awarded'},phaseAction:true,priority:-100}))];}
+    if(f.stage==='laughForeplay'){return [...laughOutcomes(state).filter(o=>o.action.kind==='laughSet').map(o=>({...o,phaseAction:true,priority:10})),{action:{kind:'laughReady',targetIds:[],label:'Finish checking opening pairs'},phaseAction:true,priority:0}];}
+    if(f.response){
+      const out=[{action:{kind:'familyResponsePass',targetIds:[],label:'Allow the capture'},phaseAction:true,priority:0}];
+      if(f.response.actors.length<3)for(const card of state.players[state.turn].hand)if(card.rank===f.response.rank)out.push({action:{kind:'familyCounter',cardId:card.id,targetIds:[],label:'Counter with '+cardName(card)},card,phaseAction:true,priority:20});
+      return out;
+    }
+    if(f.stage==='declarations'){
+      const d=f.declarations.find(x=>x.seat===state.turn);
+      return [0,2,3].map(size=>({action:{kind:'familyDeclare',declare:size,targetIds:[],label:size===0?'No declaration':size===2?'Declare ronda (pair)':'Declare tringa (three)'},phaseAction:true,priority:size===d.actualSize?10:size===0?1:-10}));
+    }
+    return [];
+  }
+  function applyFamilyPhase(state,checked){
+    const action=checked.action,f=state.family,seat=state.turn;
+    if(f.stage==='laughForeplay'){
+      if(action.kind==='laughSet'){const ids=new Set(checked.cards.map(c=>c.id));state.players[seat].hand=state.players[seat].hand.filter(c=>!ids.has(c.id));state.players[seat].captured.push(...checked.cards);}
+      else {f.foreplaySeats.shift();if(f.foreplaySeats.length)state.turn=f.foreplaySeats[0];else {f.stage='play';state.turn=f.resumeTurn;const live=state.players.flatMap((p,i)=>p.hand.length?[i]:[]);if(live.length<=1){f.lastIn=live[0]??seat;familyFinish(state);}else while(!state.players[state.turn].hand.length)state.turn=seatAfter(state.rules,state.turn);}}
+      state.lastAction=action.label+'.';state.log.push(state.lastAction);return {ok:true,description:state.lastAction};
+    }
+    if(action.kind==='familyChallenge'){const d=f.declarations.find(x=>x.seat===action.playerIndex);(f.exposedHands??={})[d.seat]=state.players[d.seat].hand.map(c=>c.id);state.players[d.seat].exposedCardIds=f.exposedHands[d.seat].slice();}
+    if(action.kind==='familyDeclare'){
+      const d=f.declarations.find(x=>x.seat===seat);d.size=action.declare;f.declarationSeats.shift();
+      if(f.declarationSeats.length)state.turn=f.declarationSeats[0];else {
+        f.stage='play';state.turn=f.resumeTurn;f.declarationsSettled=false;
+        const announced=f.declarations.filter(d=>d.size>0),sides=new Set(announced.map(d=>sideFor(state.rules,d.seat))),points=announced.reduce((sum,d)=>sum+(d.size===3?5:1),0);
+        if(sides.size===1&&familyCurrentScore(state,announced[0].seat)+points>=state.rules.winningScore){f.stage='rondaReview';f.reviewSeats=state.players.flatMap((_,i)=>sameSide(state.rules,i,announced[0].seat)?[]:[i]);state.turn=f.reviewSeats[0];}
+        else familyResolveRondaDeclarations(state);
+      }
+      state.lastAction=state.players[seat].name+': '+action.label+'.';state.log.push(state.lastAction);return {ok:true,description:state.lastAction};
+    }
+    if(action.kind==='familyAllowDeclaration'){f.reviewSeats.shift();if(f.reviewSeats.length)state.turn=f.reviewSeats[0];else {f.stage='play';state.turn=f.resumeTurn;familyResolveRondaDeclarations(state);}}
+    else if(action.kind==='familyCounter'){
+      const card=checked.card;state.players[seat].hand=state.players[seat].hand.filter(c=>c.id!==card.id);f.response.cards.push(card);f.response.actors.push(seat);state.moveNumber++;state.lastActor=seat;familyRecordDeclaredPlay(state,seat,card);state.turn=seatAfter(state.rules,seat);
+      if(state.phase==='playing'&&(f.response.actors.length===3||!state.players[state.turn].hand.length))resolveFamilyResponse(state);
+    }else if(action.kind==='familyResponsePass')resolveFamilyResponse(state);
+    else if(action.kind==='familyChallenge'){
+      const d=f.declarations.find(x=>x.seat===action.playerIndex);if(d.actualSize===d.size)familyImmediateWin(state,d.seat);else {d.revealed=true;familyRondaPenalty(state,d,d.size===3?5:1);if(state.phase==='playing'&&f.stage!=='rondaReview')familyResolveRondaDeclarations(state);}
+    }
+    state.lastAction=action.label+'.';state.log.push(state.lastAction);return {ok:true,description:state.lastAction};
+  }
+  const mitainesValue=(size,rank)=>rank===11?({2:50,3:150,4:300}[size]||0):({2:10,3:100,4:200}[size]||0);
+  const mitainesRank=rank=>rank===11?15:rank===1?14:rank;
+  function mitainesOutcomes(state,card){
+    const out=[],f=state.family,call=f.call,top=familyLast(state.table),same=state.players[state.turn].hand.filter(c=>c.rank===card.rank).length,seat=state.turn;
+    const offer=extra=>out.push({action:{kind:'mitainesPlay',cardId:card.id,targetIds:[],label:extra.label||`Play ${cardName(card)}`,...(extra.callSize?{callSize:extra.callSize,addTop:!!extra.addTop}:{})},card,selected:[],piles:[],mitaines:true,...extra});
+    for(const addTop of [false,true]){
+      if(addTop&&(!top||top.card.rank!==card.rank||same<2))continue;
+      for(let size=2;size<=4;size++){
+        if(addTop&&size<3)continue;
+        if(same+(addTop?1:0)<size)continue;
+        if(call&&(size<call.size||size===call.size&&mitainesRank(card.rank)<=mitainesRank(call.rank)))continue;
+        offer({callSize:size,addTop,label:`Call ${size===2?'mitten':size===3?'glove':'sock'} of ${cardName(card)}${addTop?' using the pile top':''}`});
+      }
+    }
+    if(call?.owner===seat){if(card.rank===call.rank)offer({completeCall:true,label:`Continue the called ${call.size===2?'mitten':call.size===3?'glove':'sock'}`});}
+    else if(call&&card.rank===call.rank)offer({stealCall:true,label:'Steal the current call with '+cardName(card)});
+    else offer({ordinary:true,label:'Play '+cardName(card)});
+    return out;
+  }
+  function applyMitainesPlay(state,checked,seat){
+    const card=checked.card,f=state.family,call=f.call,top=familyLast(state.table),before=state.table.length;
+    state.table.push(familyEntry(state,card));let clear=false,award=0;
+    if(checked.callSize){
+      const inherited=call?.points||0;
+      f.call={owner:seat,rank:card.rank,size:checked.callSize,remaining:checked.callSize-1-(checked.addTop?1:0),points:inherited+mitainesValue(checked.callSize,card.rank),beganEmpty:before===0};
+      if(!f.call.remaining){clear=true;award=f.call.points;}
+    }else if(checked.completeCall){call.remaining--;if(call.remaining===0){clear=true;award=call.points;}}
+    else if(checked.stealCall){clear=true;award=call.points+(before===1&&call.beganEmpty?mitainesValue(call.size,call.rank):0);}
+    else if(!call&&top&&(top.card.rank===card.rank||state.rules.stackJackCapture&&card.rank===11)){clear=true;if(before===1&&top.card.rank===card.rank)award=mitainesValue(2,card.rank);}
+    if(clear){award+=f.initialCallPoints||0;f.initialCallPoints=0;f.call=null;state.players[seat].captured.push(...state.table.map(e=>e.card));state.table=[];state.lastCapture=seat;familyAddBonus(state,seat,award);}
+    state.previousPlay={playerIndex:seat,cardId:card.id,rank:card.rank,kind:clear?'capture':'trail'};state.lastActor=seat;state.moveNumber++;state.lastAction=checked.action.label+(clear?` · ${award} combination points.`:'.');state.log.push(state.lastAction);
+    familyCompleteTurn(state,seat,clear);return {ok:true,description:state.lastAction};
+  }
+  function laughOutcomes(state,cardId){
+    const seat=state.turn,hand=state.players[seat].hand,groups=familySetGroups(hand),out=[];
+    for(const group of groups){
+      const capturedSame=state.players.flatMap(p=>p.captured).filter(c=>c.rank===group[0].rank).length;
+      if(group.length>=3||group.length===2&&capturedSame===2){const cards=group.length===4?group:group.slice(0,2);out.push({action:{kind:'laughSet',cardIds:cards.map(c=>c.id),targetIds:[],label:'Bank '+cards.length+' '+({1:'aces',11:'jacks',12:'queens',13:'kings'}[group[0].rank]||group[0].rank+'s')},cards,selected:[],piles:[]});}
+      const table=state.table.filter(e=>e.card.rank===group[0].rank);
+      for(const card of group.filter(c=>!cardId||c.id===cardId)){
+        if(table.length!==3)for(const item of table)out.push({action:{kind:'capture',cardId:card.id,targetIds:[item.id],label:'Capture a pair with '+cardName(card)},card,cards:[card],selected:[item],piles:[]});
+        if(table.length===3)out.push({action:{kind:'capture',cardId:card.id,targetIds:table.map(e=>e.id),label:'Capture all four '+cardName(card)+' cards'},card,cards:[card],selected:table,piles:[]});
+      }
+      if(group.length>=2&&table.length>=2)out.push({action:{kind:'laughCaptureSet',cardIds:group.slice(0,2).map(c=>c.id),targetIds:table.slice(0,2).map(e=>e.id),label:'Play a pair of '+({1:'aces',11:'jacks',12:'queens',13:'kings'}[group[0].rank]||group[0].rank+'s')+' and capture the other pair'},cards:group.slice(0,2),selected:table.slice(0,2),piles:[]});
+      if(group.length>=3&&table.length===1)out.push({action:{kind:'laughCaptureSet',cardIds:group.slice(0,3).map(c=>c.id),targetIds:[table[0].id],label:'Play three '+({1:'aces',11:'jacks',12:'queens',13:'kings'}[group[0].rank]||group[0].rank+'s')+' and capture the fourth card'},cards:group.slice(0,3),selected:table,piles:[]});
+    }
+    if(!out.length)out.push({action:{kind:'laughDown',targetIds:[],label:'Lie down: add your remaining hand to the table'},cards:[],selected:[],piles:[]});
+    return out;
+  }
+  function applyLaugh(state,checked){
+    const seat=state.turn,p=state.players[seat],kind=checked.action.kind;
+    if(kind==='laughDown'){
+      state.table.push(...p.hand.map(c=>familyEntry(state,c)));p.hand=[];state.family.laidDown[seat]=true;
+    }else{
+      const ids=new Set(checked.cards.map(c=>c.id));p.hand=p.hand.filter(c=>!ids.has(c.id));p.captured.push(...checked.cards,...checked.selected.flatMap(cardsInElement));state.table=state.table.filter(e=>!checked.selected.some(x=>x.id===e.id));
+      if(checked.selected.length){
+        const rank=checked.cards[0].rank;
+        // Unmatchable pairs are openly proved by the capture; credit them
+        // immediately, including a pair overlooked in a three-card table set.
+        for(const other of state.players){const pair=other.hand.filter(c=>c.rank===rank);if(pair.length===2){other.hand=other.hand.filter(c=>c.rank!==rank);other.captured.push(...pair);}}
+        const remaining=state.table.filter(e=>e.card.rank===rank);if(remaining.length===2){p.captured.push(...remaining.map(e=>e.card));state.table=state.table.filter(e=>e.card.rank!==rank);}
+      }
+    }
+    state.lastAction=checked.action.label+'.';state.log.push(state.lastAction);state.lastActor=seat;
+    if(kind!=='laughSet')state.moveNumber++;
+    const live=state.players.flatMap((p,i)=>p.hand.length?[i]:[]);
+    if(live.length<=1){state.family.lastIn=live[0]??seat;familyFinish(state);}
+    else if(kind!=='laughSet'||!p.hand.length){state.turn=seatAfter(state.rules,seat);for(let i=0;i<state.players.length&&!state.players[state.turn].hand.length;i++)state.turn=seatAfter(state.rules,state.turn);}
+    return {ok:true,description:state.lastAction};
+  }
+  const moneyValue=card=>card.rank===12?5:card.rank===13?10:card.rank===11?15:0;
+  function beginMoney(state,random){
+    const pictures=state.stock.filter(c=>c.rank>=11),numbers=shuffle(state.stock.filter(c=>c.rank<=10),random);
+    state.family.banks=[[],[]];state.family.floorBank=[];state.stock=[];state.table=[];
+    for(const rank of [11,12,13]){const group=pictures.filter(c=>c.rank===rank);state.family.banks[0].push(...group.slice(0,2));state.family.banks[1].push(...group.slice(2));}
+    state.players[0].hand=numbers.slice(0,20);state.players[1].hand=numbers.slice(20);state.family.moneyExchanges=0;
+  }
+  function moneyCombinations(cards){
+    const out=[[]],groups=familySetGroups(cards);
+    for(const group of groups){const previous=out.splice(0);for(const base of previous)for(let n=0;n<=group.length;n++)out.push([...base,...group.slice(0,n)]);}
+    return out;
+  }
+  function moneyOutcomes(state){
+    const seat=state.turn,other=1-seat,f=state.family,hand=state.players[seat].hand,bank=f.banks[seat],out=[];
+    if(hand.length)out.push({action:{kind:'moneyPlay',targetIds:[],label:'Turn over the top card'},money:true,selected:[],piles:[],priority:100});
+    const payCards=familySetGroups(bank).map(group=>group[0]);
+    for(const source of ['floor','opponent']){
+      const available=source==='floor'?state.table.length:state.players[other].hand.length,targetBank=source==='floor'?f.floorBank:f.banks[other],changes=moneyCombinations(targetBank);
+      for(const payment of payCards)for(const change of changes){
+        const count=moneyValue(payment)-change.reduce((sum,c)=>sum+moneyValue(c),0);
+        if(count<=0||count>available)continue;
+        out.push({action:{kind:'moneyBuy',moneyIds:[payment.id],changeIds:change.map(c=>c.id),purchaseCount:count,source,targetIds:[],label:`Buy ${count} cards from ${source==='floor'?'the floor':'the opponent'} with ${cardName(payment)}${change.length?' and receive change':''}`},money:true,selected:[],piles:[],priority:hand.length?-10:30+count*.1});
+      }
+      // Equal-value exchanges never consume the turn. Avoid pointless swaps
+      // of the same denominations; suits have no effect in this game.
+      const own=moneyCombinations(bank).filter(a=>a.length),otherOptions=changes.filter(a=>a.length);
+      for(const give of own)for(const take of otherOptions){
+        const value=give.reduce((s,c)=>s+moneyValue(c),0);if(value!==take.reduce((s,c)=>s+moneyValue(c),0))continue;
+        if(give.map(c=>c.rank).sort().join(',')===take.map(c=>c.rank).sort().join(','))continue;
+        out.push({action:{kind:'moneyExchange',moneyIds:give.map(c=>c.id),changeIds:take.map(c=>c.id),source,targetIds:[],label:`Exchange ${give.map(cardName).join(' + ')} for ${take.map(cardName).join(' + ')} (${source})`},money:true,selected:[],piles:[],priority:hand.length?-100:-20+Math.max(...take.map(moneyValue))*.01});
+      }
+    }
+    return out;
+  }
+  function applyMoney(state,checked){
+    const action=checked.action,seat=state.turn,other=1-seat,f=state.family;
+    if(action.kind==='moneyPlay'){
+      const card=state.players[seat].hand.shift(),top=familyLast(state.table);state.table.push(familyEntry(state,card));
+      if(top?.card.rank===card.rank){state.players[seat].hand.push(...state.table.map(e=>e.card));state.table=[];f.banks[seat].push(...f.floorBank);f.floorBank=[];state.lastCapture=seat;}
+      state.moveNumber++;state.lastActor=seat;state.turn=other;f.moneyExchanges=0;
+      if(!state.players[other].hand.length&&!f.banks[other].length){
+        state.players[seat].hand.push(...state.table.map(e=>e.card));state.table=[];f.banks[seat].push(...f.floorBank);f.floorBank=[];f.bonus[seat]=1;familyImmediateWin(state,seat);
+      }
+      state.lastAction=state.players[seat].name+' played '+cardName(card)+(top?.card.rank===card.rank?' and captured the pile.':'.');
+    }else{
+      const target=action.source==='floor'?f.floorBank:f.banks[other],payment=f.banks[seat].filter(c=>action.moneyIds.includes(c.id)),change=target.filter(c=>action.changeIds.includes(c.id));
+      f.banks[seat]=f.banks[seat].filter(c=>!action.moneyIds.includes(c.id));
+      const remaining=target.filter(c=>!action.changeIds.includes(c.id));
+      if(action.source==='floor')f.floorBank=[...payment,...remaining];else f.banks[other]=[...remaining,...payment];
+      f.banks[seat].push(...change);
+      if(action.kind==='moneyBuy'){
+        const cards=action.source==='floor'?state.table.splice(0,action.purchaseCount).map(e=>e.card):state.players[other].hand.splice(-action.purchaseCount);
+        state.players[seat].hand.push(...cards);
+      }
+      f.moneyExchanges++;state.lastAction=action.label+'.';
+    }
+    state.log.push(state.lastAction);if(state.log.length>35)state.log.shift();return {ok:true,description:state.lastAction};
+  }
+  function familyPublicFields(state,root){
+    const f=JSON.parse(JSON.stringify(state.family||{}));
+    if(f.declarations)for(const d of f.declarations){
+      d.dealtCount=d.dealtCount||d.handIds?.length||state.rules.handSize;
+      if(d.seat!==root){delete d.handIds;if(!d.revealed)delete d.rank;if(!state.family.exposedHands?.[d.seat]&&(d.played?.length||0)<d.dealtCount)delete d.actualSize;}
+      else if(d.handIds)d.handIds=d.handIds.slice();
+    }
+    if(f.hiddenCapturedIds)f.hiddenCapturedIds=f.hiddenCapturedIds.map((ids,seat)=>sameSide(state.rules,seat,root)?ids:[]);
+    return {family:f,stockCard:state.stockCard||null,knownStockBottom:state.knownStockBottom||null,
+      hiddenTableCount:(state.hiddenTable||[]).length,unclaimed:(state.unclaimed||[]).slice()};
+  }
+  function familyPublicPlayers(state,root,players){
+    if(state.rules.familyCalls==='money')return players.map(p=>({...p,hand:[],handCount:p.handCount,closedHand:true}));
+    return players.map((p,seat)=>{
+      const hide=state.family?.hiddenCapturedIds?.[seat]||[],visible=sameSide(state.rules,seat,root);
+      return !hide.length||visible?p:{...p,captured:p.captured.filter(c=>!hide.includes(c.id)),hiddenCapturedCount:hide.length};
+    });
+  }
+  function sampleCapturePublicPosition(view,random=Math.random){
+    const root=view.turn,n=view.players.length,r=view.rules,f=JSON.parse(JSON.stringify(view.family||{})),deck=makeDeck(r),byId=new Map(deck.map(c=>[c.id,c]));
+    const knownCards=[...(view.players[root].hand||[]),...view.players.flatMap(p=>p.captured),...view.table.flatMap(cardsInElement),...(view.stockCard?[view.stockCard]:[]),...(view.knownStockBottom?[view.knownStockBottom]:[]),...(f.response?.cards||[]),...(f.banks||[]).flat(),...(f.floorBank||[]),...(view.unclaimed||[])];
+    const known=new Set(knownCards.map(c=>c.id)),pool=shuffle(deck.filter(c=>!known.has(c.id)),random),hands=Array.from({length:n},()=>[]);
+    hands[root]=(view.players[root].hand||[]).slice();
+    function takeId(id,hand){if(known.has(id))return hand.some(c=>c.id===id);const index=pool.findIndex(c=>c.id===id);if(index<0)return false;hand.push(...pool.splice(index,1));return true;}
+    for(const [seatText,ids] of Object.entries(f.exposedHands||{})){const seat=Number(seatText);if(seat===root)continue;for(const id of ids)if(!takeId(id,hands[seat]))return null;}
+    function reserveRank(seat,rank,needed){
+      let need=needed-hands[seat].filter(c=>c.rank===rank).length;
+      if(need<=0)return true;if(hands[seat].length+need>view.players[seat].handCount)return false;
+      const matching=pool.filter(c=>c.rank===rank);if(matching.length<need)return false;
+      for(const card of matching.slice(0,need)){const index=pool.findIndex(c=>c.id===card.id);hands[seat].push(...pool.splice(index,1));}return true;
+    }
+    if(f.call&&f.call.owner!==root&&!reserveRank(f.call.owner,f.call.rank,f.call.remaining))return null;
+    if(['cuarenta','porrazo'].includes(r.familyCalls))for(const d of f.declarations||[]){
+      if(d.seat===root||d.size<2)continue;
+      const played=d.played||[],ranks=d.rank?[d.rank]:shuffle(familyRanks(r),random),choice=ranks.find(rank=>{const need=Math.max(0,d.size-played.filter(v=>v===rank).length);return need<=view.players[d.seat].handCount&&pool.filter(c=>c.rank===rank).length+hands[d.seat].filter(c=>c.rank===rank).length>=need;});
+      if(choice==null)return null;
+      if(!reserveRank(d.seat,choice,Math.max(0,d.size-played.filter(v=>v===choice).length)))return null;
+      d.rank=choice;d.actualSize=d.size;
+    }
+    for(let seat=0;seat<n;seat++)if(seat!==root||view.players[seat].closedHand){const need=view.players[seat].handCount-hands[seat].length;if(need<0||pool.length<need)return null;hands[seat].push(...pool.splice(0,need));}
+    const players=view.players.map((p,seat)=>({name:p.name,score:p.score||0,sweeps:p.sweeps||0,hand:hands[seat],captured:p.captured.slice(),...(p.exposedCardIds?{exposedCardIds:p.exposedCardIds.slice()}:{}),captureBonuses:{sameSuit:0,largeCapture:0,previousCard:0,...p.captureBonuses}}));
+    for(let seat=0;seat<n;seat++){
+      const count=view.players[seat].hiddenCapturedCount||0;if(pool.length<count)return null;
+      const hidden=pool.splice(0,count);players[seat].captured.unshift(...hidden);if(f.hiddenCapturedIds)f.hiddenCapturedIds[seat]=hidden.map(c=>c.id);
+    }
+    const hiddenCount=view.hiddenTableCount||0;if(pool.length<hiddenCount)return null;
+    const hiddenTable=pool.splice(0,hiddenCount).map((card,i)=>({id:'family-hidden-'+i,type:'loose',card}));
+    const stockBottom=view.knownStockBottom?[view.knownStockBottom]:[],stock=stockBottom.concat(pool.splice(0,Math.max(0,view.stockCount-stockBottom.length)));
+    if(stock.length!==view.stockCount||pool.length)return null;
+    const state={rules:r,players,table:view.table.map(e=>({...e})),stock,stockCard:view.stockCard||null,knownStockBottom:view.knownStockBottom||null,hiddenTable,family:f,unclaimed:(view.unclaimed||[]).slice(),turn:root,lastCapture:view.lastCapture,extraTurnFor:view.extraTurnFor,lastActor:view.lastActor,previousPlay:view.previousPlay?{...view.previousPlay}:null,scoreCarry:{cards:0,...view.scoreCarry},nextId:view.nextId,moveNumber:view.moveNumber,dealer:view.dealer,round:view.round,phase:view.phase,result:null,lastAction:'',log:[]};
+    familySampleDeclarations(state);return state;
+  }
+
+  function familySampleDeclarations(sample){
+    for(const d of sample.family?.declarations||[]){
+      if(d.rank==null||d.actualSize==null){const cards=[...sample.players[d.seat].hand,...(d.played||[]).map(rank=>({rank}))],group=familySetGroups(cards).sort((a,b)=>b.length-a.length||b[0].rank-a[0].rank)[0];d.rank=group?.[0].rank||0;d.actualSize=group?.length||0;d.handIds=Array(d.dealtCount||cards.length).fill('sample-dealt');}
+    }
+  }
+
   function validateRules(input={}) {
-    const r=normalizeRules(input),errors=[],warnings=[],unavailable=[];
-    const allowed={playerCount:[2,3,4,5,6],teamMode:['freeForAll','pairs','triples'],turnDirection:[1,-1],deckMode:['40','52','54','custom'],initialTableSize:[0,3,4,8],
-      dealMode:['batch','draw','full','bid'],remainderMode:['equal','uneven','strict'],
-      faceValues:['standard','extended','italian'],aceValue:[1,11,14],jokerCount:[0,1,2],jokerValue:Array.from({length:30},(_,i)=>i+1),
+    const r=normalizeRules(input),errors=[],warnings=[],unavailable=[],issues=[];
+    // Keep the existing string lists for engine consumers, and attach stable
+    // field identities for setup to mark every control involved in a conflict.
+    const lists={error:errors,warning:warnings,unavailable};
+    const issue=(severity,message,keys)=>{
+      lists[severity].push(message);
+      issues.push({severity,message,keys:[...new Set(keys)]});
+    };
+    validateCaptureFamilyRules(r,issue);
+    const deckKeys=['deckMode',...(r.deckMode==='custom'?['deckCards']:[])];
+    const valueKeys=['customizeCardValues',...(r.customizeCardValues?['cardValueOverrides']:['royal','faceValues','aceValue','royalAces','royalBigLittle','jokerValue'])];
+    const allowed={playerCount:[2,3,4,5,6],teamMode:['freeForAll','pairs','triples'],turnDirection:[1,-1],deckMode:['40','52','54','custom'],initialTableSize:[0,1,2,3,4,5,6,7,8,10,12,13],
+      dealMode:['batch','draw','full','bid'],remainderMode:['equal','uneven','strict','table'],
+      faceValues:['standard','extended','italian','zwicker','tunisian'],aceValue:[1,11,14],jokerCount:[0,1,2,3,4,6],jokerValue:Array.from({length:30},(_,i)=>i+1),
       captureRule:['match','total','matchOrTotal'],captureTotal:Array.from({length:30},(_,i)=>i+1),
-      cardPowers:['none','basra','pasur','aceSweep','aceNoSweep'],openingCapture:['none','total15'],
+      cardPowers:['none','basra','pasur','aceSweep','aceNoSweep','cirullaAce','jackSweep','jokerSweep'],openingCapture:['none','total15'],
       captureGroups:['one','unlimited'],forcedCapture:['optional','faces','direct','all'],captureExtent:['choice','maximal','maximum'],sweepCancelMode:['net','immediate'],
       buildRange:['all','9-13','10-13','custom'],buildLimit:['1','2','unlimited'],pileAccess:['none','build','capture','both'],
-      actionsPerTurn:['single','multiple'],handCardsPerTurn:['one','multiple'],scoreProfile:['cassino','wippen','diloti','kontsina','tablic','scopa','northeast','swedish','overspader','hurrikan','cicera','seep','escoba','basra','pasur'],matchDeals:[0,1,2,3,4,6],initialTableRule:['any','distinct-nonpoints','no-three-faces','no-three-kings','basra','pasur'],residueOwner:['lastCapture','dealer'],
-      sequenceScoring:['none','low','both'],sequenceSuit:SUITS,seepHouseLimit:[0,2]};
-    for(const [k,options] of Object.entries(allowed))if(!options.includes(r[k]))errors.push('Invalid setting: '+k+'.');
-    for(const [k,v] of Object.entries(DEFAULT_RULES))if(typeof v==='boolean'&&typeof r[k]!=='boolean')errors.push('Invalid switch: '+k+'.');
-    if(!Number.isInteger(r.winningScore)||r.winningScore<1||!Number.isInteger(r.sweepPoints)||r.sweepPoints<0)errors.push('Score settings must be nonnegative whole numbers, with a positive winning score.');
-    if(['sameSuitBonus','largeCaptureBonus','previousCardBonus'].some(key=>!Number.isSafeInteger(r[key])||r[key]<0))errors.push('Capture bonuses must be nonnegative whole numbers.');
-    if(!Number.isInteger(r.largeCaptureMinimum)||r.largeCaptureMinimum<1||r.largeCaptureMinimum>53)errors.push('The large-capture minimum must be 1–53 table cards.');
-    if(r.sequenceMax!==null&&(!Number.isInteger(r.sequenceMax)||r.sequenceMax<3||r.sequenceMax>13))errors.push('The sequence cap must be 3–13 cards, or no cap.');
-    if(!Number.isInteger(r.sweepScoreLimit)||r.sweepScoreLimit<0)errors.push('The sweep score limit must be a nonnegative whole number; zero means no limit.');
+      actionsPerTurn:['single','multiple'],handCardsPerTurn:['one','multiple'],scoreProfile:['cassino','wippen','diloti','kontsina','tablic','scopa','northeast','swedish','overspader','hurrikan','cicera','seep','escoba','basra','pasur','mulle','mulleGlimne','zwicker','krypkasino','swazi','southAfrican','diamond','cardCount','chkobba','chorizo','bellaDonna','spathi','tuxedo','ledger','haitian','skwitz',...CAPTURE_SCORE_PROFILES],packCount:[1,2],contextualValues:['none','aces','finnish'],jokerSet:['ordinary','zwicker'],dealSchedule:['regular','zwicker','krypkasino'],identicalCaptureBonus:['none','exactFive','playedValue'],africanRules:['none','swazi','southAfrican'],rankCaptureCount:['one','odd'],matchDeals:[0,1,2,3,4,5,6],initialTableRule:['any','distinct-nonpoints','no-three-faces','no-three-kings','basra','pasur','pisti','xeri','chineseTen','mainMerah','shllaat','gharat','ronda','distinct'],residueOwner:['lastCapture','dealer','lastActor','none'],
+      sequenceScoring:['none','low','both'],sequenceSuit:SUITS,seepHouseLimit:[0,2],
+      seepVariant:['hundred','thirty'],claimRule:['none','cassino','hungarian'],claimFailure:['reject','lose'],
+      handDeclaration:['none','cirulla','cirullone','chorizo','baciga'],
+      profileOpening:['none','elewenjewe','chkobba','cirulla','noJacks','zandari','callabra'],
+      profileCapture:['standard','snitchems','snitchemsPaired','papillon'],
+      sweepValue:['fixed','sum','bellaDonna','tuxedo'],endgameRule:['standard','orderedCassino','dominican','callabra'],profileEconomy:['none','papillon']};
+
+    for(const [k,options] of Object.entries(allowed))if(!options.includes(r[k]))issue('error','Invalid setting: '+k+'.',[k]);
+    for(const [k,v] of Object.entries(DEFAULT_RULES))if(typeof v==='boolean'&&typeof r[k]!=='boolean')issue('error','Invalid switch: '+k+'.',[k]);
+    if(!Number.isInteger(r.winningScore)||r.winningScore<1||!Number.isInteger(r.sweepPoints)||r.sweepPoints<0)issue('error','Score settings must be nonnegative whole numbers, with a positive winning score.',['winningScore','sweepPoints'].filter(key=>!Number.isInteger(r[key])||r[key]<(key==='winningScore'?1:0)));
+    if(['sameSuitBonus','largeCaptureBonus','previousCardBonus'].some(key=>!Number.isSafeInteger(r[key])||r[key]<0))issue('error','Capture bonuses must be nonnegative whole numbers.',['sameSuitBonus','largeCaptureBonus','previousCardBonus'].filter(key=>!Number.isSafeInteger(r[key])||r[key]<0));
+    if(!Number.isInteger(r.largeCaptureMinimum)||r.largeCaptureMinimum<1||r.largeCaptureMinimum>53)issue('error','The large-capture minimum must be 1–53 table cards.',['largeCaptureMinimum']);
+    for(const key of ['sequenceMax','highSequenceMax'])if(r[key]!==null&&(!Number.isInteger(r[key])||r[key]<3||r[key]>13))issue('error','The sequence cap must be 3–13 cards, or no cap.',[key]);
+    if(!Number.isInteger(r.sweepScoreLimit)||r.sweepScoreLimit<0)issue('error','The sweep score limit must be a nonnegative whole number; zero means no limit.',['sweepScoreLimit']);
     const validPlayerCount=[2,3,4,5,6].includes(r.playerCount);
-    if(validPlayerCount&&!teamModesFor(r.playerCount).includes(r.teamMode))errors.push('The selected team arrangement is not available for this player count.');
-    if(r.scoreProfile==='basra'&&!(r.playerCount===2||r.playerCount===4&&r.teamMode==='pairs'))errors.push('Basra scoring is verified for two players or four players in pairs.');
-    if(r.scoreProfile==='pasur'&&!(r.playerCount===2||r.playerCount===3||r.playerCount===4&&r.teamMode==='pairs'))errors.push('Pâsur scoring is verified for two or three players, or four players in pairs.');
-    if(r.scoreProfile==='escoba'&&r.playerCount>4)errors.push('Escoba is verified for two to four players.');
+    if(validPlayerCount&&!teamModesFor(r.playerCount).includes(r.teamMode))issue('error','The selected team arrangement is not available for this player count.',['playerCount','teamMode']);
+    if(r.scoreProfile==='basra'&&!(r.playerCount===2||r.playerCount===4&&r.teamMode==='pairs'))issue('error','Basra scoring is verified for two players or four players in pairs.',['scoreProfile','playerCount','teamMode']);
+    if(r.scoreProfile==='pasur'&&!(r.playerCount===2||r.playerCount===3||r.playerCount===4&&r.teamMode==='pairs'))issue('error','Pâsur scoring is verified for two or three players, or four players in pairs.',['scoreProfile','playerCount','teamMode']);
+    if(r.scoreProfile==='escoba'&&r.playerCount>4)issue('error','Escoba is verified for two to four players.',['scoreProfile','playerCount']);
     const deck=makeDeck(r),players=validPlayerCount?r.playerCount:2,count=deck.length-r.initialTableSize;
     const maxHand=Math.floor(deck.length/players);
     if(r.deckMode==='custom'){
-      const valid=new Set(allCards().map(c=>c.id));
-      if(!Array.isArray(r.deckCards)||r.deckCards.some(id=>!valid.has(id))||new Set(r.deckCards).size!==r.deckCards.length)errors.push('Custom deck contains invalid or duplicate card IDs.');
+      const valid=new Set(allCards(r).map(c=>c.id));
+      if(!Array.isArray(r.deckCards)||r.deckCards.some(id=>!valid.has(id))||new Set(r.deckCards).size!==r.deckCards.length)issue('error','Custom deck contains invalid or duplicate card IDs.',['deckMode','deckCards']);
     }
     if(r.customizeCardValues){
-      const keys=new Set(allCards().filter(c=>c.suit!=='X').map(c=>c.id).concat('Joker'));
+      const keys=new Set(allCards(r).map(cardKey).concat('Joker'));
       const values=r.cardValueOverrides;
-      if(!values||typeof values!=='object'||Array.isArray(values)||Object.entries(values).some(([key,v])=>!keys.has(key)||!Array.isArray(v)||v.length>2||new Set(v).size!==v.length||v.some(n=>!Number.isInteger(n)||n<1||n>30)))errors.push('Custom card values must be one or two distinct integers from 1–30, or rank matching only.');
+      if(!values||typeof values!=='object'||Array.isArray(values)||Object.entries(values).some(([key,v])=>!keys.has(key)||!Array.isArray(v)||v.length>2||new Set(v).size!==v.length||v.some(n=>!Number.isInteger(n)||n<1||n>30)))issue('error','Custom card values must be one or two distinct integers from 1–30, or rank matching only.',['customizeCardValues','cardValueOverrides']);
     }
     if(r.customizeCardPoints){
-      const keys=new Set(allCards().map(cardKey)),points=r.cardPointOverrides;
-      if(!points||typeof points!=='object'||Array.isArray(points)||Object.entries(points).some(([key,value])=>!keys.has(key)||!Number.isInteger(value)||value< -100||value>100))errors.push('Custom card points must be whole numbers from −100 to 100 for valid cards.');
+      const keys=new Set(allCards(r).map(cardKey)),points=r.cardPointOverrides;
+      if(!points||typeof points!=='object'||Array.isArray(points)||Object.entries(points).some(([key,value])=>!keys.has(key)||!Number.isInteger(value)||value< -100||value>100))issue('error','Custom card points must be whole numbers from −100 to 100 for valid cards.',['customizeCardPoints','cardPointOverrides']);
     }
-    if(deck.length<players||count<players)errors.push('The deck must leave at least one hand card per player after the starting table.');
-    if(!Number.isInteger(r.handSize)||r.handSize<1||(r.dealMode!=='full'&&r.handSize>maxHand))errors.push('Cards per hand must be between 1 and '+maxHand+' for this deck.');
-    if(r.dealMode!=='full'&&count<players*r.handSize)errors.push('Not enough cards for all starting hands after placing the starting table.');
-    if(r.dealMode==='batch'&&r.remainderMode==='strict'&&count%(players*r.handSize)!==0)errors.push('The stock cannot be exhausted in complete batches.');
-    if(r.dealMode!=='draw'&&r.remainderMode!=='uneven'&&count%players!==0)errors.push('The remaining deck cannot be divided equally. Allow unequal hands or change table size.');
-    if(!r.directCapture&&!r.additiveCapture&&r.captureRule==='match'&&r.cardPowers==='none')errors.push('Enable at least one table-card capture method.');
-    if(r.builds&&(r.captureRule!=='match'||r.cardPowers!=='none'))errors.push('Complementary captures and special card powers require building to be disabled.');
-    if(r.openingCapture!=='none'&&r.initialTableSize!==4)errors.push('Opening total-15 captures require a four-card starting table.');
-    if(r.multiHandCapture&&r.handCardsPerTurn==='one')errors.push('Multi-card captures require spending more than one hand card per turn.');
-    if(r.builds&&r.tableOnlyBuild&&r.actionsPerTurn==='single')errors.push('Table-only building requires multiple actions per turn.');
-    if(r.builds&&(r.mergeSameValue||r.absorbMatching)&&!r.multipleBuilds)errors.push('Mandatory merging and absorption require multiple builds.');
+    if(deck.length<players||count<players)issue('error','The deck must leave at least one hand card per player after the starting table.',[...deckKeys,'playerCount','initialTableSize']);
+    if(!Number.isInteger(r.handSize)||r.handSize<1||(r.dealMode!=='full'&&r.handSize>maxHand))issue('error','Cards per hand must be between 1 and '+maxHand+' for this deck.',[...deckKeys,'playerCount','handSize','dealMode']);
+    if(r.dealMode!=='full'&&count<players*r.handSize)issue('error','Not enough cards for all starting hands after placing the starting table.',[...deckKeys,'playerCount','handSize','initialTableSize','dealMode']);
+    if(r.dealMode==='batch'&&r.remainderMode==='strict'&&count%(players*r.handSize)!==0)issue('error','The stock cannot be exhausted in complete batches.',[...deckKeys,'playerCount','handSize','initialTableSize','dealMode','remainderMode']);
+    if(!r.stockTurn&&!r.drawBeforePlay&&r.familyCalls!=='porrazo'&&r.dealMode!=='draw'&&!['uneven','table'].includes(r.remainderMode)&&r.profileOpening!=='callabra'&&count%players!==0)issue('error','The remaining deck cannot be divided equally. Allow unequal hands or change table size.',[...deckKeys,'playerCount','initialTableSize','dealMode','remainderMode']);
+    if(!r.directCapture&&!r.additiveCapture&&r.captureRule==='match'&&r.cardPowers==='none')issue('error','Enable at least one table-card capture method.',['directCapture','additiveCapture','captureRule','cardPowers']);
+    if(r.builds&&(r.captureRule!=='match'||r.cardPowers!=='none'))issue('error','Complementary captures and special card powers require building to be disabled.',['builds',...(r.captureRule!=='match'?['captureRule']:[]),...(r.cardPowers!=='none'?['cardPowers']:[])]);
+    if(r.openingCapture!=='none'&&r.initialTableSize!==4)issue('error','Opening total-15 captures require a four-card starting table.',['openingCapture','initialTableSize']);
+    if(r.multiHandCapture&&r.handCardsPerTurn==='one')issue('error','Multi-card captures require spending more than one hand card per turn.',['multiHandCapture','handCardsPerTurn']);
+    if(r.builds&&r.tableOnlyBuild&&r.actionsPerTurn==='single')issue('error','Table-only building requires multiple actions per turn.',['builds','tableOnlyBuild','actionsPerTurn']);
+    if(r.builds&&(r.mergeSameValue||r.absorbMatching)&&!r.multipleBuilds)issue('error','Mandatory merging and absorption require multiple builds.',['builds','multipleBuilds',...['mergeSameValue','absorbMatching'].filter(key=>r[key])]);
     if(r.builds&&r.buildRange!=='all'){
       const values=availableValues(r),targets=buildTargets(r);
       if(r.buildRange==='custom'&&(!Number.isInteger(r.buildMin)||!Number.isInteger(r.buildMax)||r.buildMin>r.buildMax||!values.includes(r.buildMin)||!values.includes(r.buildMax)))
-        errors.push('Custom build minimum and maximum must be available card values, with minimum no greater than maximum.');
-      else if(!targets.length)errors.push('No cards can capture a build in the selected range.');
+        issue('error','Custom build minimum and maximum must be available card values, with minimum no greater than maximum.',['builds','buildRange','buildMin','buildMax',...deckKeys,...valueKeys]);
+      else if(!targets.length)issue('error','No cards can capture a build in the selected range.',['builds','buildRange',...deckKeys,...valueKeys]);
       else {
         const min=r.buildRange==='custom'?r.buildMin:r.buildRange==='9-13'?9:10,max=r.buildRange==='custom'?r.buildMax:13;
-        if(targets.length<max-min+1)warnings.push('Only these build values are available: '+targets.join(', ')+'.');
+        if(targets.length<max-min+1)issue('warning','Only these build values are available: '+targets.join(', ')+'.',['builds','buildRange',...(r.buildRange==='custom'?['buildMin','buildMax']:[]),...deckKeys,...valueKeys]);
       }
     }
     if(r.builds&&r.additiveBuilding===false&&!r.subtractiveBuilds&&!r.multipleBuilds&&!r.singleCardBuild)
-      warnings.push('No method of creating a build is enabled. Enable at least one construction option.');
-    if(!r.builds&&(r.tableOnlyBuild||r.subtractiveBuilds||r.additiveBuilds||r.mergeSameValue||r.absorbMatching))warnings.push('Build-specific rules are inactive while building is off.');
-    if(r.builds&&r.buildAnything)warnings.push('Unbacked builds are experimental; a stranded build may be collected at hand end.');
-    if(r.forcedCapture==='direct'&&!r.directCapture)warnings.push('Compulsory direct matching has no effect on table cards when direct matching is off.');
-    if(r.forcedCapture!=='optional'&&r.builds&&!r.buildAnything)warnings.push('Build obligations take precedence; only otherwise legal captures can be compulsory.');
-    if(r.presetBlocker)unavailable.push(String(r.presetBlocker));
-    if(!r.customizeCardValues&&r.royal&&r.faceValues==='italian'&&deck.some(c=>c.suit!=='X'&&c.rank>=8&&c.rank<=10)&&deck.some(c=>c.suit!=='X'&&c.rank>=11))errors.push('Italian face values require removing 8–10 when face cards are included; use a custom deck.');
-    if(r.initialTableSize>openingCapacity(deck,r.initialTableRule))errors.push('The selected deck cannot satisfy the starting table restrictions.');
-    if((r.sequenceScoring!=='none'||r.completeSuitWin)&&!deck.some(c=>c.suit===r.sequenceSuit))warnings.push('The selected deck has no cards in the sequence-scoring suit.');
-    if(r.builds&&!availableValues(r).length)warnings.push('There are no numerical card values; building is unavailable in this deck.');
-    if(!r.directCapture&&!availableValues(r).length&&r.cardPowers==='none')errors.push('Rank-only cards cannot make additive captures when direct matching is off.');
+      issue('warning','No method of creating a build is enabled. Enable at least one construction option.',['builds','additiveBuilding','subtractiveBuilds','multipleBuilds','singleCardBuild']);
+    if(!r.builds&&(r.tableOnlyBuild||r.subtractiveBuilds||r.additiveBuilds||r.mergeSameValue||r.absorbMatching))issue('warning','Build-specific rules are inactive while building is off.',['builds',...['tableOnlyBuild','subtractiveBuilds','additiveBuilds','mergeSameValue','absorbMatching'].filter(key=>r[key])]);
+    if(r.builds&&r.buildAnything)issue('warning','Unbacked builds are experimental; a stranded build may be collected at hand end.',['builds','buildAnything']);
+    if(r.forcedCapture==='direct'&&!r.directCapture)issue('warning','Compulsory direct matching has no effect on table cards when direct matching is off.',['forcedCapture','directCapture']);
+    if(r.forcedCapture!=='optional'&&r.builds&&!r.buildAnything)issue('warning','Build obligations take precedence; only otherwise legal captures can be compulsory.',['forcedCapture','builds','buildAnything']);
+    if(r.presetBlocker)issue('unavailable',String(r.presetBlocker),['presetBlocker']);
+    if(!r.customizeCardValues&&r.royal&&r.faceValues==='italian'&&deck.some(c=>c.suit!=='X'&&c.rank>=8&&c.rank<=10)&&deck.some(c=>c.suit!=='X'&&c.rank>=11))issue('error','Italian face values require removing 8–10 when face cards are included; use a custom deck.',['royal','faceValues','customizeCardValues',...deckKeys]);
+    if(r.initialTableSize>openingCapacity(deck,r.initialTableRule))issue('error','The selected deck cannot satisfy the starting table restrictions.',['initialTableSize','initialTableRule',...deckKeys]);
+    if((r.sequenceScoring!=='none'||r.completeSuitWin)&&!deck.some(c=>c.suit===r.sequenceSuit))issue('warning','The selected deck has no cards in the sequence-scoring suit.',['sequenceSuit',...(r.sequenceScoring!=='none'?['sequenceScoring']:[]),...(r.completeSuitWin?['completeSuitWin']:[]),...deckKeys]);
+    if(r.builds&&!availableValues(r).length)issue('warning','There are no numerical card values; building is unavailable in this deck.',['builds',...deckKeys,...valueKeys]);
+    if(!r.directCapture&&!availableValues(r).length&&r.cardPowers==='none')issue('error','Rank-only cards cannot make additive captures when direct matching is off.',['directCapture','additiveCapture','cardPowers',...deckKeys,...valueKeys]);
     const activeConstruction=r.builds&&availableValues(r).length&&(r.additiveBuilding!==false||r.subtractiveBuilds||r.multipleBuilds||r.singleCardBuild);
     if(!activeConstruction&&!potentialTableCapture(deck,r)){
       const message='This deck and capture configuration cannot make any capture.';
-      if(!r.matchDeals&&r.residueOwner==='lastCapture')errors.push(message+' A target-score match cannot finish.');
-      else warnings.push(message+' Check the residue and match-length rules.');
+      if(!r.matchDeals&&r.residueOwner==='lastCapture')issue('error',message+' A target-score match cannot finish.',['directCapture','additiveCapture','captureRule','captureTotal','cardPowers','builds','additiveBuilding','subtractiveBuilds','multipleBuilds','singleCardBuild','matchDeals','residueOwner',...deckKeys,...valueKeys]);
+      else issue('warning',message+' Check the residue and match-length rules.',['directCapture','additiveCapture','captureRule','captureTotal','cardPowers','builds','additiveBuilding','subtractiveBuilds','multipleBuilds','singleCardBuild','matchDeals','residueOwner',...deckKeys,...valueKeys]);
     }
     if(r.deckMode==='custom'||r.deckMode==='40'){
       const spec=scoreSpec(r),missing=[];
@@ -1601,12 +2979,12 @@
       if((spec.suitPoints&&!spec.perSpade||spec.perSpade&&!r.customizeCardPoints)&&!deck.some(c=>c.suit===spec.suit))missing.push('the scoring suit');
       if(spec.overSpades&&deck.filter(c=>c.suit==='S').length<=spec.overSpades)missing.push('excess spades');
       if(spec.prime&&!SUITS.every(suit=>deck.some(c=>c.suit===suit)))missing.push('primiera');
-      if(missing.length)warnings.push('Some scoring categories are unavailable with this deck: '+missing.join(', ')+'.');
+      if(missing.length)issue('warning','Some scoring categories are unavailable with this deck: '+missing.join(', ')+'.',['scoreProfile','spadeScoring','customizeCardPoints',...deckKeys]);
     }
     if(r.seepRules){
       // This named ruleset is deliberately one documented version, not an
       // approximation assembled from incompatible regional options.
-      const fixed={playerCount:4,teamMode:'pairs',turnDirection:-1,royal:true,spadeScoring:false,faceValues:'standard',aceValue:1,
+      const fixed={playerCount:r.playerCount===2?2:4,teamMode:r.playerCount===2?'freeForAll':'pairs',turnDirection:-1,royal:true,spadeScoring:false,faceValues:'standard',aceValue:1,
         royalAces:false,royalBigLittle:false,customizeCardValues:false,initialTableSize:4,
         initialTableRule:'any',handSize:12,dealMode:'bid',builds:true,multipleBuilds:true,
         additiveBuilding:true,subtractiveBuilds:false,negativeBuilds:false,colorArithmetic:false,
@@ -1614,9 +2992,9 @@
         buildRange:'9-13',buildLimit:'unlimited',mergeSameValue:true,absorbMatching:true,
         allowTrailWithOwnBuild:true,pirateCaptures:true,pirateBuilds:true,directCapture:true,
         additiveCapture:true,additiveBuilds:false,directPriority:false,captureGroups:'unlimited',
-        forcedCapture:'all',captureExtent:'maximal',scoreProfile:'seep',sweepPoints:50,
+        forcedCapture:'all',captureExtent:'maximal',scoreProfile:'seep',sweepPoints:r.seepVariant==='thirty'?0:50,
         sweepCancel:false,ignoreOpeningSweep:false,ignoreFinalSweep:true,extraAfterSweep:false,
-        winningScore:100,matchDeals:0,residueOwner:'lastCapture'};
+        winningScore:r.seepVariant==='thirty'?30:100,matchDeals:0,residueOwner:'lastCapture'};
       const changed=Object.keys(fixed).filter(key=>r[key]!==fixed[key]);
       // These optional general extensions may be supplied by newer clients.
       // A named Seep profile must not silently ignore a requested rule edit.
@@ -1624,62 +3002,122 @@
         sequenceScoring:'none',completeSuitWin:false,captureRule:'match',cardPowers:'none',openingCapture:'none',
         ignoreLastBatchSweep:false,sweepScoreLimit:0};
       for(const [key,value] of Object.entries(extensionDefaults))if(Object.hasOwn(r,key)&&r[key]!==value)changed.push(key);
-      if(changed.length)errors.push('The implemented Seep version is four-player partnership 100-point Seep. Restore these settings: '+changed.join(', ')+'.');
-      if(deck.length!==52||deck.some(c=>c.suit==='X'))errors.push('This Seep version requires the ordinary 52-card pack without jokers.');
-    }else if(r.scoreProfile==='seep')errors.push('Seep scoring requires the complete Seep ruleset.');
-    if(r.dealMode==='bid'&&!r.seepRules)unavailable.push('Opening bidding is currently implemented only for four-player 100-point Seep.');
-    if(r.multiHandCapture||r.handCardsPerTurn==='multiple')unavailable.push('Multi-card hand actions are not implemented.');
-    if(r.actionsPerTurn==='multiple'||(r.builds&&r.tableOnlyBuild))unavailable.push('Multi-action turns and table-only building are not implemented.');
-    if(r.pileAccess==='capture'||r.pileAccess==='both'||(r.builds&&r.pileAccess==='build'))unavailable.push('Stealing from captured piles is not implemented.');
-    return {rules:r,errors,warnings,unavailable,playable:!errors.length&&!unavailable.length};
+      if(changed.length)issue('error','The selected Seep profile requires its documented deal, house, and scoring settings. Restore: '+changed.join(', ')+'.',['seepRules',...changed]);
+      if(deck.length!==52||deck.some(c=>c.suit==='X'))issue('error','This Seep version requires the ordinary 52-card pack without jokers.',['seepRules',...deckKeys]);
+    }else if(r.scoreProfile==='seep')issue('error','Seep scoring requires the complete Seep ruleset.',['scoreProfile','seepRules']);
+    if(r.dealMode==='bid'&&!r.seepRules)issue('unavailable','Opening bidding requires a complete Seep profile.',['dealMode','seepRules']);
+    if(r.handCardsPerTurn==='multiple'&&!r.multiHandCapture)issue('error','Multiple hand cards require multi-card capture to be enabled.',['handCardsPerTurn','multiHandCapture']);
+    if(r.multiHandCapture&&(r.dealMode!=='batch'||r.captureRule!=='match'||r.cardPowers!=='none'||r.forcedCapture!=='optional'||r.captureExtent!=='choice'||r.directPriority||r.forcedSweep))issue('error','Multi-card captures support batch hands, ordinary matching, optional captures and free target choice.',['multiHandCapture','dealMode','captureRule','cardPowers','forcedCapture','captureExtent','directPriority','forcedSweep']);
+    if(r.dealSchedule==='zwicker'&&(r.playerCount!==4||deck.length!==55||r.initialTableSize!==3||r.dealMode!=='batch'||r.handSize!==4))issue('error','The Zwicker deal schedule needs four players, 55 cards, three table cards and batch hands starting at four.',['dealSchedule','playerCount','packCount','jokerSet','deckMode','initialTableSize','handSize','dealMode']);
+    if(r.dealSchedule==='krypkasino'&&(deck.length!==104||r.dealMode!=='batch'||r.handSize!==({2:6,3:5,4:5,5:4,6:5})[r.playerCount]||r.initialTableSize!==({2:4,3:5,4:4,5:4,6:2})[r.playerCount]))issue('error','The Krypkasino schedule requires 104 cards, batch dealing and its player-count-specific opening hand/table sizes.',['dealSchedule','packCount','deckMode','dealMode','playerCount','handSize','initialTableSize']);
+    if(r.reverseObjective&&!r.matchDeals)issue('error','Lowest-score games need a fixed number of deals.',['reverseObjective','matchDeals']);
+    if(r.identicalCaptureBonus!=='none'&&r.packCount!==2)issue('error','Identical-card bonuses require two physical copies of each printed card.',['identicalCaptureBonus','packCount']);
+    if(r.identicalCaptureBonus==='playedValue'&&deck.some(c=>!cardValues(c,r).length))issue('error','Played-value identical-card bonuses need numerical values for every card.',['identicalCaptureBonus',...valueKeys,...deckKeys]);
+    if(r.multiHandCapture&&r.identicalCaptureBonus!=='none')issue('error','Identical-card bonuses require a single played hand card.',['multiHandCapture','identicalCaptureBonus']);
+    if(r.mutableBuilds&&(r.raiseWithTableCards||r.colorArithmetic||r.negativeBuilds||r.mergeSameValue||r.absorbMatching||r.seepRules))issue('error','Mutable Zwicker piles do not combine with coloured arithmetic, signed negative builds, mandatory merging, absorption or Seep houses.',['mutableBuilds','raiseWithTableCards','colorArithmetic','negativeBuilds','mergeSameValue','absorbMatching','seepRules']);
+    if(r.buildForPartner&&!r.mutableBuilds&&r.africanRules!=='swazi')issue('error','Public partner building requires mutable Zwicker piles or Swazi building.',['buildForPartner','mutableBuilds','africanRules']);
+    if(r.sweepSetupReward&&(r.sweepCancel||r.sweepScoreLimit))issue('error','Sweep setter credits require uncancelled, uncapped sweep scores.',['sweepSetupReward','sweepCancel','sweepScoreLimit']);
+    if(r.doubleIdenticalSweep&&r.packCount!==2)issue('error','Double identical sweeps require two packs.',['doubleIdenticalSweep','packCount']);
+
+    if(r.actionsPerTurn==='multiple'&&r.handCardsPerTurn!=='one')issue('error','Multi-action turns spend exactly one hand card.',['actionsPerTurn','handCardsPerTurn']);
+    if(r.pileAccess!=='none'&&r.africanRules==='none')issue('unavailable','Exposed-top pile access requires a Swazi or South African pile rule.',['pileAccess','africanRules']);
+    if(r.africanRules==='swazi'){
+      if(!(r.playerCount===2&&r.teamMode==='freeForAll'||r.playerCount===3&&r.teamMode==='freeForAll'||r.playerCount===4&&r.teamMode==='pairs'))issue('error','Swazi play supports two or three individuals, or four players in pairs.',['africanRules','playerCount','teamMode']);
+      if(!r.builds||!r.tableOnlyBuild||r.actionsPerTurn!=='multiple'||r.pileAccess!=='build'||r.mutableBuilds||r.multiHandCapture)issue('error','Swazi requires table-only building, multi-action turns and build-only pile access.',['africanRules','builds','tableOnlyBuild','actionsPerTurn','pileAccess','mutableBuilds','multiHandCapture']);
+    }
+    if(r.africanRules==='southAfrican'&&(![2,3,4].includes(r.playerCount)||r.teamMode!=='freeForAll'||r.mutableBuilds||r.tableOnlyBuild||r.multiHandCapture))issue('error','South African pile rules support two to four individuals with single hand-card actions.',['africanRules','playerCount','teamMode','mutableBuilds','tableOnlyBuild','multiHandCapture']);
+    if(r.pluck&&(r.dealMode!=='batch'||r.multiHandCapture))issue('error','Plucking uses batch hands with one normal hand card per turn.',['pluck','dealMode','multiHandCapture']);
+    if(r.handDeclaration!=='none'&&(r.builds||!['cirullone'].includes(r.handDeclaration)&&r.handSize!==3))issue('error','Hand declarations require three-card hands (or nine-card Cirullone) and building off.',['handDeclaration','handSize','builds']);
+    if(r.handDeclaration==='cirullone'&&(r.handSize!==9||r.playerCount!==4||r.dealMode!=='full'))issue('error','Cirullone declarations require four players with nine cards dealt in full.',['handDeclaration','handSize','playerCount','dealMode']);
+    if(r.declarationBank15&&!['chorizo','baciga'].includes(r.handDeclaration))issue('error','Escoba en mano requires Chorizo or Báciga declarations.',['declarationBank15','handDeclaration']);
+    if(r.profileOpening==='elewenjewe'&&(!['D13','D12','D11','D9'].every(id=>deck.some(c=>c.id===id))||r.initialTableSize!==4))issue('error','The fixed diamond opening needs K, Q, J and 9 of diamonds and four table cards.',['profileOpening','initialTableSize',...deckKeys]);
+    if(r.profileOpening==='chkobba'&&(r.initialTableSize!==4||r.handSize!==3||r.dealMode!=='batch'))issue('error','Chkobba opening needs four table cards and three-card batch hands.',['profileOpening','initialTableSize','handSize','dealMode']);
+    if(r.profileOpening==='cirulla'&&(r.initialTableSize!==4||deck.filter(c=>c.rank!==1).length<4))issue('error','Cirulla needs a four-card table with fewer than two aces.',['profileOpening','initialTableSize',...deckKeys]);
+    if(r.profileCapture!=='standard'&&r.builds)issue('error','Special capture patterns require building off.',['profileCapture','builds']);
+    if(r.requireAllDirect&&!r.directCapture)issue('error','Required direct matches need direct capturing enabled.',['requireAllDirect','directCapture']);
+    if(r.distinctCaptureRanks&&r.allMatchingFaces)issue('error','Distinct-rank captures conflict with capturing multiple equal faces.',['distinctCaptureRanks','allMatchingFaces']);
+    if(r.endgameRule==='dominican'&&(r.winningScore!==21||r.scoreProfile!=='cassino'))issue('error','Dominican endgame restrictions use the ordinary Cassino categories and a target of 21.',['endgameRule','winningScore','scoreProfile']);
+    if(r.endgameRule==='orderedCassino'&&(r.scoreProfile!=='cassino'||r.spadeScoring||r.customizeCardPoints))issue('error','Ordered Cassino scoring uses the ordinary Cassino categories and individual card points.',['endgameRule','scoreProfile','spadeScoring','customizeCardPoints']);
+    if(r.claimRule!=='none'&&(CAPTURE_SCORE_PROFILES.includes(r.scoreProfile)||r.seepRules||r.reverseObjective||r.profileEconomy!=='none'||!['standard','orderedCassino'].includes(r.endgameRule)||r.scoreProfile==='pasur'))issue('error','Announced Cassino target claims cannot replace this scoring or victory protocol.',['claimRule','scoreProfile','seepRules','reverseObjective','profileEconomy','endgameRule']);
+    if(r.claimRule!=='none'){
+      const fixedDealFields=['matchDeals','dealsPerPlayer'].filter(key=>r[key]>0);
+      if(fixedDealFields.length)issue('error','Announced target claims cannot be combined with a fixed number of deals.',['claimRule',...fixedDealFields]);
+      const capturedPileFields=['pileAccess','capturePileRule'].filter(key=>r[key]&&r[key]!=='none');
+      if(capturedPileFields.length)issue('error','Announced target claims require captured cards to remain with their capturing side; disable captured-pile access.',['claimRule',...capturedPileFields]);
+    }
+    if(r.claimFailure==='lose'&&r.claimRule!=='none'&&r.playerCount!==2)issue('error','Automatic loss for an incorrect victory claim is defined for two players.',['claimFailure','claimRule','playerCount']);
+    if(r.sweepValue!=='fixed'&&r.sweepCancel)issue('error','Variable sweep-point awards cannot use count-based sweep cancellation.',['sweepValue','sweepCancel']);
+    if(r.sweepValue==='sum'&&(r.captureRule!=='match'||r.profileCapture!=='standard'||!['none','jackSweep'].includes(r.cardPowers)))issue('error','Summed-value sweeps require ordinary additive matching, optionally with the Tablanette jack power.',['sweepValue','captureRule','profileCapture','cardPowers']);
+    if(r.endgameRule==='callabra'&&(r.profileOpening!=='callabra'||![2,3].includes(r.playerCount)))issue('error','Callabra endgame needs its short opening and two or three players.',['endgameRule','profileOpening','playerCount']);
+    if(r.orangeClaims&&(r.builds&&r.protectedBuilds||r.profileEconomy!=='none'))issue('error','Orange claims cannot be combined with historical counter economies or protected piles.',['orangeClaims','protectedBuilds','profileEconomy']);
+    if(r.profileEconomy==='papillon'&&(r.profileCapture!=='papillon'||![3,4].includes(r.playerCount)||r.teamMode!=='freeForAll'||r.handSize!==3||r.initialTableSize!==(r.playerCount===3?7:4)))issue('error','Papillon counters require three or four individual players, its capture rules, three-card hands, and a seven-card table (four with four players).',['profileEconomy','profileCapture','playerCount','teamMode','handSize','initialTableSize']);
+    if(r.protectedBuilds&&(!r.builds||r.buildAnything||r.tableOnlyBuild||r.subtractiveBuilds))issue('error','Esun needs backed hand-card builds without table-only or subtractive construction.',['protectedBuilds','builds','buildAnything','tableOnlyBuild','subtractiveBuilds']);
+    for(const key of ['completeRankBonus','dealsPerPlayer'])if(!Number.isSafeInteger(r[key])||r[key]<0||r[key]>20)issue('error','Invalid nonnegative rule value: '+key+'.',[key]);
+    if(r.protectedBuilds&&(r.mutableBuilds||r.africanRules!=='none'||r.lockedRankBuilds))issue('error','Protected piles cannot share a build policy with mutable, African or locked-rank builds.',['protectedBuilds','mutableBuilds','africanRules','lockedRankBuilds']);
+    if(r.orangeClaims&&hasBuildingTurns(r))issue('error','Orange calls and multi-action building/pluck turns use different turn-completion phases.',['orangeClaims','actionsPerTurn','pluck']);
+    if(r.handDeclaration!=='none'&&r.multiHandCapture)issue('error','Declared hand groups currently use single hand-card plays.',['handDeclaration','multiHandCapture']);
+    return {rules:r,errors,warnings,unavailable,issues,playable:!errors.length&&!unavailable.length};
   }
-  function allCards(){
-    return SUITS.flatMap(suit=>Array.from({length:13},(_,i)=>({id:suit+(i+1),suit,rank:i+1})))
-      .concat([{id:'X1',suit:'X',rank:14},{id:'X2',suit:'X',rank:14}]);
+  function allCards(rules=DEFAULT_RULES){
+    const ordinary=SUITS.flatMap(suit=>Array.from({length:13},(_,i)=>({id:suit+(i+1),suit,rank:i+1})))
+      .concat(rules.jokerSet==='zwicker'?[15,20,25].map((value,i)=>({id:'X'+(i+1),suit:'X',rank:14,jokerKind:['small','middle','large'][i],jokerCaptureValue:value,jokerPoints:5+i})):[{id:'X1',suit:'X',rank:14},{id:'X2',suit:'X',rank:14}]);
+    return ordinary;
   }
-  function cardKey(card){return card.suit==='X'?'Joker':card.id;}
+  function cardKey(card){return card.suit==='X'&&!card.jokerKind?'Joker':card.baseId||(card.id?card.id.split('@')[0]:card.suit+card.rank);}
   function cardName(card) {
-    if(card.suit==='X')return 'Joker';
+    if(card.suit==='X')return card.jokerKind?card.jokerKind[0].toUpperCase()+card.jokerKind.slice(1)+' Joker ('+card.jokerCaptureValue+')':'Joker';
     return String(({1:'A',11:'J',12:'Q',13:'K'})[card.rank]||card.rank)+({S:'♠',H:'♥',D:'♦',C:'♣'})[card.suit];
   }
-  function standardCardValues(card,rules){
-    if(card.suit==='X')return [Number(rules.jokerValue)||15];
-    const base=card.rank<=10?card.rank:rules.royal?card.rank+(rules.faceValues==='extended'?1:rules.faceValues==='italian'?-3:0):null;
+  function standardCardValues(card,rules,context='hand'){
+    if(Number.isInteger(card.declaredValue))return [card.declaredValue];
+    if(rules.cardPowers==='jackSweep'&&card.rank===11)return [];
+    if(card.suit==='X')return [card.jokerCaptureValue??(Number(rules.jokerValue)||15)];
+    if(rules.contextualValues!=='none'&&rules.contextualValues){
+      if(card.rank===1)return [context==='table'?1:14];
+      if(rules.contextualValues==='finnish'&&cardKey(card)==='S2')return [context==='table'?2:15];
+      if(rules.contextualValues==='finnish'&&cardKey(card)==='D10')return [context==='table'?10:16];
+    }
+    if(rules.faceValues==='zwicker'&&card.rank>=11&&card.rank<=13)return [card.rank-9,card.rank+1];
+    const base=card.rank<=10?card.rank:rules.royal?card.rank+(rules.faceValues==='extended'?1:rules.faceValues==='italian'?-3:rules.faceValues==='tunisian'?(card.rank===11?-2:card.rank===12?-4:-3):0):null;
     if(base===null)return [];
     const values=[base];
     if(card.rank===1&&(rules.royalAces||Number(rules.aceValue)>1))values.push(rules.royalAces?14:Number(rules.aceValue));
-    if(rules.royalBigLittle&&card.id==='S2')values.push(15);
-    if(rules.royalBigLittle&&card.id==='D10')values.push(16);
+    if(rules.royalBigLittle&&cardKey(card)==='S2')values.push(15);
+    if(rules.royalBigLittle&&cardKey(card)==='D10')values.push(16);
     return values;
   }
   function initialCardValues(rules){
     const result={};
-    for(const c of allCards())result[cardKey(c)]=standardCardValues(c,rules);
+    for(const c of allCards(rules))result[cardKey(c)]=standardCardValues(c,rules);
     return result;
   }
   // Individual capture points are independent of majority, sequence and
   // event bonuses. A missing override retains the chosen profile's value.
   function initialCardPoints(rules){
     const spec=scoreSpec(rules),result={};
-    for(const card of allCards())result[cardKey(card)]=rules.scoreProfile==='seep'?seepCardPoints(card):specialPoints(card,spec);
+    for(const card of allCards(rules))result[cardKey(card)]=CAPTURE_SCORE_PROFILES.includes(rules.scoreProfile)?familyCardPoints(card,rules):rules.scoreProfile==='seep'?seepCardPoints(card,rules):specialPoints(card,spec);
     return result;
   }
   function cardPoints(card,rules){
     const key=cardKey(card),map=rules.cardPointOverrides;
     if(rules.customizeCardPoints&&map&&Object.hasOwn(map,key))return map[key];
-    return rules.scoreProfile==='seep'?seepCardPoints(card):specialPoints(card,scoreSpec(rules));
+    if(CAPTURE_SCORE_PROFILES.includes(rules.scoreProfile))return familyCardPoints(card,rules);
+    return rules.scoreProfile==='seep'?seepCardPoints(card,rules):specialPoints(card,scoreSpec(rules));
   }
-  function cardValues(card,rules){
+  function cardValues(card,rules,context='hand'){
+    if(Array.isArray(card.combinedValues))return card.combinedValues;
+    if(Number.isInteger(card.declaredValue))return [card.declaredValue];
     const key=cardKey(card),map=rules.cardValueOverrides;
     if(rules.customizeCardValues&&map&&Object.hasOwn(map,key)){
       const vals=map[key];
       return Array.isArray(vals)?vals.filter(v=>Number.isInteger(v)&&v>=1&&v<=30):[];
     }
-    return standardCardValues(card,rules);
+    return standardCardValues(card,rules,context);
   }
-  function cardValue(card,rules){return cardValues(card,rules)[0]??null;}
+  function tableCardValues(card,rules){return cardValues(card,rules,'table');}
+  function cardValue(card,rules,context='hand'){return cardValues(card,rules,context)[0]??null;}
   function maxBuildValue(rules){
-    if(!rules.customizeCardValues&&(rules.deckMode==='52'||rules.deckMode===undefined&&rules.deckSize!==40)&&!rules.jokerCount)
+    if(!rules.customizeCardValues&&(!rules.contextualValues||rules.contextualValues==='none')&&rules.jokerSet!=='zwicker'&&(rules.deckMode==='52'||rules.deckMode===undefined&&rules.deckSize!==40)&&!rules.jokerCount)
       return Math.max(rules.royalBigLittle?16:0,rules.royalAces?14:Number(rules.aceValue)||1,rules.royal?(rules.faceValues==='extended'?14:rules.faceValues==='italian'?10:13):10);
     return Math.max(0,...availableValues(rules));
   }
@@ -1704,7 +3142,7 @@
   }
   function findValuePartition(cards, target, desired, rules) {
     if (!cards.length || !Number.isInteger(target) || target < 1) return null;
-    const possible = cards.map(x => cardValues(x.card, rules).filter(v => v <= target));
+    const possible = cards.map(x => cardValues(x.card, rules,x.context||'table').filter(v => v <= target));
     if (possible.some(vals => !vals.length)) return null;
     // The common case has exactly one value for every card. No recursive
     // assignment or array copies are necessary before partitioning.
@@ -1736,13 +3174,17 @@
     return choose(0,0);
   }
   function makeDeck(rules=DEFAULT_RULES){
-    const mode=rules.deckMode,cards=allCards();
-    if(mode==='40')return cards.filter(c=>c.suit!=='X'&&c.rank<=10);
-    if(mode==='52')return cards.filter(c=>c.suit!=='X');
-    if(mode==='54')return cards;
-    if(mode==='custom'){const ids=new Set(Array.isArray(rules.deckCards)?rules.deckCards:[]);return cards.filter(c=>ids.has(c.id));}
-    // Compatibility for callers using the old deckSize/jokerCount API.
-    return cards.filter(c=>c.suit==='X'?Number(c.id.slice(1))<=(rules.jokerCount||0):rules.deckSize!==40||c.rank<8||c.rank>10);
+    const mode=rules.deckMode,cards=allCards(rules);
+    const ordinary=cards.filter(c=>c.suit!=='X');
+    let base;
+    if(mode==='40')base=ordinary.filter(c=>c.rank<=10);
+    else if(mode==='52')base=ordinary;
+    else if(mode==='54')base=cards;
+    else if(mode==='custom'){const ids=new Set(Array.isArray(rules.deckCards)?rules.deckCards:[]);base=cards.filter(c=>ids.has(c.id));}
+    else base=cards.filter(c=>c.suit==='X'?Number(c.id.slice(1))<=(rules.jokerCount||0):rules.deckSize!==40||c.rank<8||c.rank>10);
+    if(rules.jokerSet==='zwicker'&&mode!=='custom')base=[...base.filter(c=>c.suit!=='X'),...cards.filter(c=>c.suit==='X')];
+    const copies=rules.packCount===2?2:1;
+    return Array.from({length:copies},(_,copy)=>base.map(c=>copy?{...c,id:c.id+'@'+(copy+1),baseId:c.id,copy:copy+1}:{...c})).flat();
   }
   function shuffle(array, random = Math.random) {
     const deck = [...array];
@@ -1763,17 +3205,18 @@
     return [...new Set(Array.isArray(element.owners)?element.owners:[element.owner])]
       .filter(owner=>Number.isInteger(owner)&&owner>=0);
   }
-  function seepCardPoints(card){
-    return card.suit==='S'?card.rank:card.rank===1?1:card.id==='D10'?6:0;
+  function seepCardPoints(card,rules={}){
+    if(rules.seepVariant==='thirty')return cardKey(card)==='D10'?12:cardKey(card)==='S9'?9:cardKey(card)==='S2'||card.rank===1?1:0;
+    return card.suit==='S'?card.rank:card.rank===1?1:cardKey(card)==='D10'?6:0;
   }
   function beginSeepOpening(state,random){
-    const bidder=seepNextSeat(state.dealer);
+    const bidder=seatAfter(state.rules,state.dealer);
     let deck=state.stock;
     // Reject the whole opening when the bidder has no 9–K, as in the rules.
     // Reshuffle the preceding pack so deterministic test RNGs also advance.
     for(let attempt=0;attempt<1024;attempt++){
       const hand=deck.slice(-4).reverse();
-      if(hand.some(c=>c.rank>=9&&c.rank<=13)){
+      if(hand.some(c=>c.rank>=9&&c.rank<=13)&&(state.rules.seepVariant!=='thirty'||!deck.slice(-8,-4).some(c=>c.id==='D10'||c.id==='S9'))){
         state.stock=deck.slice(0,-8);
         state.players[bidder].hand=hand;
         state.hiddenTable=deck.slice(-8,-4).reverse().map(card=>({id:`t${state.nextId++}`,type:'loose',card}));
@@ -1789,12 +3232,13 @@
   function completeSeepDeal(state){
     const bidder=state.opening.bidder;
     // Complete the first circuit, then two more four-card circuits.
-    let seat=seepNextSeat(bidder);
-    while(state.stock.length){
+    let seat=seatAfter(state.rules,bidder);
+    const reserved=state.players.length===2?24:0;
+    while(state.stock.length>reserved){
       const target=seat===bidder?11:12;
       const count=Math.min(4,target-state.players[seat].hand.length,state.stock.length);
       for(let i=0;i<count;i++)state.players[seat].hand.push(state.stock.pop());
-      seat=seepNextSeat(seat);
+      seat=seatAfter(state.rules,seat);
     }
     state.opening=null;
     state.lastAction+=' Remaining cards dealt.';
@@ -1803,6 +3247,68 @@
     if(!state.rules.seepRules||state.opening?.stage!=='bid')return [];
     return [...new Set(state.players[state.turn].hand.filter(c=>c.rank>=9&&c.rank<=13).map(c=>c.rank))]
       .sort((a,b)=>a-b).map(value=>({kind:'bid',value,targetIds:[]}));
+  }
+  function profileRandom(state){
+    state.profileSeed=(Math.imul(state.profileSeed??1,1664525)+1013904223)>>>0;
+    return state.profileSeed/4294967296;
+  }
+  function fillProfileHands(state){
+    const n=state.players.length,limit=state.rules.dealMode==='full'?Math.floor((state.stock.length+state.players.reduce((a,p)=>a+p.hand.length,0))/n):state.rules.handSize;
+    for(let round=0;round<limit;round++)for(let step=1;step<=n;step++){
+      const p=state.players[seatAfter(state.rules,state.dealer,step)];
+      if(p.hand.length<round+1&&state.stock.length)p.hand.push(state.stock.pop());
+    }
+    for(const p of state.players){p.declarationBlocked=false;p.declaredGroup=[];p.exposedCardIds=[];}
+  }
+  function beginChkobbaOpening(state){
+    state.table=[];for(const p of state.players)p.hand=[];
+    const opener=seatAfter(state.rules,state.dealer);
+    state.players[opener].hand.push(state.stock.pop());
+    state.turn=opener;state.opening={stage:'keepOrTable',opener};
+    state.lastAction='The first player chooses whether to keep the drawn card or place it in the opening layout.';
+  }
+  function completeChkobbaOpening(state,destination){
+    const opener=state.opening.opener;
+    if(destination==='table')state.table.push({id:`t${state.nextId++}`,type:'loose',card:state.players[opener].hand.pop()});
+    fillProfileHands(state);
+    while(state.table.length<4)state.table.push({id:`t${state.nextId++}`,type:'loose',card:state.stock.pop()});
+    const counts=new Map();for(const e of state.table)counts.set(e.card.rank,(counts.get(e.card.rank)||0)+1);
+    if([...counts.values()].some(n=>n>=3)){
+      state.stock=shuffle(makeDeck(state.rules),()=>profileRandom(state));beginChkobbaOpening(state);
+      state.lastAction='Three equal ranks appeared in the opening layout. The pack was reshuffled; choose again.';
+      return;
+    }
+    state.opening=null;state.turn=opener;state.lastAction='Opening choice completed. Play begins.';
+  }
+  function dealProfileOpening(state,random){
+    const rule=state.rules.profileOpening;
+    if(rule==='none')return false;
+    if(rule==='chkobba'){state.profileSeed=Math.floor(random()*4294967296)>>>0;beginChkobbaOpening(state);return true;}
+    if(rule==='elewenjewe'){
+      for(const id of ['D13','D12','D11','D9']){
+        const index=state.stock.findIndex(c=>c.id===id),card=state.stock.splice(index,1)[0];
+        state.table.push({id:`t${state.nextId++}`,type:'loose',card});
+      }
+      fillProfileHands(state);return true;
+    }
+    for(let attempt=0;attempt<1024;attempt++){
+      if(attempt)state.stock=shuffle(makeDeck(state.rules),random);
+      state.table=[];for(const p of state.players)p.hand=[];
+      if(rule==='noJacks')fillProfileHands(state);
+      const buried=[];
+      while(state.table.length<state.rules.initialTableSize){
+        const card=state.stock.pop();
+        if(!card)throw Error('The opening restrictions cannot be satisfied.');
+        if((rule==='noJacks'||rule==='zandari')&&card.rank===11){
+          if(rule==='zandari')state.players[seatAfter(state.rules,state.dealer,-1)].hand.push(card);else buried.push(card);
+        }else state.table.push({id:`t${state.nextId++}`,type:'loose',card});
+      }
+      if(rule==='cirulla'&&state.table.filter(e=>e.card.rank===1).length>=2)continue;
+      state.stock.unshift(...buried);fillProfileHands(state);
+      if(rule==='callabra'){state.unclaimed=state.stock;state.stock=[];}
+      return true;
+    }
+    throw Error('The supplied shuffle could not produce a legal opening.');
   }
   function makeState(rules = rulesFor(), dealer = null, scores = [], round = 1, random = Math.random) {
     rules=normalizeRules(rules);
@@ -1813,20 +3319,25 @@
     const state = {
       rules: { ...rules }, players: Array.from({length:n},(_,i)=>({
         name:i===0?'You':n===2?'Computer':'CPU '+i,
-        hand:[],captured:[],sweeps:0,captureBonuses:{sameSuit:0,largeCapture:0,previousCard:0},score:scores[i]||0,...(rules.seepRules?{sweepPoints:0}:{})
+        hand:[],captured:[],sweeps:0,captureBonuses:{sameSuit:0,largeCapture:0,previousCard:0,identical:0,sweepSetup:0},score:scores[i]||0,...(rules.seepRules?{sweepPoints:0}:{})
       })), table: [], stock: shuffle(makeDeck(rules), random),
       dealer, turn: seatAfter(rules,dealer), lastCapture: null, nextId: 1, extraTurnFor: null, lastActor: null, unclaimed: [],
-      previousPlay:null, scoreCarry:{cards:0},
+      previousPlay:null, scoreCarry:{cards:0},dealNumber:0,setAside:[],buildSignals:[],
       round, phase: 'playing', result: null, lastAction: 'New hand dealt.',
       log: [], moveNumber: 0
     };
-    if(rules.seepRules){
+    if(captureFamilyEnabled(rules)){beginCaptureFamily(state,random);}
+    else if(rules.seepRules){
       state.seepLead=(scores[0]||0)-(scores[1]||0);
       beginSeepOpening(state,random);
-    }else drawCards(state, true, random);
+    }else if(!dealProfileOpening(state,random))drawCards(state, true, random);
+    if(rules.profileEconomy==='papillon'){
+      state.profilePool=20*n;state.papillonCandidates=[];state.lastSpread=null;state.papillonCardCarry=1;
+      for(const p of state.players)p.profilePoints=-20;
+    }
     if(!rules.seepRules&&rules.openingCapture==='total15'){
       const cards=state.table.map(e=>e.card);let sums=new Set([0]);
-      for(const card of cards){const next=new Set();for(const n of sums)for(const v of cardValues(card,rules))if(n+v<=30)next.add(n+v);sums=next;}
+      for(const card of cards){const next=new Set();for(const n of sums)for(const v of rules.profileOpening==='cirulla'&&cardKey(card)==='H7'?Array.from({length:10},(_,i)=>i+1):tableCardValues(card,rules))if(n+v<=30)next.add(n+v);sums=next;}
       const sweeps=sums.has(30)?2:sums.has(15)?1:0;
       if(sweeps){
         state.players[dealer].captured.push(...cards);state.players[dealer].sweeps+=sweeps;state.table=[];state.lastCapture=dealer;
@@ -1867,6 +3378,9 @@
     throw Error('Unable to deal a legal starting table after reshuffling.');
   }
   function drawCards(state, initial = false, random=Math.random) {
+    const schedule=state.rules.dealSchedule||'regular';
+    const batch=state.dealNumber||0;
+    state.dealNumber=batch+1;state.pluckUsed=state.players.map(()=>false);
     if(initial&&['basra','pasur'].includes(state.rules.initialTableRule)){
       specialOpeningDeal(state,random);return;
     }
@@ -1876,7 +3390,7 @@
         let card;
         while(state.stock.length){
           const c=state.stock.pop(),same=state.table.filter(e=>e.card.rank===c.rank).length;
-          const bad=rule==='distinct-nonpoints'?(same>0||c.rank===1||c.id==='D10'||c.id==='S2'):
+          const bad=rule==='distinct-nonpoints'?(same>0||c.rank===1||cardKey(c)==='D10'||cardKey(c)==='S2'):
             rule==='no-three-faces'?(c.rank>=11&&c.rank<=13&&same>=2):rule==='no-three-kings'?(c.rank===13&&same>=2):false;
           if(bad){deferred.push(c);continue;}card=c;break;
         }
@@ -1885,9 +3399,16 @@
       }
       state.stock.unshift(...deferred);
     }
-    const count=state.rules.dealMode==='full'?state.stock.length:Math.min(state.stock.length,state.players.length*(state.rules.handSize||4));
+    const size=schedule==='zwicker'?[4,4,5][batch]||5:schedule==='krypkasino'?(initial?state.rules.handSize:4):state.rules.handSize||4;
+    let count=state.rules.dealMode==='full'?state.stock.length:Math.min(state.stock.length,state.players.length*size);
+    if(state.rules.remainderMode==='table')count-=count%state.players.length;
+    for(const p of state.players){p.declarationBlocked=false;p.declaredGroup=[];p.exposedCardIds=[];}
     // Alternate from the nondealer, including a legal smaller/unequal final batch.
     for(let i=0;i<count;i++)state.players[seatAfter(state.rules,state.dealer,1+i)].hand.push(state.stock.pop());
+    if(state.rules.remainderMode==='table'&&state.stock.length<state.players.length)
+      while(state.stock.length)state.table.push({id:`t${state.nextId++}`,type:'loose',card:state.stock.pop()});
+    if(state.rules.profileEconomy==='papillon')state.turn=seatAfter(state.rules,state.dealer);
+    if(state.rules.removeCourtsOnDeal){const courts=state.table.filter(e=>e.type==='loose'&&e.card.rank>=11&&e.card.rank<=13);state.setAside=(state.setAside||[]).concat(courts.flatMap(cardsInElement));state.table=state.table.filter(e=>!courts.includes(e));}
   }
   function cardsInElement(element) {
     return element.type === 'loose' ? [element.card] : element.groups.flat();
@@ -1940,11 +3461,12 @@
     // A multiple build occupies one table element, regardless of its number
     // of equal-valued groups. Each independent owned element needs a distinct
     // physical card in the remaining hand, even if the values are identical.
-    const own = table.filter(element => element.type === 'build' && buildOwners(element).includes(player));
+    let own=table.filter(element=>element.type==='build'&&buildOwners(element).includes(player));
+    if(state.rules.mutableBuilds)own=own.filter((b,i)=>own.findIndex(x=>x.value===b.value)===i);
     const values = hand.map(card => cardValues(card, state.rules));
     const obligations = own.map(element => ({
       value: element.value,
-      choices: values.flatMap((possible, index) => possible.includes(element.value) ? [index] : [])
+      choices: values.flatMap((possible, index) => (element.protected?canCaptureProtected(element,hand[index],state.rules):possible.includes(element.value)) ? [index] : [])
     })).sort((a,b) => a.choices.length - b.choices.length);
     for (const obligation of obligations) {
       if (!obligation.choices.length) return `You must retain a ${obligation.value} to capture your existing build.`;
@@ -1974,8 +3496,10 @@
   // part of its eligible floor and an ace cannot evade an existing ace.
   function powerCaptureOptions(table,card,rules){
     const power=rules.cardPowers||'none',loose=table.filter(e=>e.type==='loose');
+    if(power==='jackSweep'&&card.rank===11||power==='jokerSweep'&&card.suit==='X')return table.length?[table.map(e=>e.id)]:[];
+    if(power==='cirullaAce'&&profileCardValue(card,rules)===1&&!loose.some(e=>profileCardValue(e.card,rules)===1))return table.length?[table.map(e=>e.id)]:[];
     if(power==='basra'){
-      if(card.rank===11||card.id==='D7')return table.length?[table.map(e=>e.id)]:[];
+      if(card.rank===11||cardKey(card)==='D7')return table.length?[table.map(e=>e.id)]:[];
       if(card.rank===12||card.rank===13){
         const ids=loose.filter(e=>e.card.rank===card.rank).map(e=>e.id);
         return ids.length?[ids]:[];
@@ -2001,7 +3525,7 @@
     let sums=new Set([0]);
     for(const item of selection){
       const next=new Set();
-      for(const value of cardValues(item.card,rules))for(const sum of sums)if(sum+value<=maximum)next.add(sum+value);
+      for(const value of tableCardValues(item.card,rules))for(const sum of sums)if(sum+value<=maximum)next.add(sum+value);
       sums=next;if(!sums.size)break;
     }
     const value=targets.find(target=>sums.has(target));
@@ -2009,6 +3533,16 @@
   }
   function describeCapture(selection,card,rules,table=selection){
     if(!selection.length)return {ok:false,reason:'Select at least one table card to capture.'};
+    if(selection.some(e=>e.protected))return selection.length===1&&canCaptureProtected(selection[0],card,rules)?{ok:true}:{ok:false,reason:'An Esun pile must be captured whole and alone by a legal matching or additive partition.'};
+    if(rules.distinctCaptureRanks&&selection.flatMap(cardsInElement).length>1){
+      const ranks=[card,...selection.flatMap(cardsInElement)].map(c=>c.declaredValue??c.rank);
+      if(new Set(ranks).size!==ranks.length)return {ok:false,reason:'A multi-card Yorùbá capture must contain distinct ranks, different from the played card.'};
+    }
+    if((rules.profileCapture||'standard')!=='standard'){
+      const ids=selection.map(e=>e.id).sort().join(',');
+      return profileCaptureOptions(table,card,rules).some(option=>option.slice().sort().join(',')===ids)?{ok:true}:{ok:false,reason:'The selection does not form a legal '+rules.profileCapture+' capture.'};
+    }
+    if(rules.allMatchingFaces&&!cardValues(card,rules).length&&selection.every(e=>e.type==='loose'&&rankMatch(e.card,card,rules)))return {ok:true};
     const powers=powerCaptureOptions(table,card,rules);
     if(powers!==null){
       const ids=new Set(selection.map(e=>e.id));
@@ -2020,6 +3554,117 @@
     if(match.ok||rules.captureRule!=='matchOrTotal')return match;
     return describeComplementaryCapture(selection,card,rules);
   }
+  function rankCaptureValid(selection,card,rules){
+    return !!selection.length&&selection.every(e=>e.type==='loose'&&rankMatch(e.card,card,rules))&&
+      (selection.length===1||rules.allMatchingFaces||rules.rankCaptureCount==='odd'&&rules.captureGroups!=='one'&&selection.length%2===1);
+  }
+  function* rankCaptureMoves(table,card,rules,stop=()=>false){
+    const matching=table.filter(e=>e.type==='loose'&&rankMatch(e.card,card,rules));
+    for(const item of matching){if(stop())return;yield {kind:'capture',cardId:card.id,targetIds:[item.id]};}
+    if(rules.allMatchingFaces||rules.rankCaptureCount==='odd'&&rules.captureGroups!=='one')for(const set of handSelections(matching,rules.allMatchingFaces?2:3,matching.length,stop))if(rules.allMatchingFaces||set.length%2===1)yield {kind:'capture',cardId:card.id,targetIds:set.map(e=>e.id)};
+  }
+  function profileCaptureOptions(table,card,rules,stop=()=>false){
+    const result=[],seen=new Set(),loose=table.filter(e=>e.type==='loose'),matches=loose.filter(e=>e.card.rank===card.rank);
+    const add=ids=>{const key=ids.slice().sort().join(',');if(ids.length&&!seen.has(key)){seen.add(key);result.push(ids);}};
+    const subsets=items=>Array.from({length:1<<items.length},(_,bits)=>items.filter((_,i)=>bits&(1<<i)).map(e=>e.id));
+    if(rules.profileCapture==='papillon'){
+      for(const item of matches)add([item.id]);
+      if(matches.length===3)add(matches.map(e=>e.id));
+      if(card.rank>=2&&card.rank<=9){
+        const entries=loose.filter(e=>e.card.rank<10).map(e=>({id:e.id,values:[e.card.rank]}));
+        for(const ids of exactSumSelections(entries,card.rank,stop))add(ids);
+      }
+      return result;
+    }
+    for(const ids of subsets(matches))add(ids);
+    if(card.rank<=10)for(const total of [8,10]){
+      const entries=loose.filter(e=>e.card.rank<total).map(e=>({id:e.id,values:[e.card.rank]}));
+      const equal=loose.filter(e=>e.card.rank===total);
+      for(const ids of exactSumSelections(entries,total-card.rank,stop)){
+        if(rules.profileCapture==='snitchems')add(ids);
+        for(const extras of subsets(equal))if(extras.length)add([...ids,...extras]);
+      }
+    }
+    return result;
+  }
+  function papillonCanCapture(state){
+    if(state.papillonForcedSpread===state.turn)return false;
+    const hand=state.players[state.turn].hand;
+    if(hand.length===3&&hand.every(c=>c.rank===hand[0].rank)&&state.table.some(e=>e.type==='loose'&&e.card.rank===hand[0].rank))return true;
+    return hand.some(card=>profileCaptureOptions(state.table,card,state.rules).length>0);
+  }
+  function canCaptureProtected(element,card,rules){
+    const loose=cardsInElement(element).map((c,i)=>({id:'esun-'+i,type:'loose',card:c}));
+    return describeCapture(loose,card,{...rules,protectedBuilds:false,allMatchingFaces:!rules.distinctCaptureRanks}).ok;
+  }
+  function describeProtectedBuild(selection,card,remainingHand,rules,value){
+    if(!selection.length||selection.some(e=>e.type!=='loose'))return {ok:false,reason:'Form an Esun from a hand card and loose table cards; existing protected piles cannot be changed.'};
+    const cards=[card,...selection.flatMap(cardsInElement)],element={type:'build',value,groups:[cards],protected:true};
+    const witness=remainingHand.find(c=>(cardValues(c,rules).length?cardValues(c,rules):[c.rank]).includes(value)&&canCaptureProtected(element,c,rules));
+    if(!witness)return {ok:false,reason:'Keep a card that can legally capture the whole protected pile.'};
+    return {ok:true,build:{value,groups:[cards],protected:true,operation:'create',kind:'protected'}};
+  }
+  function* protectedBuildMoves(state,card,stop=()=>false){
+    const loose=state.table.filter(e=>e.type==='loose'),rules=state.rules,seen=new Set();
+    const remainingHand=state.players[state.turn].hand.filter(c=>c.id!==card.id);
+    if(!remainingHand.length)return;
+    function* emit(ids){
+      if(!ids.length||stop())return;
+      const key=ids.slice().sort().join(',');if(seen.has(key))return;seen.add(key);
+      yield* legalBuildOptions(state,card.id,ids);
+    }
+    // For ordinary Esun, enumerate unions of genuine capture groups. A
+    // modulo-sum or arbitrary subset search would examine billions of
+    // impossible piles on a crowded table (for example many sixes for a
+    // seven), although each individual complete group is easy to find.
+    if((rules.captureRule||'match')==='match'&&(rules.cardPowers||'none')==='none'&&(rules.profileCapture||'standard')==='standard'){
+      for(const witness of remainingHand){
+        if(stop())return;
+        const targets=cardValues(witness,rules),playedValues=cardValues(card,rules,'table');
+        if(!targets.length){
+          if(rules.distinctCaptureRanks||!rules.directCapture||!rankMatch(card,witness,rules))continue;
+          const matches=loose.filter(e=>rankMatch(e.card,witness,rules));
+          function* faces(start,ids){
+            yield* emit(ids);
+            for(let i=start;i<matches.length&&!stop();i++)yield* faces(i+1,[...ids,matches[i].id]);
+          }
+          yield* faces(0,[]);continue;
+        }
+        if(rules.distinctCaptureRanks&&card.rank===witness.rank)continue;
+        for(const target of targets){
+          const entries=loose.filter(e=>!rules.distinctCaptureRanks||e.card.rank!==witness.rank&&e.card.rank!==card.rank)
+            .map(e=>({id:e.id,values:cardValues(e.card,rules,'table').filter(v=>v<=target)})).filter(e=>e.values.length);
+          const validRanks=ids=>!rules.distinctCaptureRanks||new Set([card.rank,...ids.map(id=>loose.find(e=>e.id===id).card.rank)]).size===ids.length+1;
+          function* wholeGroups(available){
+            for(const ids of exactSumSelections(available,target,stop))
+              if((ids.length===1?rules.directCapture:rules.additiveCapture)&&validRanks(ids))yield ids;
+          }
+          function* extend(ids,previous=''){
+            if(stop()||!validRanks(ids))return;
+            yield* emit(ids);
+            if(rules.captureGroups==='one')return;
+            const available=entries.filter(e=>!ids.includes(e.id));
+            for(const group of wholeGroups(available)){
+              const key=group.slice().sort().join(',');if(key<=previous)continue;
+              yield* extend([...ids,...group],key);
+            }
+          }
+          for(const value of playedValues){
+            if(value===target&&rules.directCapture)yield* extend([]);
+            else if(value<target&&rules.additiveCapture)
+              for(const ids of exactSumSelections(entries,target-value,stop))yield* extend(ids);
+          }
+        }
+      }
+      return;
+    }
+    // Custom card powers can have non-additive capture semantics.
+    function* walk(start,ids){
+      yield* emit(ids);
+      for(let i=start;i<loose.length&&!stop();i++)yield* walk(i+1,[...ids,loose[i].id]);
+    }
+    yield* walk(0,[]);
+  }
   function describeMatchingCapture(selection, card, rules) {
     if (!selection.length) return { ok:false, reason:'Select at least one table card to capture.' };
     if(rules.directCapture===false||rules.additiveCapture===false||rules.captureGroups==='one'||rules.additiveBuilds){
@@ -2027,8 +3672,8 @@
     }
     const playedValues = cardValues(card, rules);
     if (!playedValues.length) {
-      if (selection.length !== 1 || selection[0].type !== 'loose' || !rankMatch(selection[0].card,card,rules)) {
-        return { ok:false, reason:'A non-numerical face card or rank-only card captures one equal-rank card that is also rank-only.' };
+      if(!rankCaptureValid(selection,card,rules)) {
+        return { ok:false, reason:'Select the permitted number of matching non-numerical rank cards.' };
       }
       return {ok:true};
     }
@@ -2044,14 +3689,14 @@
   function describeCustomCapture(selection,card,rules){
     const direct=rules.directCapture!==false,sum=rules.additiveCapture!==false;
     const played=cardValues(card,rules);
-    if(!played.length)return direct&&selection.length===1&&selection[0].type==='loose'&&rankMatch(selection[0].card,card,rules)
+    if(!played.length)return direct&&rankCaptureValid(selection,card,rules)
       ?{ok:true}:{ok:false,reason:'Non-numerical face cards require a direct rank match.'};
     for(const target of played){
       const fixed=selection.filter(e=>e.type==='build'&&(!rules.additiveBuilds||e.groups.length!==1));
       if(fixed.some(e=>e.value!==target))continue;
       const entries=selection.filter(e=>!fixed.includes(e));
       const choices=entries.map(e=>{
-        const vals=e.type==='build'?[e.value]:cardValues(e.card,rules);
+        const vals=e.type==='build'?[e.value]:tableCardValues(e.card,rules);
         return vals.filter(v=>v<=target&&(e.type==='build'||direct||v!==target)&&(sum||v===target));
       });
       if(choices.some(x=>!x.length))continue;
@@ -2095,6 +3740,11 @@
     yield* walk(0,new Set([0]),[]);
   }
   function* rawCaptureMoves(state,card,stop=()=>false){
+    for(const item of state.table)if(item.protected&&canCaptureProtected(item,card,state.rules))yield {kind:'capture',cardId:card.id,targetIds:[item.id]};
+    if((state.rules.profileCapture||'standard')!=='standard'){
+      for(const ids of profileCaptureOptions(state.table,card,state.rules,stop))yield {kind:'capture',cardId:card.id,targetIds:ids};
+      return;
+    }
     const captureRule=state.rules.captureRule||'match';
     const powers=powerCaptureOptions(state.table,card,state.rules);
     if(powers!==null){
@@ -2105,7 +3755,7 @@
     if(captureRule!=='match'){
       for(const value of cardValues(card,state.rules)){
         const target=state.rules.captureTotal-value;
-        const entries=state.table.filter(e=>e.type==='loose').map(e=>({id:e.id,values:cardValues(e.card,state.rules).filter(v=>v<=target)})).filter(e=>e.values.length);
+        const entries=state.table.filter(e=>e.type==='loose').map(e=>({id:e.id,values:tableCardValues(e.card,state.rules).filter(v=>v<=target)})).filter(e=>e.values.length);
         for(const ids of exactSumSelections(entries,target,stop)){
           const key=ids.slice().sort().join(',');if(seen.has(key))continue;seen.add(key);
           yield {kind:'capture',cardId:card.id,targetIds:ids};
@@ -2115,12 +3765,12 @@
     }
     const vals=cardValues(card,state.rules);
     if(!vals.length){
-      for(const item of state.table)if(item.type==='loose'&&rankMatch(item.card,card,state.rules))yield {kind:'capture',cardId:card.id,targetIds:[item.id]};
+      yield* rankCaptureMoves(state.table,card,state.rules,stop);
       return;
     }
     for(const target of vals){
       const entries=[...state.table.filter(x=>x.type==='build'&&(x.value===target||state.rules.additiveBuilds&&x.groups.length===1&&x.value<target)).map(x=>({id:x.id,values:[x.value]})),
-        ...state.table.filter(x=>x.type==='loose').map(x=>({id:x.id,values:cardValues(x.card,state.rules).filter(v=>v<=target)})).filter(x=>x.values.length)];
+        ...state.table.filter(x=>x.type==='loose').map(x=>({id:x.id,values:tableCardValues(x.card,state.rules).filter(v=>v<=target)})).filter(x=>x.values.length)];
       for(const ids of hintSubsets(entries,target,[0],false,stop)){
         const key=ids.slice().sort().join(',');if(seen.has(key))continue;seen.add(key);
         yield {kind:'capture',cardId:card.id,targetIds:ids};
@@ -2129,6 +3779,15 @@
   }
   function capturePolicy(state,action,card,selected){
     const rules=state.rules;
+    if(action.kind==='trail'&&rules.profileEconomy==='papillon')return 'Papillon uses a whole-hand spread when no capture is possible.';
+    if(action.kind==='trail'&&rules.captureFromAnyHand){
+      for(const held of state.players[state.turn].hand)for(const move of rawCaptureMoves(state,held))
+        if(validateAction(state,move,true).ok)return 'A card in your hand can capture; choose a legal capture.';
+    }
+    if(action.kind==='capture'&&rules.requireAllDirect){
+      const values=cardValues(card,rules),ids=new Set(selected.map(e=>e.id));
+      if(state.table.some(e=>e.type==='loose'&&!ids.has(e.id)&&(values.length?tableCardValues(e.card,rules).some(v=>values.includes(v)):rankMatch(e.card,card,rules))))return 'Include every matching loose table card.';
+    }
     if(action.kind==='trail'&&rules.forcedCapture&&rules.forcedCapture!=='optional'&&(rules.forcedCapture!=='faces'||card.rank>=11&&card.rank<=13)){
       const candidates=rules.forcedCapture==='direct'?state.table.filter(e=>e.type==='loose').map(e=>({kind:'capture',cardId:card.id,targetIds:[e.id]})):rawCaptureMoves(state,card);
       for(const move of candidates){
@@ -2151,14 +3810,14 @@
   // Once declared, its announced magnitude is used for matching, building,
   // reservations and further modifications.
   function redSuit(card){return card.suit==='H'||card.suit==='D';}
-  function constructionValues(card,rules){
+  function constructionValues(card,rules,context='hand'){
     const sign=rules.colorArithmetic&&redSuit(card)?-1:1;
-    return cardValues(card,rules).map(v=>v*sign);
+    return cardValues(card,rules,context).map(v=>v*sign);
   }
   function signedTotals(cards,rules){
     let totals=new Set([0]);
-    for(const {card} of cards){
-      const vals=constructionValues(card,rules);
+    for(const {card,context='table'} of cards){
+      const vals=constructionValues(card,rules,context);
       if(!vals.length)return new Set();
       const next=new Set();
       for(const total of totals)for(const v of vals)next.add(total+v);
@@ -2169,7 +3828,7 @@
   // Single-card matching groups need no arithmetic and retain their
   // magnitude. For groups involving arithmetic, color determines the sign.
   function coloredGroupValue(cards,target,rules){
-    if(cards.length===1)return cardValues(cards[0].card,rules).includes(target)?target:null;
+    if(cards.length===1)return cardValues(cards[0].card,rules,cards[0].context||'table').includes(target)?target:null;
     if(!cards.length)return null;
     const red=cards.filter(x=>redSuit(x.card)).length,black=cards.length-red;
     if(red&&!rules.subtractiveBuilds||black>1&&rules.additiveBuilding===false)return null;
@@ -2177,7 +3836,7 @@
     return totals.has(target)?target:rules.negativeBuilds&&rules.subtractiveBuilds&&totals.has(-target)?-target:null;
   }
   function coloredPartition(cards,target,desired,rules){
-    if(!cards.length||cards.some(x=>!cardValues(x.card,rules).length))return null;
+    if(!cards.length||cards.some(x=>!cardValues(x.card,rules,x.context||'table').length))return null;
     // Fast paths for monochrome groups; the ordinary partition solver
     // is valid for these when the corresponding arithmetic is enabled.
     const red=cards.filter(x=>redSuit(x.card)).length;
@@ -2242,7 +3901,7 @@
   function constructionPartition(cards,target,desired,rules){
     if(rules.colorArithmetic)return coloredPartition(cards,target,desired,rules);
     if(rules.additiveBuilding!==false)return findValuePartition(cards,target,desired,rules);
-    if(!cards.length||cards.some(x=>!cardValues(x.card,rules).includes(target)))return null;
+    if(!cards.length||cards.some(x=>!cardValues(x.card,rules,x.context||'table').includes(target)))return null;
     if(desired==='single'&&cards.length!==1||desired==='multiple'&&cards.length<2)return null;
     return cards.map(x=>[x.card]);
   }
@@ -2262,8 +3921,15 @@
     }
     const builds = selection.filter(e => e.type === 'build');
     const loose = selection.filter(e => e.type === 'loose').map(e => ({card:e.card}));
-    if (loose.some(x => !cardValues(x.card, rules).length)) {
+    if (loose.some(x => !cardValues(x.card,rules,x.context||'table').length)) {
       return {ok:false,reason:'Face cards need numerical Royal values to form builds.'};
+    }
+    if(rules.raiseWithTableCards&&loose.length&&rules.additiveBuilding!==false&&!rules.colorArithmetic){
+      const changed=builds.filter(b=>b.value!==requestedValue),matching=builds.filter(b=>b.value===requestedValue);
+      if(changed.length===1&&changed[0].groups.length===1&&requestedValue>changed[0].value&&(!matching.length||rules.multipleBuilds)&&requestedMode!=='extend'&&requestedMode!=='multiple'){
+        const additions=constructionPartition([{card,context:'hand'},...loose],requestedValue-changed[0].value,'single',rules);
+        if(additions)return {ok:true,build:{value:requestedValue,groups:[[...cardsInElement(changed[0]),...additions[0]],...matching.flatMap(b=>b.groups)],kind:matching.length?'multiple':'single',operation:matching.length?'merge':'raise'}};
+      }
     }
     if (builds.length > 1) {
       // One contributed hand card must raise exactly one single build.
@@ -2273,7 +3939,7 @@
       const lower=builds.filter(b=>b.value!==requestedValue);
       const matching=builds.filter(b=>b.value===requestedValue);
       if(!lower.length&&rules.mergeSameValue){
-        const extra=constructionPartition([{card},...loose],requestedValue,'any',rules);
+        const extra=constructionPartition([{card,context:'hand'},...loose],requestedValue,'any',rules);
         if(extra)return {ok:true,build:{value:requestedValue,groups:matching.flatMap(b=>b.groups).concat(extra),kind:'multiple',operation:'merge'}};
       }
       if(lower.length!==1||!matching.length||lower[0].groups.length!==1||
@@ -2287,12 +3953,12 @@
     if(requestedMode==='merge')return {ok:false,reason:'Select a single build to raise and a matching build to merge.'};
     if (!builds.length) {
       if (!loose.length && !rules.singleCardBuild) return {ok:false,reason:'Select at least one table card to build.'};
-      let groups = constructionPartition([{card}, ...loose], requestedValue,
+      let groups = constructionPartition([{card,context:'hand'}, ...loose], requestedValue,
         requestedMode === 'single' ? 'single' : requestedMode === 'multiple' ? 'multiple' : 'any', rules);
       let signed=requestedValue;
       if(groups&&groups.length===1&&rules.colorArithmetic)signed=coloredGroupValue(groups[0].map(card=>({card})),requestedValue,rules)??requestedValue;
       if(!groups&&loose.length===1&&requestedMode!=='multiple'){
-        const difference=subtractionValue(playedValues,cardValues(loose[0].card,rules),requestedValue,rules);
+        const difference=subtractionValue(playedValues,tableCardValues(loose[0].card,rules),requestedValue,rules);
         if(difference!==null){groups=[[card,loose[0].card]];signed=difference;}
       }
       if (!groups) return {ok:false,reason:'Selected cards do not form the requested build.'};
@@ -2302,7 +3968,7 @@
     const current = builds[0];
     if (requestedValue === current.value && requestedMode !== 'raise') {
       if (!rules.multipleBuilds) return {ok:false,reason:'Multiple builds are disabled.'};
-      const groups = constructionPartition([{card}, ...loose], current.value, 'any', rules);
+      const groups = constructionPartition([{card,context:'hand'}, ...loose], current.value, 'any', rules);
       if (!groups) return {ok:false,reason:'The additional group must equal the build value.'};
       return {ok:true,build:{value:current.value,groups:current.groups.concat(groups),kind:'multiple',operation:'extend'}};
     }
@@ -2346,7 +4012,7 @@
       groups=[...matching.flatMap(b=>b.groups),house.groups[0].concat(card),...extra];
       operation=matching.length?'merge':'raise';
     }else{
-      const extra=findValuePartition([{card},...loose],value,'any',rules);
+      const extra=findValuePartition([{card,context:'hand'},...loose],value,'any',rules);
       if(!extra)return {ok:false,reason:'The played card and selected loose cards must make complete groups of the house value.'};
       groups=[...matching.flatMap(b=>b.groups),...extra];
       operation=matching.length?'extend':'create';
@@ -2389,7 +4055,103 @@
   // A claim uses only captured points. In the three-sided game, a
   // provisional club lead is not secure while uncaptured clubs could
   // still change the winner or trigger the unusual tied-pair exception.
+  function profileCardValue(card,rules){return card.declaredValue??cardValue(card,rules)??0;}
+  function threeCardGroups(cards){
+    const groups=[];
+    for(let i=0;i<cards.length-2;i++)for(let j=i+1;j<cards.length-1;j++)for(let k=j+1;k<cards.length;k++)groups.push([cards[i],cards[j],cards[k]]);
+    return groups;
+  }
+  function handDeclarationOptions(state){
+    const rule=state.rules.handDeclaration||'none',player=state.players[state.turn];
+    if(state.phase!=='playing'||rule==='none'||state.opening||state.orangeWindow||player.declarationBlocked||player.declaredGroup?.length)return [];
+    if(rule!=='cirullone'&&player.hand.length!==3)return [];
+    const options=[];
+    for(const cards of threeCardGroups(player.hand)){
+      const wild=rule==='cirulla'||rule==='cirullone'?cards.find(c=>c.id==='H7'):null;
+      for(const wildValue of wild?Array.from({length:10},(_,i)=>i+1):[null]){
+        const values=cards.map(c=>c===wild?wildValue:profileCardValue(c,state.rules)),sum=values.reduce((n,v)=>n+v,0);
+        let points=0,names=[];
+        if(rule==='cirulla'||rule==='cirullone'){
+          if(values.every(v=>v===values[0])){points=10;names=['Three of a kind'];}
+          else if(sum<=9){points=3;names=['Low hand'];}
+        }else{
+          if(cards.every(c=>c.suit===cards[0].suit)){points+=3;names.push('Flor');}
+          const sorted=values.slice().sort((a,b)=>a-b);
+          if(sorted[1]===sorted[0]+1&&sorted[2]===sorted[1]+1){points+=3;names.push('Escalera');}
+          if(values.every(v=>v===values[0])){points+=20;names.push('Chorizo');}
+          if(rule==='baciga'&&sum<=9){points+=2;names.push('Báciga');}
+          if(rule==='chorizo'&&sum===9){points+=3;names.push('Tres de nueve');}
+          if(rule==='chorizo'&&sum<=7){points+=2;names.push('Dos de miseria');}
+        }
+        const base={kind:'handDeclare',cardIds:cards.map(c=>c.id),targetIds:[],...(wild?{wildValue}:{}),points};
+        if(points)options.push({...base,label:names.join(' + ')+' · '+points+' points'+(wild?' · 7♥ as '+wildValue:'')});
+        if(state.rules.declarationBank15&&sum===15)options.push({...base,bank:true,points:points+1,label:[...names,'Escoba en mano'].join(' + ')+' · '+(points+1)+' points'});
+      }
+    }
+    return options;
+  }
+  function sameProfileAction(a,b){
+    return a.kind===b.kind&&a.destination===b.destination&&a.wildValue===b.wildValue&&!!a.bank===!!b.bank&&a.playerIndex===b.playerIndex&&
+      (a.cardIds||[]).slice().sort().join(',')===(b.cardIds||[]).slice().sort().join(',');
+  }
+  function profileActions(state,cardId){
+    if(!state||state.phase!=='playing')return [];
+    if(state.opening?.stage==='keepOrTable')return [
+      {kind:'openingChoice',destination:'hand',targetIds:[],label:'Keep the drawn card'},
+      {kind:'openingChoice',destination:'table',targetIds:[],label:'Place the drawn card on the table'}];
+    if(state.orangeWindow)return [
+      {kind:'orangeClaim',playerIndex:state.turn,targetIds:[],label:'Call orange · 10 points'},
+      {kind:'orangePass',playerIndex:state.turn,targetIds:[],label:'Pass the orange call'}];
+    const actions=handDeclarationOptions(state).filter(a=>!cardId||a.cardIds.includes(cardId));
+    if(state.rules.profileEconomy==='papillon'){
+      if(!papillonCanCapture(state))actions.push({kind:'spreadHand',cardIds:state.players[state.turn].hand.map(c=>c.id),targetIds:[],label:'Spread your hand on the table'});
+      const hand=state.players[state.turn].hand;
+      if(state.papillonForcedSpread!==state.turn&&hand.length===3&&hand.every(c=>c.rank===hand[0].rank))for(const item of state.table)
+        if(item.type==='loose'&&item.card.rank===hand[0].rank)actions.push({kind:'papillonTriple',cardIds:hand.map(c=>c.id),targetIds:[item.id],label:'Capture with all three matching cards'});
+    }
+    if(claimStatus(state).ok)actions.push({kind:'claim',playerIndex:state.turn,targetIds:[],label:'Announce the target and win'});
+    return actions;
+  }
+  function profileMandatoryActions(state){
+    return state.opening?.stage==='keepOrTable'||state.orangeWindow||state.rules.profileEconomy==='papillon'&&!papillonCanCapture(state);
+  }
+  function profileStatus(state,viewer=0){
+    if(state.opening?.stage==='keepOrTable')return {title:'Chkobba opening',message:state.turn===viewer?'Keep your drawn card, or place it in the four-card opening layout.':'The first player is choosing where to place the drawn card.',handSelectable:false,tableSelectable:false};
+    if(state.orangeWindow)return {title:'Orange call',message:'The capture contained hearts (red) and diamonds (yellow). The current caller can claim 10 points or pass.',handSelectable:false,tableSelectable:false};
+    if(state.players[state.turn]?.declaredGroup?.length)return {title:'Declared group',message:'Play the remaining declared cards before selecting another card.',handSelectable:true,tableSelectable:true};
+    if(state.rules.profileEconomy==='papillon'&&(state.papillonForcedSpread===state.turn||state.turn===viewer&&!papillonCanCapture(state)))return {title:'Spread the hand',message:state.papillonForcedSpread===state.turn?'After a sauterelle, spread the whole hand and pay one counter per card to the pool.':'No legal capture is available. Spread the whole hand and pay one counter per card to the pool.',handSelectable:false,tableSelectable:false};
+    if(state.turn===viewer&&(state.rules.handDeclaration||'none')!=='none'&&handDeclarationOptions(state).length)return {title:'Declaration available',message:'You may expose a qualifying three-card combination for its bonus before playing.',handSelectable:true,tableSelectable:true};
+    return null;
+  }
+  function preferredProfileAction(state){
+    const options=profileActions(state);
+    const claim=options.find(a=>a.kind==='claim');if(claim)return claim;
+    const declarations=options.filter(a=>a.kind==='handDeclare');
+    if(declarations.length)return declarations.reduce((a,b)=>b.points>a.points?b:a);
+    if(profileMandatoryActions(state))return options.find(a=>a.kind==='orangeClaim')||options.find(a=>a.destination==='hand')||options[0]||null;
+    return null;
+  }
+  function lockedClaimPoints(state){
+    const points=scoreHand(state).map(p=>({...p})),sides=scoringSides(state),deck=makeDeck(state.rules),spec=scoreSpec(state.rules);
+    const captured=new Set(sides.flatMap(side=>side.captured.map(card=>card.id))),uncaptured=deck.filter(card=>!captured.has(card.id));
+    for(let i=0;i<points.length;i++){
+      const counts=sides.map(p=>p.captured.length),suits=sides.map(p=>p.captured.filter(c=>c.suit===spec.suit).length);
+      const remaining=deck.length-counts.reduce((n,v)=>n+v,0),remainingSuit=deck.filter(c=>c.suit===spec.suit).length-suits.reduce((n,v)=>n+v,0);
+      if(state.rules.scoreProfile!=='haitian'&&!counts.every((v,j)=>j===i||counts[i]>v+remaining)){const secured=counts.every((v,j)=>j===i||counts[i]>=v+remaining)?spec.tieCards?1:spec.splitCards?spec.cards/2:0:0;const kept=Math.min(points[i].cards||0,secured);points[i].total-=(points[i].cards||0)-kept;points[i].cards=kept;}
+      if(!spec.perSpade&&!spec.overSpades&&!spec.suitMinimum&&!suits.every((v,j)=>j===i||suits[i]>v+remainingSuit)){const kept=spec.tieSuit&&suits.every((v,j)=>j===i||suits[i]>=v+remainingSuit)?Math.min(points[i].spades||0,1):0;points[i].total-=(points[i].spades||0)-kept;points[i].spades=kept;}
+      if(spec.prime&&uncaptured.length&&!sides.every((side,j)=>j===i||primeValue(sides[i].captured,spec)>primeValue([...side.captured,...uncaptured],spec))){points[i].total-=points[i].prime||0;points[i].prime=0;}
+      // Last capture is not secure until the deal has ended.
+      if(state.phase==='playing'){points[i].total-=points[i].last||0;points[i].last=0;}
+    }
+    return points;
+  }
   function claimStatus(state,playerIndex=state?.turn){
+    if(state?.phase==='playing'&&['cassino','hungarian'].includes(state.rules.claimRule)){
+      if(!Number.isInteger(playerIndex)||!state.players[playerIndex])return {ok:false,reason:'Choose a valid claimant.'};
+      if(state.opening||state.orangeWindow)return {ok:false,reason:'Resolve the opening or orange call first.'};
+      const sides=scoringSides(state),points=lockedClaimPoints(state),scores=sides.map((side,i)=>side.score+points[i].total),winner=sideFor(state.rules,playerIndex);
+      return scores[winner]>=state.rules.winningScore?{ok:true,points,scores,winner,playerIndex}:{ok:false,reason:'Your secured captured points have not reached '+state.rules.winningScore+'.',points,scores,playerIndex};
+    }
     if(!state||state.phase!=='playing'||state.rules.scoreProfile!=='pasur')return {ok:false,reason:'A mid-hand claim is available only in a playing Pâsur hand.'};
     if(!Number.isInteger(playerIndex)||!state.players[playerIndex])return {ok:false,reason:'Choose a valid claimant.'};
     const sides=scoringSides(state),target=state.rules.winningScore,previous=sides.map(s=>s.score),bestPrevious=Math.max(...previous);
@@ -2412,24 +4174,341 @@
     if(leaders.length!==1||leaders[0]!==claimant)return {ok:false,reason:'A claim needs a unique lead at the target score.'};
     return {ok:true,points,scores,winner:claimant,playerIndex};
   }
+
+  function hasBuildingTurns(rules){return rules.actionsPerTurn==='multiple'||!!rules.pluck;}
+  function buildingTurn(state){return state.buildingTurn||{player:state.turn,played:false,pendingCaptureIds:[]};}
+  function sharedPileSeat(state,seat){
+    return state.rules.africanRules==='swazi'?state.players.findIndex((_,i)=>sameSide(state.rules,i,seat)):seat;
+  }
+  function exposedPileTops(state){
+    const seen=new Set(),tops=[];
+    for(let seat=0;seat<state.players.length;seat++){
+      const pilePlayer=sharedPileSeat(state,seat);if(seen.has(pilePlayer))continue;seen.add(pilePlayer);
+      if(state.rules.africanRules==='swazi'?sameSide(state.rules,seat,state.turn):seat===state.turn)continue;
+      const card=state.players[pilePlayer].captured.at(-1);
+      if(card)tops.push({id:'pile:'+pilePlayer+':'+card.id,type:'loose',card,pilePlayer});
+    }
+    return tops;
+  }
+  function firstAfricanPhase(state){return state.players.length===2&&(state.dealNumber||1)===1;}
+  function africanTrailForbidden(state){
+    return state.rules.africanRules==='swazi'?firstAfricanPhase(state):state.rules.africanRules==='southAfrican'?state.players.length!==2||firstAfricanPhase(state):false;
+  }
+  function describeAfricanBuild(state,selection,card,remainingHand,value,borrowed=[]){
+    const r=state.rules,player=state.turn,swazi=r.africanRules==='swazi',south=r.africanRules==='southAfrican';
+    if(!r.builds)return {ok:false,reason:'Building is disabled.'};
+    if(!Number.isInteger(value)||!buildTargets(r).includes(value))return {ok:false,reason:'Choose a permitted build capture value.'};
+    if(!card&&!r.tableOnlyBuild)return {ok:false,reason:'Table-only building is disabled.'};
+    const builds=selection.filter(e=>e.type==='build'),loose=selection.filter(e=>e.type==='loose');
+    const untouched=state.table.filter(e=>!selection.some(x=>x.id===e.id));
+    if(!swazi&&!south&&!r.pirateBuilds&&state.table.some(e=>e.type==='build'&&e.owner===player)&&!builds.some(b=>b.owner===player))return {ok:false,reason:'Finish or extend your current build first.'};
+    if(swazi&&untouched.some(e=>e.type==='build'&&e.value===value))return {ok:false,reason:'Include the existing build of this value; duplicate values cannot remain on the table.'};
+    const reserve=r.buildAnything||hasValue(remainingHand,value,r),partner=r.buildForPartner?signalledPartners(state,value)[0]:undefined;
+    const promised=reserve?player:partner;
+    const changed=builds.filter(b=>b.value!==value);
+    let groups,owner=player,operation='create',pendingCapture=false;
+    if(changed.length){
+      if(changed.length!==1||!card||borrowed.length||loose.length)return {ok:false,reason:'Raise one opposing single build using only the played hand card.'};
+      const base=changed[0];
+      if(base.groups.length!==1||sameSide(r,base.owner,player)||r.raiseOpponentBuild===false||r.additiveBuilding===false||!cardValues(card,r).some(v=>base.value+v===value))return {ok:false,reason:'Only an opposing single build may be increased by your hand card.'};
+      if(promised===undefined)return {ok:false,reason:'Retain a matching card for the raised value.'};
+      if(builds.some(b=>b!==base&&(!sameSide(r,b.owner,player)||b.value!==value)))return {ok:false,reason:'Only friendly equal-value builds can merge into the raised build.'};
+      groups=[[...cardsInElement(base),card],...builds.filter(b=>b!==base).flatMap(b=>b.groups)];owner=promised;operation='raise';
+    }else if(builds.length){
+      if(builds.some(b=>b.value!==value))return {ok:false,reason:'Builds cannot be combined into a different total.'};
+      const opposing=builds.filter(b=>!sameSide(r,b.owner,player));
+      if(opposing.length){
+        if(!swazi||card||buildingTurn(state).played||!hasValue(remainingHand,value,r))return {ok:false,reason:'An opposing build can only be augmented before you capture it in this same turn.'};
+        pendingCapture=true;owner=opposing[0].owner;
+      }else owner=builds[0].owner;
+      if(south&&borrowed.length&&(!card||!builds.some(b=>b.owner===player)))return {ok:false,reason:'South African pile borrowing requires your existing build and a hand card added at the same time.'};
+      const additions=[...(card?[{card,context:'hand'}]:[]),...loose.map(e=>({card:e.card,context:'table'})),...borrowed.map(e=>({card:e.card,context:'table'}))];
+      const extra=constructionPartition(additions,value,'any',r);
+      if(!extra||!r.multipleBuilds)return {ok:false,reason:'The added cards must form one or more groups equal to the existing build.'};
+      groups=[...builds.flatMap(b=>b.groups),...extra];operation='extend';
+      if(owner===player&&!reserve)return {ok:false,reason:'Keep a matching card for your augmented build.'};
+    }else{
+      if(promised===undefined)return {ok:false,reason:'Keep a matching card, or use a publicly proved partner reserve.'};
+      owner=promised;
+      if(borrowed.length){
+        if(south)return {ok:false,reason:'Captured cards cannot start a South African build.'};
+        const base=loose.find(e=>tableCardValues(e.card,r).includes(value));
+        if(!base)return {ok:false,reason:'An exposed captured card can only augment a matching base already on the table.'};
+        const additions=[...(card?[{card,context:'hand'}]:[]),...loose.filter(e=>e!==base).map(e=>({card:e.card,context:'table'})),...borrowed.map(e=>({card:e.card,context:'table'}))];
+        const extra=constructionPartition(additions,value,'any',r);
+        if(!extra||!r.multipleBuilds)return {ok:false,reason:'The borrowed cards and additions must match the existing base.'};
+        groups=[[base.card],...extra];operation='extend';
+      }else{
+        const additions=[...(card?[{card,context:'hand'}]:[]),...loose.map(e=>({card:e.card,context:'table'}))];
+        if(additions.length<2)return {ok:false,reason:'Choose at least two cards to make a new build.'};
+        groups=constructionPartition(additions,value,r.multipleBuilds?'any':'single',r);
+        if(!groups)return {ok:false,reason:'The selected cards do not make the declared build value.'};
+      }
+    }
+    const build={value,groups,owner,kind:groups.length>1?'multiple':'single',operation,...(pendingCapture?{pendingCapture:true}:{})};
+    const table=[...untouched,{id:'preview',type:'build',...build}];
+    if(r.buildLimit&&r.buildLimit!=='unlimited'&&table.filter(e=>e.type==='build'&&e.owner===player).length>Number(r.buildLimit))return {ok:false,reason:'The independent build limit has been reached.'};
+    const obligation=ownBuildObligation(state,table,remainingHand,player);if(obligation)return {ok:false,reason:obligation};
+    if(swazi&&firstAfricanPhase(state)){
+      const own=table.filter(e=>e.type==='build'&&e.owner===player).length;
+      if(own>(card||buildingTurn(state).played?1:2))return {ok:false,reason:'Finish this first-phase turn with no more than one owned build.'};
+    }
+    return {ok:true,build,remainingTable:untouched};
+  }
+  function validateBuildingAction(state,action,skipPolicies=false){
+    const r=state.rules,turn=buildingTurn(state),player=state.turn,hand=state.players[player].hand;
+    if(action.kind==='endTurn'){
+      if(!hasBuildingTurns(r)||!turn.played)return {ok:false,reason:'Play exactly one hand card before ending your turn.'};
+      if((turn.pendingCaptureIds||[]).some(id=>state.table.some(e=>e.id===id)))return {ok:false,reason:'Capture the opposing build you augmented before ending your turn.'};
+      if(r.africanRules==='swazi'&&firstAfricanPhase(state)&&state.table.filter(e=>e.type==='build'&&e.owner===player).length>1)return {ok:false,reason:'End the first-phase turn with at most one owned build.'};
+      if(!skipPolicies&&r.africanRules==='swazi'){
+        const addition=africanExtraActions(state,null,null,1,true)[0];
+        if(addition)return {ok:false,reason:'Your opponents require the available augmentation of your side’s build before this turn ends.'};
+      }
+      return {ok:true};
+    }
+    if(action.kind==='pluck'){
+      if(!r.pluck)return {ok:false,reason:'Plucking is disabled.'};
+      if(state.pluckUsed?.[player])return {ok:false,reason:'You have used your pluck in this batch.'};
+      if(action.cardId||action.cardIds?.length||action.targetIds?.length!==1)return {ok:false,reason:'Pluck one loose table card without playing a hand card.'};
+      const selected=state.table.find(e=>e.id===action.targetIds[0]);
+      if(!selected||selected.type!=='loose')return {ok:false,reason:'A build cannot be plucked.'};
+      if(state.table.length<2)return {ok:false,reason:'The last table card cannot be plucked.'};
+      if(cardPoints(selected.card,r)!==0)return {ok:false,reason:'A point-scoring card cannot be plucked.'};
+      if(turn.playedCardId===selected.card.id)return {ok:false,reason:'You cannot pluck the card you just trailed.'};
+      return {ok:true,selected:[selected],remainingTable:state.table.filter(e=>e!==selected)};
+    }
+    if(!['tableBuild','pileBuild','pileCapture'].includes(action.kind))return {ok:false,reason:'Unknown extra action.'};
+    const isCapture=action.kind==='pileCapture';
+    if(isCapture&&!(r.africanRules==='southAfrican'&&['capture','both'].includes(r.pileAccess)))return {ok:false,reason:'Direct captured-top captures are not enabled.'};
+    if(action.kind==='tableBuild'&&(!r.tableOnlyBuild||r.actionsPerTurn!=='multiple'))return {ok:false,reason:'Table-only building requires multiple-action turns.'};
+    if(action.kind==='pileBuild'&&!['build','both'].includes(r.pileAccess))return {ok:false,reason:'Captured-top building is disabled.'};
+    const ids=action.targetIds||[],pilePlayers=action.pilePlayers||[];
+    if(new Set(ids).size!==ids.length||new Set(pilePlayers).size!==pilePlayers.length)return {ok:false,reason:'Choose each table object and exposed pile at most once.'};
+    const selected=ids.map(id=>state.table.find(e=>e.id===id));
+    if(selected.some(e=>!e))return {ok:false,reason:'A selected table card is no longer available.'};
+    const tops=exposedPileTops(state),borrowed=pilePlayers.map(seat=>tops.find(e=>e.pilePlayer===seat));
+    if(borrowed.some(e=>!e)||action.kind!=='tableBuild'&&!borrowed.length)return {ok:false,reason:'Choose currently exposed cards from eligible opposing piles.'};
+    if(action.kind==='tableBuild'&&(pilePlayers.length||action.cardId))return {ok:false,reason:'A table-only build uses only cards already on the table.'};
+    const card=action.cardId?hand.find(c=>c.id===action.cardId):null;
+    if(action.cardId&&!card||isCapture&&!card)return {ok:false,reason:'Choose a hand card for this action.'};
+    if(action.cardIds?.length>1)return {ok:false,reason:'This action spends at most one hand card.'};
+    if(card&&turn.played)return {ok:false,reason:'You already played the one hand card for this turn.'};
+    if(!card&&!r.tableOnlyBuild)return {ok:false,reason:'This ruleset requires adding a hand card.'};
+    const remainingHand=hand.filter(c=>c!==card),remainingTable=state.table.filter(e=>!ids.includes(e.id));
+    let outcome;
+    if(isCapture){
+      outcome=describeCapture([...selected,...borrowed],card,r,[...state.table,...tops]);
+      if(outcome.ok){const obligation=ownBuildObligation(state,remainingTable,remainingHand,player);if(obligation)return {ok:false,reason:obligation};}
+    }else outcome=describeAfricanBuild(state,selected,card,remainingHand,action.value,borrowed);
+    if(!outcome.ok)return outcome;
+    if(card&&(turn.pendingCaptureIds||[]).some(id=>state.table.some(e=>e.id===id)&&(!isCapture||!ids.includes(id))))return {ok:false,reason:'Your hand card must capture every opposing build augmented this turn.'};
+    return {...outcome,card,playedCards:card?[card]:[],selected:isCapture?[...selected,...borrowed]:selected,borrowed,remainingTable:outcome.remainingTable||remainingTable,effectiveKind:isCapture?'capture':'build'};
+  }
+  function africanExtraActions(state,cardIds=null,targetIds=null,limit=160,mandatoryOnly=false,stop=()=>false){
+    const r=state.rules,swazi=r.africanRules==='swazi',south=r.africanRules==='southAfrican',turn=buildingTurn(state);
+    if(!swazi&&!south&&!r.tableOnlyBuild)return [];
+    const moves=[],seen=new Set(),hand=state.players[state.turn].hand,tops=exposedPileTops(state);
+    const selectedHand=cardIds===null?hand:cardIds.map(id=>hand.find(c=>c.id===id)).filter(Boolean);
+    const filter=targetIds?.length?new Set(targetIds):null;
+    const offer=move=>{
+      if(filter&&(move.targetIds.length!==filter.size||move.targetIds.some(id=>!filter.has(id))))return;
+      const key=JSON.stringify([move.kind,move.cardId,move.targetIds.slice().sort(),move.pilePlayers,move.value]);if(seen.has(key))return;seen.add(key);
+      const check=validateAction(state,move,true);if(!check.ok)return;
+      const names=move.targetIds.map(id=>{const e=state.table.find(x=>x.id===id);return e.type==='build'?'build '+e.value:cardName(e.card);}).join(' + ');
+      const piles=(move.pilePlayers||[]).map(seat=>state.players[seat].name+'’s '+cardName(state.players[seat].captured.at(-1))).join(' + ');
+      move.label=(move.kind==='pileCapture'?'Capture ':move.kind==='tableBuild'?'Build '+move.value+' from ':'Augment '+move.value+' with ')+[names,piles].filter(Boolean).join(' + ')+(move.cardId?' using '+cardName(hand.find(c=>c.id===move.cardId)):'');
+      moves.push(move);
+    };
+    if(!mandatoryOnly&&south&&!turn.played&&['capture','both'].includes(r.pileAccess)){
+      for(const card of selectedHand){
+        const virtual={...state,table:[...state.table,...tops]};
+        for(const candidate of rawCaptureMoves(virtual,card)){
+          const pilePlayers=tops.filter(t=>candidate.targetIds.includes(t.id)).map(t=>t.pilePlayer);if(!pilePlayers.length)continue;
+          offer({kind:'pileCapture',cardId:card.id,targetIds:candidate.targetIds.filter(id=>!tops.some(t=>t.id===id)),pilePlayers});
+          if(moves.length>=limit||stop())return moves;
+        }
+      }
+    }
+    if(!r.builds)return moves;
+    if(!mandatoryOnly&&r.tableOnlyBuild){
+      const values=[...new Set([...hand.flatMap(c=>cardValues(c,r)),...(r.buildForPartner?(state.buildSignals||[]).filter(s=>s.player!==state.turn&&sameSide(r,s.player,state.turn)).map(s=>s.value):[])])];
+      for(const value of values)for(const group of valueGroups(state,value,40)){
+        if(group.length<2||group.some(id=>state.table.find(e=>e.id===id).type!=='loose'))continue;
+        offer({kind:'tableBuild',targetIds:group,value});if(moves.length>=limit||stop())return moves;
+      }
+    }
+    for(const base of state.table){
+      if(mandatoryOnly&&(base.type!=='build'||!sameSide(r,base.owner,state.turn)))continue;
+      const values=base.type==='build'?[base.value]:tableCardValues(base.card,r);
+      for(const value of values){
+        const entries=[...state.table.filter(e=>e!==base&&e.type==='loose'),...(['build','both'].includes(r.pileAccess)?tops:[])].map(e=>({id:e.id,values:tableCardValues(e.card,r)}));
+        const playedOptions=[...(r.tableOnlyBuild?[null]:[]),...(!mandatoryOnly&&!turn.played?selectedHand:[])];
+        for(const card of playedOptions){
+          const cv=card?cardValues(card,r):[0];
+          for(const v of cv){
+            const selections=value===v?[[],...exactSumSelections(entries,value)]:exactSumSelections(entries,value-v);
+            for(const extra of selections){
+              const pilePlayers=tops.filter(t=>extra.includes(t.id)).map(t=>t.pilePlayer),ids=[base.id,...extra.filter(id=>!tops.some(t=>t.id===id))];
+              // Normal hand builds already use the ordinary build panel.
+              if(!pilePlayers.length&&card)continue;
+              if(!pilePlayers.length&&extra.length===0)continue;
+              if(!card&&!r.tableOnlyBuild)continue;
+              offer({kind:pilePlayers.length?'pileBuild':'tableBuild',...(card?{cardId:card.id}:{}),targetIds:ids,value,...(pilePlayers.length?{pilePlayers}:{})});
+              if(moves.length>=limit||stop())return moves;
+            }
+          }
+        }
+      }
+    }
+    return moves;
+  }
+  function applyPluckOrEndTurn(state,action,checked){
+    const player=state.turn;
+    if(action.kind==='endTurn'){
+      const turn=buildingTurn(state);state.buildingTurn=null;advanceAfterHandPlay(state,player,!!turn.swept);
+      return {ok:true,description:state.lastAction};
+    }
+    state.table=checked.remainingTable;
+    state.players[sharedPileSeat(state,player)].captured.push(checked.selected[0].card);
+    state.pluckUsed=(state.pluckUsed||state.players.map(()=>false)).slice();state.pluckUsed[player]=true;
+    state.lastAction=state.players[player].name+' plucked '+cardName(checked.selected[0].card)+'.';state.log.push(state.lastAction);
+    return {ok:true,description:state.lastAction};
+  }
+
+  function combinedHandCard(cards,rules){
+    let sums=new Set([0]);
+    for(const c of cards){const vals=cardValues(c,rules);if(!vals.length)return null;const next=new Set();for(const sum of sums)for(const value of vals)next.add(sum+value);sums=next;}
+    return {id:cards[0].id,suit:'Z',rank:0,combinedValues:[...sums]};
+  }
+  function signalledPartners(state,value){
+    return (state.buildSignals||[]).filter(s=>s.value===value&&s.player!==state.turn&&sameSide(state.rules,s.player,state.turn)&&(!state.rules.africanRules||state.rules.africanRules!=='swazi'||s.released)).map(s=>s.player);
+  }
+  function updateBuildSignals(state,checked,playedCards,player){
+    if(!state.rules.buildForPartner&&!state.rules.mutableBuilds&&state.rules.africanRules!=='swazi')return;
+    const values=new Set(playedCards.flatMap(c=>cardValues(c,state.rules)));
+    let signals=(state.buildSignals||[]).filter(s=>s.player!==player||!values.has(s.value));
+    for(const old of checked.selected||[])if(old.type==='build'&&old.owner!==player&&(!checked.build||checked.build.value!==old.value||(checked.build.owner??player)!==old.owner)){
+      const oldSignal=signals.find(s=>s.player===old.owner&&s.value===old.value);
+      if(oldSignal)oldSignal.released=true;else signals.push({player:old.owner,value:old.value,released:true});
+    }
+    if(checked.build){const owner=checked.build.owner??player;if(!signals.some(s=>s.player===owner&&s.value===checked.build.value))signals.push({player:owner,value:checked.build.value,released:false});}
+    state.buildSignals=signals;
+  }
+  function describeMutableBuild(state,selection,card,remainingHand,value,ownerChoice){
+    const r=state.rules;
+    if(!r.builds||!r.mutableBuilds)return {ok:false,reason:'Mutable building is disabled.'};
+    if(!Number.isInteger(value)||!buildTargets(r).includes(value))return {ok:false,reason:'Choose a capture value available in this pack.'};
+    const self=r.buildAnything||hasValue(remainingHand,value,r),partners=r.buildForPartner?signalledPartners(state,value):[],partner=partners[0];
+    if(ownerChoice!==undefined&&(ownerChoice===state.turn?!self:!partners.includes(ownerChoice)))return {ok:false,reason:'Choose yourself with a reserve, or a publicly signalled partner.'};
+    if(!self&&partner===undefined)return {ok:false,reason:'Keep a matching capture card, or build for a partner whose earlier build proves the value.'};
+    if(selection.length>1)return {ok:false,reason:'A mutable build can modify only one existing card or pile.'};
+    const played=cardValues(card,r);let operation='create',ok=false;
+    if(!selection.length)ok=r.singleCardBuild&&played.includes(value);
+    else{
+      const base=selection[0],old=base.type==='build'?[base.value]:tableCardValues(base.card,r);
+      for(const before of old)for(const v of played){
+        if(r.additiveBuilding!==false&&before+v===value){ok=true;operation='raise';}
+        if(r.subtractiveBuilds&&before-v===value){ok=true;operation='lower';}
+        if(r.multipleBuilds&&before===v&&value===before){ok=true;operation='extend';}
+      }
+      if(base.type==='build'&&base.value!==value&&(sameSide(r,base.owner,state.turn)?r.raiseOwnBuild===false:r.raiseOpponentBuild===false))return {ok:false,reason:'Changing that owner’s build is disabled.'};
+    }
+    if(!ok)return {ok:false,reason:'Add or subtract the played value from one pile, or stack an equal value.'};
+    return {ok:true,build:{value,groups:[[...selection.flatMap(cardsInElement),card]],kind:'single',operation,owner:ownerChoice??(self?state.turn:partner)}};
+  }
+  function* handSelections(hand,min=2,max=hand.length,stop=()=>false){
+    function* choose(start,cards,wanted){
+      if(stop())return;
+      if(cards.length===wanted){yield cards;return;}
+      for(let i=start;i<=hand.length-(wanted-cards.length)&&!stop();i++)yield* choose(i+1,cards.concat(hand[i]),wanted);
+    }
+    for(let size=min;size<=Math.min(max,hand.length)&&!stop();size++)yield* choose(0,[],size);
+  }
+  function* multiHandMoves(state,cardIds=null,targetIds=null,stop=()=>false){
+    if(!state.rules.multiHandCapture||state.phase!=='playing'||!state.table.length)return;
+    const hand=state.players[state.turn].hand;
+    const upper=state.table.reduce((n,e)=>n+(e.type==='build'?e.value:Math.max(0,...tableCardValues(e.card,state.rules))),0);
+    const numeric=hand.filter(c=>cardValues(c,state.rules).length);
+    const min=numeric.length?Math.min(...numeric.flatMap(c=>cardValues(c,state.rules))):1;
+    const sets=cardIds?[(cardIds||[]).map(id=>hand.find(c=>c.id===id)).filter(Boolean)]:handSelections(numeric,2,Math.min(numeric.length,Math.floor(upper/min)),stop);
+    for(const cards of sets){
+      if(stop())return;if(cards.length<2)continue;
+      const proxy=combinedHandCard(cards,state.rules);if(!proxy||Math.min(...proxy.combinedValues)>upper)continue;
+      const offered=targetIds?[{targetIds}]:rawCaptureMoves(state,proxy,stop);
+      for(const candidate of offered){
+        if(stop())return;
+        const move={kind:'capture',cardId:cards[0].id,cardIds:cards.map(c=>c.id),targetIds:candidate.targetIds,label:'Capture with '+cards.map(cardName).join(' + ')};
+        if(validateAction(state,move).ok)yield move;
+      }
+    }
+  }
+  function multiHandActions(state,cardIds=null,targetIds=null,limit=500){
+    const moves=[];let visits=0;const stop=cardIds?()=>false:()=>++visits>20000;
+    for(const move of multiHandMoves(state,cardIds,targetIds,stop)){moves.push(move);if(moves.length>=limit)break;}return moves;
+  }
+  function buildingFamilyActions(state,cardIds=null,targetIds=null){
+    if(!state||state.phase!=='playing')return [];
+    const moves=multiHandActions(state,cardIds,targetIds);
+    moves.push(...africanExtraActions(state,cardIds,targetIds));
+    if(state.rules.pluck&&(!cardIds||!cardIds.length))for(const item of state.table){
+      if(targetIds?.length&&(targetIds.length!==1||targetIds[0]!==item.id))continue;
+      const move={kind:'pluck',targetIds:[item.id],label:'Pluck '+(item.type==='loose'?cardName(item.card):'build')};if(validateAction(state,move).ok)moves.push(move);
+    }
+    if(hasBuildingTurns(state.rules)){
+      const move={kind:'endTurn',targetIds:[],label:'Finish turn'};if(validateAction(state,move).ok)moves.push(move);
+    }
+    return moves;
+  }
+  function buildingFamilyStatus(state){
+    if(hasBuildingTurns(state.rules)){
+      const turn=buildingTurn(state),pending=(turn.pendingCaptureIds||[]).some(id=>state.table.some(e=>e.id===id));
+      return {title:turn.played?'Finish your turn':'One hand card this turn',message:pending?'Capture the opposing build you augmented before ending this turn.':turn.played?'Your hand card has been played. Make any permitted table actions, then finish your turn.':'You may make permitted table actions before or after playing exactly one hand card.',handSelectable:!turn.played,tableSelectable:true};
+    }
+    return state.rules.multiHandCapture?{title:'Combined captures',message:'Select one or more hand cards. Their total must match each captured table group.',handSelectable:true,tableSelectable:true}:null;
+  }
+
   function validateAction(state, action, skipPolicies = false) {
     if (!state || state.phase !== 'playing') return { ok: false, reason: 'This hand has ended.' };
+    if(captureFamilyEnabled(state.rules))return validateFamilyAction(state,action);
+    if(['handDeclare','openingChoice','orangeClaim','orangePass','spreadHand','papillonTriple'].includes(action?.kind)){
+      const option=profileActions(state).find(a=>sameProfileAction(a,action)&&((a.targetIds||[]).slice().sort().join(',')===(action.targetIds||[]).slice().sort().join(',')));
+      if(!option&&action.kind==='orangeClaim'&&state.rules.orangeClaims&&!state.orangeWindow&&!state.opening&&
+        (action.playerIndex??state.turn)===state.turn&&!(action.targetIds||[]).length)
+        return {ok:true,profileAction:{kind:'orangeClaim',playerIndex:state.turn,falseOrange:true}};
+      return option?{ok:true,profileAction:option}:{ok:false,reason:'That declaration or special action is not available now.'};
+    }
+    if(state.opening?.stage==='keepOrTable'||state.orangeWindow)return {ok:false,reason:'Resolve the opening choice or orange call first.'};
     if(state.rules.seepRules&&state.opening?.stage==='bid'){
       if(state.turn!==state.opening.bidder||action?.kind!=='bid'||!legalSeepBids(state).some(b=>b.value===action.value))
         return {ok:false,reason:'Bid the value of a 9, 10, jack, queen or king in your opening hand.'};
       return {ok:true};
     }
-    if(action?.kind==='claim')return claimStatus(state,action.playerIndex??state.turn);
+    if(action&&['tableBuild','pileBuild','pileCapture','pluck','endTurn'].includes(action.kind))return validateBuildingAction(state,action,skipPolicies);
+    if(action?.kind==='claim'){
+      const result=claimStatus(state,action.playerIndex??state.turn);
+      if(!result.ok&&state.rules.claimRule!=='none'&&state.rules.claimFailure==='lose'&&state.players.length===2&&result.scores)
+        return {...result,ok:true,wrongClaim:true,winner:1-sideFor(state.rules,result.playerIndex)};
+      return result;
+    }
     if (!action || !['capture', 'trail', 'build'].includes(action.kind)) return { ok: false, reason: 'Unknown move.' };
+    if(hasBuildingTurns(state.rules)&&buildingTurn(state).played)return {ok:false,reason:'You already played your hand card; finish the turn or make a permitted table action.'};
     const player = state.turn;
     const hand = state.players[player].hand;
-    const card = hand.find(c => c.id === action.cardId);
+    const cardIds=Array.isArray(action.cardIds)?action.cardIds:action.cardId?[action.cardId]:[];
+    if(!cardIds.length||new Set(cardIds).size!==cardIds.length)return {ok:false,reason:'Choose distinct cards from your hand.'};
+    const playedCards=cardIds.map(id=>hand.find(c=>c.id===id));
+    if(playedCards.some(c=>!c))return {ok:false,reason:'A selected hand card is no longer available.'};
+    if(cardIds.length>1&&(!state.rules.multiHandCapture||state.rules.handCardsPerTurn!=='multiple'||action.kind!=='capture'))return {ok:false,reason:'Only an enabled multi-card capture can spend several hand cards.'};
+    const card=cardIds.length===1?playedCards[0]:combinedHandCard(playedCards,state.rules);
     if (!card) return { ok: false, reason: 'Choose a card from your hand.' };
+    if(state.players[player].declaredGroup?.length&&!state.players[player].declaredGroup.includes(card.id))return {ok:false,reason:'Play the three declared cards before using another card.'};
+    if(state.rules.profileEconomy==='papillon'&&state.papillonForcedSpread===player)return {ok:false,reason:'After a sauterelle you must spread the whole hand.'};
     const selectedIds = action.targetIds || [];
     if (new Set(selectedIds).size !== selectedIds.length) return { ok: false, reason: 'Duplicate table selection.' };
     const selected = selectedIds.map(id => state.table.find(e => e.id === id));
     if (selected.some(x => !x)) return { ok: false, reason: 'That table selection is no longer available.' };
-    const remainingHand = hand.filter(c => c.id !== card.id);
+    const remainingHand=hand.filter(c=>!cardIds.includes(c.id));
     // An owner without a matching card under Build To Anything must not be trapped.
     const own = state.table.filter(e => e.type === 'build' && buildOwners(e).includes(player) &&
       (!state.rules.buildAnything || hasValue(hand, e.value, state.rules)));
@@ -2437,42 +4516,50 @@
     let outcome;
     if (action.kind === 'trail') {
       if (selected.length) return { ok: false, reason: 'Deselect table cards before trailing.' };
-      if (!state.rules.allowTrailWithOwnBuild && own.length) {
+      if((!state.rules.protectedBuilds&&!state.rules.allowTrailWithOwnBuild||africanTrailForbidden(state))&&own.length){
         return { ok: false, reason: 'You cannot trail while owning an active build.' };
       }
       outcome = { ok: true };
     } else if (action.kind === 'capture') {
       // The reference app calls these relaxed restrictions Pirate Captures.
-      if (own.length && !state.rules.pirateCaptures && !own.some(e => selectedIds.includes(e.id))) {
+      if (!state.rules.protectedBuilds&&own.length && !state.rules.pirateCaptures && !own.some(e => selectedIds.includes(e.id))) {
         return {ok:false,reason:'Capture your own build first, or enable Pirate Captures.'};
       }
       outcome = describeCapture(selected, card, state.rules, state.table);
     } else {
-      if (own.length && !state.rules.pirateBuilds && !own.some(e => selectedIds.includes(e.id))) {
+      if(state.rules.lockedRankBuilds){
+        const locked=selected.filter(e=>e.type==='build'&&e.lockedRank);
+        if(locked.some(e=>e.lockedRank!==card.rank)||locked.length&&selected.flatMap(cardsInElement).some(c=>c.rank!==card.rank))return {ok:false,reason:'Only another equal-rank card may extend a locked tripe.'};
+        const cards=[card,...selected.flatMap(cardsInElement)];
+        if(cards.length>1&&cards.every(c=>c.rank===card.rank)&&!cardValues(card,state.rules).includes(action.value))return {ok:false,reason:'Equal ranks form a locked tripe at their matching value, not their sum.'};
+      }
+      if (!state.rules.protectedBuilds&&own.length && !state.rules.pirateBuilds && !own.some(e => selectedIds.includes(e.id))) {
         return {ok:false,reason:'Finish your current build first, or enable Pirate Builds.'};
       }
-      outcome = state.rules.seepRules?describeSeepBuild(state,selected,card,remainingHand,action.value)
+      outcome = state.rules.protectedBuilds?describeProtectedBuild(selected,card,remainingHand,state.rules,action.value):state.rules.africanRules&&state.rules.africanRules!=='none'?describeAfricanBuild(state,selected,card,remainingHand,action.value):state.rules.mutableBuilds?describeMutableBuild(state,selected,card,remainingHand,action.value,action.buildOwner):state.rules.seepRules?describeSeepBuild(state,selected,card,remainingHand,action.value)
         :describeBuild(selected, card, remainingHand, state.rules, action.value, action.mode);
       if(outcome.ok&&!state.rules.seepRules){
+        if(state.rules.lockedRankBuilds&&[card,...selected.flatMap(cardsInElement)].every(c=>c.rank===card.rank))outcome.build.lockedRank=card.rank;
         const changed=selected.filter(e=>e.type==='build'&&(e.value!==outcome.build.value||selected.filter(x=>x.type==='build').length===1&&['raise','lower'].includes(outcome.build.operation)));
         if(changed.some(e=>e.owner===player?state.rules.raiseOwnBuild===false:state.rules.raiseOpponentBuild===false))
           return {ok:false,reason:'Raising or lowering the selected single build is disabled.'};
         if(state.rules.mergeSameValue&&remainingTable.some(e=>e.type==='build'&&e.value===outcome.build.value))
           return {ok:false,reason:'Combine all same-value builds in this move.'};
-        if(state.rules.absorbMatching&&remainingTable.some(e=>e.type==='loose'&&cardValues(e.card,state.rules).includes(outcome.build.value)))
+        if(state.rules.absorbMatching&&remainingTable.some(e=>e.type==='loose'&&tableCardValues(e.card,state.rules).includes(outcome.build.value)))
           return {ok:false,reason:'Combine all individual table cards with the same value as the build.'};
         if(state.rules.buildLimit&&state.rules.buildLimit!=='unlimited'&&remainingTable.filter(e=>e.type==='build'&&e.owner===player).length+1>Number(state.rules.buildLimit))
           return {ok:false,reason:'The independent build limit has been reached.'};
       }
     }
     if (!outcome.ok) return outcome;
+    if((buildingTurn(state).pendingCaptureIds||[]).some(id=>state.table.some(e=>e.id===id)&&(action.kind!=='capture'||!selectedIds.includes(id))))return {ok:false,reason:'Your hand card must capture every opposing build augmented this turn.'};
     if(state.rules.seepRules&&state.opening?.stage==='play'){
       if(action.kind==='build'?action.value!==state.opening.bid:card.rank!==state.opening.bid)
         return {ok:false,reason:`The opening play must build ${state.opening.bid}, or play a card of that value.`};
     }
     if(action.kind==='capture'&&!outcome.power&&state.rules.captureRule!=='total'&&state.rules.directPriority&&state.rules.directCapture!==false){
       const vals=cardValues(card,state.rules);
-      const matching=state.table.filter(x=>x.type==='loose'&&(vals.length?cardValues(x.card,state.rules).some(v=>vals.includes(v)):rankMatch(x.card,card,state.rules)));
+      const matching=state.table.filter(x=>x.type==='loose'&&(vals.length?tableCardValues(x.card,state.rules).some(v=>vals.includes(v)):rankMatch(x.card,card,state.rules)));
       const legalMatching=matching.filter(x=>(!own.length||state.rules.pirateCaptures)&&
         !ownBuildObligation(state,state.table.filter(e=>e.id!==x.id),remainingHand,player));
       if(legalMatching.length&&(selected.length!==1||!legalMatching.some(x=>x.id===selected[0].id)))return {ok:false,reason:'A legal direct matching card takes priority over sums.'};
@@ -2481,34 +4568,45 @@
       ? [...state.table, { id: 'preview', type: 'loose', card }]
       : action.kind === 'capture' ? remainingTable
       : [...remainingTable, { id: 'preview', type: 'build', value: outcome.build.value, groups: outcome.build.groups, owner: outcome.build.owner??player,
-        ...(outcome.build.owners?{owners:outcome.build.owners}:{}),...(outcome.build.signedValue<0?{signedValue:outcome.build.signedValue}:{}) }];
+        ...(outcome.build.protected?{protected:true}:{}),...(outcome.build.lockedRank?{lockedRank:outcome.build.lockedRank}:{}),...(outcome.build.owners?{owners:outcome.build.owners}:{}),...(outcome.build.signedValue<0?{signedValue:outcome.build.signedValue}:{}) }];
+    if(action.captureOrder!==undefined){const won=selected.flatMap(cardsInElement);if(state.rules.africanRules!=='swazi'||action.kind!=='capture'||!Array.isArray(action.captureOrder)||action.captureOrder.length!==won.length||new Set(action.captureOrder).size!==won.length||action.captureOrder.some(id=>!won.some(c=>c.id===id)))return {ok:false,reason:'Capture order must contain every captured table card exactly once.'};}
     const obligation = ownBuildObligation(state, resultTable, remainingHand, player);
     if (obligation) return { ok: false, reason: obligation };
+    if(!skipPolicies&&state.rules.forcedSweep&&state.table.length){
+      const all=state.table.map(e=>e.id);
+      const sweep=state.players[player].hand.some(c=>validateAction(state,{kind:'capture',cardId:c.id,targetIds:all},true).ok);
+      if(sweep&&(action.kind!=='capture'||selected.length!==state.table.length))return {ok:false,reason:'A card in your hand can sweep: you must capture the entire table.'};
+    }
     if(!skipPolicies){const policy=capturePolicy(state,action,card,selected);if(policy)return {ok:false,reason:policy};}
-    return { ...outcome, card, selected, remainingTable };
+    return { ...outcome, card, playedCards, selected, remainingTable };
   }
   // Label the resulting stack, never the rank of the card being played.
   // All currently legal builds have numerical targets. If a future rule
   // supports non-numerical face-rank builds, their target can be J, Q or K.
   function buildActionLabel(_card, value, build, _rules) {
+    if(build.protected)return 'Protect as Esun';
     const title = build.operation === 'lower' ? 'Lower to' : build.operation === 'raise' ? 'Raise to'
       : build.kind === 'multiple' ? 'Multiple Build' : 'Build';
     return `${title} ${build.signedValue??value}`;
   }
   function legalBuildOptions(state, cardId, targetIds) {
     if (!state.rules.builds || !cardId) return [];
+    if(state.rules.protectedBuilds){
+      const hand=state.players[state.turn].hand,values=[...new Set(hand.filter(c=>c.id!==cardId).flatMap(c=>cardValues(c,state.rules).length?cardValues(c,state.rules):[c.rank]))];
+      return values.map(value=>({kind:'build',cardId,targetIds:targetIds||[],value,mode:'protected',label:'Protect as Esun'})).filter(action=>validateAction(state,action).ok);
+    }
     if(state.rules.seepRules)return state.opening?.stage==='bid'?[]:seepBuildOptions(state,cardId,targetIds);
     const hand = state.players[state.turn].hand;
-    const values = state.rules.buildAnything ? buildTargets(state.rules) : [...new Set(hand.filter(c => c.id !== cardId).flatMap(c => cardValues(c, state.rules)))];
+    const values=state.rules.buildAnything?buildTargets(state.rules):[...new Set([...hand.filter(c=>c.id!==cardId).flatMap(c=>cardValues(c,state.rules)),...(state.rules.buildForPartner?(state.buildSignals||[]).filter(s=>s.player!==state.turn&&sameSide(state.rules,s.player,state.turn)).map(s=>s.value):[])])];
     const selection = (targetIds || []).map(id => state.table.find(e => e.id === id));
     const buildCount=selection.filter(e=>e&&e.type==='build').length;
     const possibilities = [];
     for (const value of values) {
-      for (const mode of buildCount>1 ? ['merge'] : buildCount ? ['extend', 'raise'] : ['single', 'multiple']) {
-        const action = { kind: 'build', cardId, targetIds: targetIds || [], value, mode };
+      for(const mode of state.rules.mutableBuilds?[undefined]:buildCount>1?['merge']:buildCount?['extend','raise']:['single','multiple'])for(const buildOwner of [undefined,...(state.rules.mutableBuilds&&state.rules.buildForPartner&&hasValue(hand.filter(c=>c.id!==cardId),value,state.rules)?signalledPartners(state,value):[])]){
+        const action={kind:'build',cardId,targetIds:targetIds||[],value,...(mode?{mode}:{}),...(buildOwner!==undefined?{buildOwner}:{})};
         const check = validateAction(state, action);
         if (check.ok) {
-          const label = buildActionLabel(hand.find(c => c.id === cardId), value, check.build, state.rules);
+          const label=buildActionLabel(hand.find(c=>c.id===cardId),value,check.build,state.rules)+(check.build.owner!==undefined&&check.build.owner!==state.turn?' for '+state.players[check.build.owner].name:'');
           possibilities.push({...action,label,detail:check.build.kind});
         }
       }
@@ -2540,10 +4638,10 @@
     const handCards=state.players.reduce((n,p)=>n+p.hand.length,0)-(player.hand.some(c=>c.id===card.id)?1:0);
     if(rules.ignoreOpeningSweep&&state.moveNumber===0||rules.ignoreFinalSweep&&!state.stock.length&&handCards===0||rules.ignoreLastBatchSweep&&!state.stock.length)return false;
     if(rules.sweepScoreLimit&&player.score>=rules.sweepScoreLimit)return false;
-    if(rules.cardPowers==='pasur'&&card.rank===11||rules.cardPowers==='aceNoSweep'&&card.rank===1)return false;
+    if(rules.cardPowers==='pasur'&&card.rank===11||rules.cardPowers==='aceNoSweep'&&card.rank===1||rules.cardPowers==='jackSweep'&&rules.sweepValue==='sum'&&card.rank===11)return false;
     if(rules.cardPowers==='basra'){
       if(card.rank===11)return false;
-      if(card.id==='D7'){
+      if(cardKey(card)==='D7'){
         const cards=selection.flatMap(cardsInElement);
         if(cards.some(c=>c.suit==='X'||c.rank>10||!cardValues(c,rules).length))return false;
         return cards.reduce((n,c)=>n+Math.min(...cardValues(c,rules)),0)<=10;
@@ -2558,23 +4656,166 @@
     }
     state.players[playerIndex].sweeps++;
   }
-  function captureBonusPoints(state,played,selected){
-    if(!state.rules.sameSuitBonus&&!state.rules.largeCaptureBonus&&!state.rules.previousCardBonus)return {sameSuit:0,largeCapture:0,previousCard:0};
+  function captureBonusPoints(state,played,selected,captureValue=null){
+    if(!state.rules.sameSuitBonus&&!state.rules.largeCaptureBonus&&!state.rules.previousCardBonus&&(!state.rules.identicalCaptureBonus||state.rules.identicalCaptureBonus==='none'))return {sameSuit:0,largeCapture:0,previousCard:0};
     const cards=selected.flatMap(cardsInElement),rules=state.rules,previous=state.previousPlay;
+    const identical=cards.some(c=>cardKey(c)===cardKey(played));
+    const usedValue=captureValue??(rules.identicalCaptureBonus==='playedValue'?describeCapture(selected,played,rules,state.table).value:null)??0;
     return {
+      ...(rules.identicalCaptureBonus&&rules.identicalCaptureBonus!=='none'?{identical:identical?(rules.identicalCaptureBonus==='exactFive'?(cards.length===1?5:0):usedValue):0}:{}),
       sameSuit:cards.length&&cards.every(c=>c.suit===played.suit)?rules.sameSuitBonus||0:0,
       largeCapture:cards.length>=(rules.largeCaptureMinimum??3)?rules.largeCaptureBonus||0:0,
       previousCard:previous?.kind==='trail'&&previous.playerIndex!==state.turn&&previous.rank===played.rank&&cards.some(c=>c.id===previous.cardId)?rules.previousCardBonus||0:0
     };
   }
+  function transferProfileCounters(state,recipient,amount){
+    if(!amount)return;
+    state.players[recipient].profilePoints=(state.players[recipient].profilePoints||0)+amount*(state.players.length-1);
+    for(let i=0;i<state.players.length;i++)if(i!==recipient)state.players[i].profilePoints=(state.players[i].profilePoints||0)-amount;
+  }
+  function recordProfileCapture(state,played,selection,swept,playedCards=[played]){
+    const rules=state.rules,seat=state.turn,player=state.players[seat],tableCards=selection.flatMap(cardsInElement),cards=[...playedCards,...tableCards];
+    if(swept&&(rules.sweepValue||'fixed')!=='fixed'){
+      let summedValue=0;
+      if(rules.sweepValue==='sum')for(const value of cardValues(played,rules)){
+        const partition=findValuePartition(tableCards.map(card=>({card})),value,'any',rules);
+        if(partition)summedValue=Math.max(summedValue,value*(partition.length+1));
+      }
+      const amount=rules.sweepValue==='sum'?summedValue:rules.sweepValue==='bellaDonna'?cards.reduce((n,c)=>n+(redSuit(c)?2:1),0):tableCards.length>=4?10:5;
+      player.profileSweepPoints=(player.profileSweepPoints||0)+amount;
+    }
+    if(rules.scoreProfile==='bellaDonna'&&state.previousPlay?.kind==='trail'&&state.previousPlay.playerIndex!==seat&&state.previousPlay.rank===played.rank&&tableCards.some(c=>c.id===state.previousPlay.cardId))
+      player.profilePoints=(player.profilePoints||0)+cards.reduce((n,c)=>n+(redSuit(c)?2:1),0);
+    if(rules.profileEconomy==='papillon'){
+      const aces=tableCards.filter(c=>c.rank===1).length;
+      let amount=aces;
+      if(playedCards.length===3&&played.rank===1&&aces===1)amount=4;
+      else if(played.rank===1&&aces===3)amount=4;
+      else if(played.rank===1&&aces===1)amount=2;
+      else if(playedCards.length===1&&played.rank===aces&&aces>=2&&tableCards.length===aces)amount=2*aces;
+      if(playedCards.length===1&&tableCards.length===3&&tableCards.every(c=>c.rank===played.rank))amount++;
+      if(swept){amount++;state.papillonForcedSpread=seatAfter(rules,seat);}
+      if(!player.hand.length){amount++;if(!state.stock.length)state.papillonCandidates=[...(state.papillonCandidates||[]),seat];}
+      transferProfileCounters(state,seat,amount);
+    }
+    if(rules.endgameRule==='dominican'){
+      const sides=scoringSides(state),counts=sides.map(p=>p.captured.length),spades=sides.map(p=>p.captured.filter(c=>c.suit==='S').length),deck=makeDeck(rules);
+      state.dominicanEvents=state.dominicanEvents||[];
+      for(let i=0;i<sides.length;i++){
+        const before=sides[i].score,remaining=deck.length-counts.reduce((n,v)=>n+v,0),remainingS=deck.filter(c=>c.suit==='S').length-spades.reduce((n,v)=>n+v,0);
+        const qualified=before===18?counts.every((v,j)=>j===i||counts[i]>v+remaining):before===19?sides[i].captured.some(c=>c.id==='D10'):before===20?spades.every((v,j)=>j===i||spades[i]>v+remainingS):false;
+        if(qualified&&!state.dominicanEvents.some(e=>e.side===i))state.dominicanEvents.push({side:i,move:state.moveNumber});
+      }
+    }
+  }
+  function finishProfileImmediate(state){
+    const rules=state.rules,sides=scoringSides(state);
+    if(rules.endgameRule==='callabra'){
+      const total=rules.initialTableSize+rules.handSize*state.players.length,winner=sides.findIndex(p=>p.captured.length>total/2);
+      if(winner>=0||state.players.some(p=>!p.hand.length)||!state.table.length){
+        const points=scoreHand(state),scores=sides.map((side,i)=>side.score+points[i].total);
+        state.phase='gameOver';state.result={points,scores,winner:winner<0?null:winner,categories:scoreCategories(rules),finishedRound:state.round,winReason:winner<0?'noMajority':'firstMajority'};
+        for(let i=0;i<state.players.length;i++)state.players[i].score=scores[sideFor(rules,i)];
+        return true;
+      }
+    }
+    let winner=-1;
+    if(rules.completeSuitWin&&(rules.handDeclaration||'').startsWith('cirull'))winner=sides.findIndex(p=>scoreSequences(p.captured,rules).completeSuit);
+    if(rules.orangeClaims){const points=lockedClaimPoints(state);winner=sides.findIndex((p,i)=>p.score+points[i].total>=rules.winningScore);}
+    if(winner<0)return false;
+    const points=rules.orangeClaims?lockedClaimPoints(state):scoreHand(state),scores=sides.map((side,i)=>side.score+points[i].total);
+    state.phase='gameOver';state.result={points,scores,winner,categories:scoreCategories(rules),finishedRound:state.round,winReason:rules.orangeClaims?'immediateTarget':'completeSuit'};
+    for(let i=0;i<state.players.length;i++)state.players[i].score=scores[sideFor(rules,i)];
+    return true;
+  }
+  function applyProfileAction(state,option){
+    const seat=state.turn,player=state.players[seat],kind=option.kind;
+    if(kind==='openingChoice'){
+      completeChkobbaOpening(state,option.destination);state.log.push(state.lastAction);return {ok:true,description:state.lastAction};
+    }
+    if(kind==='orangeClaim'||kind==='orangePass'){
+      if(option.falseOrange){
+        player.profilePoints=(player.profilePoints||0)-10;
+        state.lastAction=player.name+' made a false orange call and lost 10 points.';state.log.push(state.lastAction);
+        return {ok:true,description:state.lastAction};
+      }
+      const window=state.orangeWindow;
+      if(kind==='orangeClaim'){player.profilePoints=(player.profilePoints||0)+10;state.lastAction=player.name+' called orange for 10 points.';}
+      else {window.passed.push(seat);state.lastAction=player.name+' passed the orange call.';}
+      state.log.push(state.lastAction);
+      if(kind==='orangePass'&&window.passed.length<state.players.length){state.turn=seatAfter(state.rules,seat);return {ok:true,description:state.lastAction};}
+      state.turn=window.nextTurn;state.orangeWindow=null;completePlayedTurn(state,window.resume.playerIndex,window.resume.swept);
+      return {ok:true,description:state.lastAction};
+    }
+    if(kind==='handDeclare'){
+      player.profilePoints=(player.profilePoints||0)+option.points;
+      if(option.wildValue!==undefined)player.hand=player.hand.map(c=>c.id==='H7'?{...c,declaredValue:option.wildValue}:c);
+      player.exposedCardIds=[...new Set([...(player.exposedCardIds||[]),...option.cardIds])];
+      player.declaredGroup=state.rules.handDeclaration==='cirullone'?option.cardIds.slice():[];
+      if(state.rules.handDeclaration!=='cirullone')player.declarationBlocked=true;
+      state.lastAction=player.name+' declared '+option.label+'.';state.log.push(state.lastAction);
+      if(!option.bank)return {ok:true,description:state.lastAction};
+      player.captured.push(...player.hand);player.hand=[];player.exposedCardIds=[];
+    }else if(kind==='spreadHand'){
+      const cards=player.hand;player.hand=[];
+      for(const card of cards)state.table.push({id:`t${state.nextId++}`,type:'loose',card});
+      player.profilePoints=(player.profilePoints||0)-cards.length;state.profilePool=(state.profilePool||0)+cards.length;
+      transferProfileCounters(state,seat,cards.filter(c=>c.rank===1).length);
+      state.lastSpread=seat;state.papillonForcedSpread=null;
+      state.lastAction=player.name+' spread '+cards.length+' cards and paid '+cards.length+' counters to the pool.';
+    }else if(kind==='papillonTriple'){
+      const cards=player.hand,selection=state.table.filter(e=>option.targetIds.includes(e.id));
+      player.hand=[];state.table=state.table.filter(e=>!option.targetIds.includes(e.id));
+      player.captured.push(...cards,...selection.flatMap(cardsInElement));state.lastCapture=seat;
+      recordProfileCapture(state,cards[0],selection,state.table.length===0,cards);
+      state.lastAction=player.name+' captured with three matching cards.';
+    }
+    state.previousPlay=null;state.lastActor=seat;state.moveNumber++;state.log.push(state.lastAction);state.turn=seatAfter(state.rules,seat);
+    completePlayedTurn(state,seat,kind==='papillonTriple'&&!state.table.length);
+    return {ok:true,description:state.lastAction};
+  }
+  function completePlayedTurn(state,playerIndex,swept=false){
+    const player=state.players[playerIndex],count=state.players.length;
+    if(finishProfileImmediate(state))return;
+    const repeat=state.rules.extraAfterSweep&&!swept&&state.extraTurnFor===playerIndex;
+    if(repeat)state.extraTurnFor=null;
+    else if(state.extraTurnFor===playerIndex)state.extraTurnFor=null;
+    // Draw Cassino: the player who just played immediately replenishes their hand.
+    // Ordinary Cassino waits until both four-card hands have been played.
+    if ((state.rules.drawMode || state.rules.dealMode==='draw') && state.stock.length && player.hand.length < (state.rules.handSize||4)) {
+      player.hand.push(state.stock.pop());
+      state.lastAction += ' Replacement card drawn.';
+    }
+
+    if (state.players.every(p=>!p.hand.length)) {
+      if (state.stock.length) {
+        drawCards(state);
+        if(state.rules.multiHandCapture)state.turn=seatAfter(state.rules,state.dealer);
+        state.lastAction += ' New cards dealt.';
+      } else {
+        finishHand(state);
+      }
+    }
+    if(state.phase==='playing'){
+      if(repeat&&player.hand.length)state.turn=playerIndex;
+      for(let i=0;i<count&&!state.players[state.turn].hand.length;i++)
+        state.turn=seatAfter(state.rules,state.turn);
+      if(state.rules.extraAfterSweep&&swept)state.extraTurnFor=state.turn;
+      if(state.extraTurnFor!=null&&!state.players[state.extraTurnFor].hand.length)state.extraTurnFor=null;
+    }
+  }
   function applyAction(state, action) {
+    if(state&&captureFamilyEnabled(state.rules))return applyFamilyAction(state,action);
     const checked = validateAction(state, action);
     if (!checked.ok) return { ok: false, reason: checked.reason };
+    if(checked.profileAction)return applyProfileAction(state,checked.profileAction);
+    if(action.kind==='pluck'||action.kind==='endTurn')return applyPluckOrEndTurn(state,action,checked);
+    const effectiveKind=checked.effectiveKind||action.kind;
     if(action.kind==='claim'){
-      const sides=scoringSides(state),description=state.players[checked.playerIndex].name+' claimed the game with '+checked.scores[checked.winner]+' points.';
+      const sides=scoringSides(state),description=checked.wrongClaim?state.players[checked.playerIndex].name+' made an incorrect victory claim and lost.':state.players[checked.playerIndex].name+' claimed the game with '+checked.scores[checked.winner]+' points.';
       for(let i=0;i<state.players.length;i++)state.players[i].score=checked.scores[sideFor(state.rules,i)];
       state.phase='gameOver';state.lastActor=checked.playerIndex;state.lastAction=description;state.log.push(description);
-      state.result={points:checked.points,scores:checked.scores,winner:checked.winner,finishedRound:state.round,categories:scoreCategories(state.rules),claimed:true,
+      state.result={points:checked.points,scores:checked.scores,winner:checked.winner,finishedRound:state.round,categories:scoreCategories(state.rules),claimed:true,wrongClaim:!!checked.wrongClaim,
         ...(state.players.length>2?{sides:sides.map(({id,members,name})=>({id,members,name}))}:{})};
       return {ok:true,description,claimed:true};
     }
@@ -2590,71 +4831,83 @@
       state.log.push(state.lastAction);
       return {ok:true,description:state.lastAction};
     }
-    player.hand = player.hand.filter(c => c.id !== action.cardId);
-    const played = checked.card;
+    const playedCards=checked.playedCards||[checked.card];
+    const playedIds=new Set(playedCards.map(c=>c.id));
+    player.hand=player.hand.filter(c=>!playedIds.has(c.id));
+    if(playedCards.length&&state.rules.handDeclaration!=='cirullone')player.declarationBlocked=true;
+    player.declaredGroup=(player.declaredGroup||[]).filter(id=>!playedIds.has(id));
+    player.exposedCardIds=(player.exposedCardIds||[]).filter(id=>!playedIds.has(id));
+    const played=checked.card;
+    for(const top of checked.borrowed||[])state.players[top.pilePlayer].captured.pop();
+    updateBuildSignals(state,checked,playedCards,playerIndex);
     let description, swept=false;
-    if (action.kind === 'trail') {
+    if(effectiveKind==='trail'){
       state.table.push({ id: `t${state.nextId++}`, type: 'loose', card: played });
       description = `${player.name} trailed ${cardName(played)}.`;
-    } else if (action.kind === 'capture') {
-      state.table = checked.remainingTable;
-      const won = [played, ...checked.selected.flatMap(cardsInElement)];
-      player.captured.push(...won);
-      const bonuses=captureBonusPoints(state,played,checked.selected);
+    }else if(effectiveKind==='capture'){
+      state.table=checked.remainingTable;
+      const won=[...playedCards,...checked.selected.flatMap(cardsInElement)];
+      if(state.rules.africanRules==='swazi'){const taken=checked.selected.flatMap(cardsInElement);let ordered=taken;if(Array.isArray(action.captureOrder))ordered=action.captureOrder.map(id=>taken.find(c=>c.id===id));state.players[sharedPileSeat(state,playerIndex)].captured.push(...ordered,...playedCards);}
+      else if(state.rules.africanRules==='southAfrican')player.captured.push(...won.slice().sort((a,b)=>b.rank-a.rank));
+      else player.captured.push(...won);
+      const bonuses=captureBonusPoints(state,played,checked.selected,checked.value);
       player.captureBonuses={...player.captureBonuses};
       for(const [key,points] of Object.entries(bonuses))player.captureBonuses[key]=(player.captureBonuses[key]||0)+points;
       state.lastCapture = playerIndex;
       swept = state.table.length === 0;
       const scoredSweep=swept&&sweepEligible(state,played,checked.selected);
-      if (scoredSweep) recordSweep(state,playerIndex);
+      const sweepCount=scoredSweep&&(state.rules.doubleIdenticalSweep&&checked.selected.length===1&&checked.selected[0].type==='loose'&&playedCards.length===1&&cardKey(played)===cardKey(checked.selected[0].card))?2:1;
+      if(scoredSweep){
+        for(let n=0;n<sweepCount;n++)recordSweep(state,playerIndex);
+        if(state.rules.sweepSetupReward){const setter=state.lastActor??state.dealer;const bonus=state.players[setter].captureBonuses||{};state.players[setter].captureBonuses={...bonus,sweepSetup:(bonus.sweepSetup||0)-sweepCount*state.rules.sweepPoints};}
+      }
       if(state.rules.seepRules&&scoredSweep)
-        player.sweepPoints=(player.sweepPoints||0)+(state.moveNumber===0?25:50);
-      description = `${player.name} captured ${won.length - 1} table card${won.length === 2 ? '' : 's'} with ${cardName(played)}${scoredSweep ? ' — sweep!' : '.'}`;
+        player.sweepPoints=(player.sweepPoints||0)+(state.rules.seepVariant==='thirty'?profileCardValue(played,state.rules):state.moveNumber===0?25:50);
+      recordProfileCapture(state,played,checked.selected,scoredSweep,playedCards);
+      description = `${player.name} captured ${won.length-playedCards.length} table card${won.length-playedCards.length===1?'':'s'} with ${playedCards.map(cardName).join(' + ')}${scoredSweep ? ' — sweep!' : '.'}`;
     } else {
       state.table = checked.remainingTable;
-      state.table.push({ id: `t${state.nextId++}`, type: 'build', value: checked.build.value, groups: checked.build.groups, owner: checked.build.owner??playerIndex,
-        ...(checked.build.owners?{owners:checked.build.owners}:{}),...(checked.build.signedValue<0?{signedValue:checked.build.signedValue}:{}) });
+      const newId=`t${state.nextId++}`;
+      state.table.push({id:newId,type:'build',value:checked.build.value, groups: checked.build.groups, owner: checked.build.owner??playerIndex,
+        ...(checked.build.protected?{protected:true}:{}),...(checked.build.lockedRank?{lockedRank:checked.build.lockedRank}:{}),...(checked.build.owners?{owners:checked.build.owners}:{}),...(checked.build.signedValue<0?{signedValue:checked.build.signedValue}:{}) });
+      if(checked.build.pendingCapture){const turn=buildingTurn(state);state.buildingTurn={...turn,pendingCaptureIds:[...(turn.pendingCaptureIds||[]),newId]};}
       const op = { create: 'built', lower: 'lowered a build to', raise: 'raised a build to', extend: 'extended a build of', merge: 'merged builds of' }[checked.build.operation];
       description = `${player.name} ${op} ${checked.build.signedValue??checked.build.value} (${checked.build.kind}).`;
     }
-    state.previousPlay={playerIndex,cardId:played.id,rank:played.rank,kind:action.kind};
-    state.moveNumber++;
+    if(played){state.previousPlay={playerIndex,cardId:played.id,rank:played.rank,kind:effectiveKind};state.moveNumber++;}
     state.lastAction = description;
     state.log.push(description);
     if (state.log.length > 35) state.log.shift();
+    if(hasBuildingTurns(state.rules)){
+      const turn=buildingTurn(state);state.buildingTurn={...turn,player:playerIndex,played:turn.played||!!played,playedCardId:played?.id||turn.playedCardId,swept:turn.swept||swept};
+      if(played)state.lastActor=playerIndex;
+      return {ok:true,description};
+    }
     state.lastActor=playerIndex;
-    state.turn = seatAfter(state.rules,playerIndex);
+    state.turn=seatAfter(state.rules,playerIndex);
     if(state.rules.seepRules&&state.opening?.stage==='play')completeSeepDeal(state);
-    const repeat=state.rules.extraAfterSweep&&!swept&&state.extraTurnFor===playerIndex;
-    if(repeat)state.extraTurnFor=null;
-    else if(state.extraTurnFor===playerIndex)state.extraTurnFor=null;
-    // Draw Cassino: the player who just played immediately replenishes their hand.
-    // Ordinary Cassino waits until both four-card hands have been played.
-    if ((state.rules.drawMode || state.rules.dealMode==='draw') && state.stock.length && player.hand.length < (state.rules.handSize||4)) {
-      player.hand.push(state.stock.pop());
-      state.lastAction += ' Replacement card drawn.';
-    }
-
-    if (state.players.every(p=>!p.hand.length)) {
-      if (state.stock.length) {
-        drawCards(state);
-        state.lastAction += ' New cards dealt.';
-      } else {
-        finishHand(state);
-      }
-    }
-    if(state.phase==='playing'){
-      if(repeat&&player.hand.length)state.turn=playerIndex;
-      for(let i=0;i<count&&!state.players[state.turn].hand.length;i++)
-        state.turn=seatAfter(state.rules,state.turn);
-      if(state.rules.extraAfterSweep&&swept)state.extraTurnFor=state.turn;
-      if(state.extraTurnFor!=null&&!state.players[state.extraTurnFor].hand.length)state.extraTurnFor=null;
-    }
-    return { ok: true, description };
+    // Resolve an earned capture/sweep win before an optional orange call.
+    if(state.rules.orangeClaims&&finishProfileImmediate(state))return {ok:true,description};
+    if(effectiveKind==='capture'&&state.rules.orangeClaims&&checked.selected.some(e=>cardsInElement(e).some(c=>c.suit==='H'))&&checked.selected.some(e=>cardsInElement(e).some(c=>c.suit==='D'))){
+      state.orangeWindow={actor:playerIndex,nextTurn:state.turn,passed:[],resume:{playerIndex,swept}};state.turn=playerIndex;state.lastAction+=' Orange may be called for 10 points.';
+    }else completePlayedTurn(state,playerIndex,swept);
+    return {ok:true,description};
   }
+  function advanceAfterHandPlay(state,playerIndex,swept){
+    state.turn=seatAfter(state.rules,playerIndex);
+    if(state.rules.seepRules&&state.opening?.stage==='play')completeSeepDeal(state);
+    completePlayedTurn(state,playerIndex,swept);
+  }
+
   function scoreSpec(rules){
-    const base={cards:3,suit:'S',suitPoints:1,suitMinimum:0,perSpade:!!rules.spadeScoring,big:'D10',bigPoints:2,little:'S2',littlePoints:1,ace:1,face:0,jack:0,tens:0,extra:null,prime:0,primeMode:'sum',last:0,overSpades:0,primeFaces:null,carryCards:false};
+    const base={cards:3,suit:'S',suitPoints:1,suitMinimum:0,perSpade:!!rules.spadeScoring,spadeJackBonus:1,big:'D10',bigPoints:2,little:'S2',littlePoints:1,ace:1,face:0,jack:0,tens:0,extra:null,prime:0,primeMode:'sum',last:0,overSpades:0,primeFaces:null,carryCards:false};
     const schemes={
+      mulle:{cards:0,suitPoints:1,perSpade:false,last:1},
+      mulleGlimne:{cards:0,suitPoints:0,perSpade:true,spadeJackBonus:0,bigPoints:3,littlePoints:1,ace:0,extra:{S1:1}},
+      krypkasino:{cards:0,suitPoints:0,perSpade:true,spadeJackBonus:0,bigPoints:3,littlePoints:1,ace:1},
+      zwicker:{suitPoints:0,bigPoints:3,littlePoints:1,extra:{S10:1,X1:5,X2:6,X3:7}},
+      swazi:{cards:2,suitPoints:2,tieCards:true,tieSuit:true},
+      southAfrican:{cards:2,tieCards:true,suitMinimum:5,suitPoints:1},
       wippen:{cards:2,suitPoints:2,perSpade:false},
       northeast:{cards:1,bigPoints:3,littlePoints:2,perSpade:false},
       swedish:{cards:1,suitPoints:2,perSpade:false,last:1},
@@ -2667,18 +4920,34 @@
       cicera:{cards:2,suit:'S',suitPoints:1,perSpade:false,bigPoints:1,ace:0,extra:{H11:1}},
       escoba:{cards:1,suit:'D',suitPoints:1,perSpade:false,big:'D7',bigPoints:1,littlePoints:0,ace:0,prime:1,primeMode:'lexicographic'},
       basra:{cards:30,carryCards:true,suitPoints:0,perSpade:false,big:'D10',bigPoints:3,little:'C2',littlePoints:2,ace:1,jack:1},
-      pasur:{cards:0,suit:'C',suitPoints:7,suitMinimum:7,pasurClubs:true,perSpade:false,big:'D10',bigPoints:3,little:'C2',littlePoints:2,ace:1,jack:1}
+      pasur:{cards:0,suit:'C',suitPoints:7,suitMinimum:7,pasurClubs:true,perSpade:false,big:'D10',bigPoints:3,little:'C2',littlePoints:2,ace:1,jack:1},
+      diamond:{cards:1,suit:'D',suitPoints:1,suitMinimum:6,perSpade:false,big:'D7',bigPoints:1,littlePoints:0,ace:0},
+      cardCount:{cards:0,suitPoints:0,perSpade:false,bigPoints:0,littlePoints:0,ace:0,eachCard:1},
+      chkobba:{cards:1,suit:'D',suitPoints:1,perSpade:false,big:'D7',bigPoints:1,littlePoints:0,ace:0,prime:1,primeMode:'sevensSixes'},
+      chorizo:{cards:1,suit:'D',suitPoints:1,perSpade:false,big:'D7',bigPoints:1,little:'C2',littlePoints:4,ace:0,prime:1,primeMode:'numerals',sharedPlurality:true},
+      bellaDonna:{cards:0,suitPoints:0,perSpade:false,bigPoints:0,littlePoints:0,ace:0,redCardPoints:true},
+      spathi:{cards:2,suit:'C',suitPoints:1,perSpade:false,bigPoints:1,little:'C2',ace:0,splitCards:true},
+      tuxedo:{cards:15,suitPoints:0,perSpade:false,bigPoints:0,littlePoints:0,ace:0,extra:{S5:5,H5:5,C5:5,D5:5}},
+      haitian:{cards:0,suitPoints:0,perSpade:false,bigPoints:0,littlePoints:0,ace:0},
+      ledger:{cards:0,suitPoints:0,perSpade:false,bigPoints:0,littlePoints:0,ace:0},
+      skwitz:{cards:1,suitPoints:1,perSpade:false,big:'S10',bigPoints:1,little:'S2',littlePoints:1,ace:0,extra:{S11:1},last:1}
     };
     return {...base,...(schemes[rules.scoreProfile]||{})};
   }
   const symbol=s=>({S:'♠',H:'♥',C:'♣',D:'♦'})[s]||s;
   const bonusLabel=id=>id.slice(1)+symbol(id[0]);
   function scoreCategories(rules){
-    if(rules.seepRules)return [['cardPoints','Card points'],['sweeps','Sweep points'],['total','This hand (total)']];
+    if(CAPTURE_SCORE_PROFILES.includes(rules.scoreProfile))return familyScoreCategories(rules);
+    if(rules.seepRules)return [['cardPoints','Card points'],...(rules.seepVariant==='thirty'?[['cards','Most cards (4)'],['satthi','Satthi bonus']]:[]),['sweeps','Sweep points'],['total','This hand (total)']];
     const s=scoreSpec(rules),rows=[];
+    if(rules.scoreProfile==='haitian')rows.push(['cards','Captured-card bands (0–30)']);
+    if(rules.haitianSetBonus)rows.push(['haitianSets','Four kings / four aces (10 each)']);
     if(s.cards)rows.push(['cards','Most cards ('+s.cards+(s.carryCards?', ties carry':'')+')']);
     if(rules.customizeCardPoints)rows.push(['cardPoints','Card points']);
-    if(s.perSpade&&!rules.customizeCardPoints)rows.push(['spades','Spades (1 each; J♠ bonus)']);
+    if(!rules.customizeCardPoints&&(s.eachCard||s.redCardPoints))rows.push(['cardPoints',s.eachCard?'Captured cards (1 each)':'Red card points']);
+    if((rules.handDeclaration||'none')!=='none'||rules.orangeClaims||(rules.profileEconomy||'none')!=='none'||rules.scoreProfile==='bellaDonna')rows.push(['profilePoints',(rules.profileEconomy||'none')!=='none'?'Counter transfers':'Declarations and capture bonuses']);
+    if(rules.completeRankBonus)rows.push(['rankSets','Complete sevens / sixes / aces']);
+    if(s.perSpade&&!rules.customizeCardPoints)rows.push(['spades','Spades (1 each'+(s.spadeJackBonus?'; J♠ bonus':'')+')']);
     else if(s.overSpades)rows.push(['spades','Spades beyond '+s.overSpades+' (1 each)']);
     else if(s.suitPoints&&!s.perSpade)rows.push(['spades',(s.suitMinimum?s.suitMinimum+' or more ':'Most ')+({S:'spades',C:'clubs',D:'diamonds',H:'hearts'})[s.suit]+' ('+s.suitPoints+')']);
     if(!rules.customizeCardPoints){
@@ -2688,29 +4957,43 @@
       if(s.face)rows.push(['faces','Face cards ('+s.face+' each)']);
       if(s.jack)rows.push(['jacks','Jacks ('+s.jack+' each)']);
       if(s.tens)rows.push(['tens','Other tens ('+s.tens+' each)']);
-      if(s.extra)rows.push(['extra',Object.entries(s.extra).map(([id,n])=>cardName({id,suit:id[0],rank:Number(id.slice(1))})+' ('+n+')').join(', ')]);
+      if(s.extra)rows.push(['extra',Object.entries(s.extra).map(([id,n])=>cardName(allCards(rules).find(card=>cardKey(card)===id)||{id,suit:id[0],rank:Number(id.slice(1))})+' ('+n+')').join(', ')]);
     }
     if(s.prime)rows.push(['prime',(s.primeMode==='lexicographic'?'Setenta':'Primiera')+' ('+s.prime+')']);
     if(s.last)rows.push(['last','Last capture ('+s.last+')']);
     if(rules.sequenceScoring&&rules.sequenceScoring!=='none')rows.push(['sequenceLow','Low '+symbol(rules.sequenceSuit)+' sequence']);
     if(rules.sequenceScoring==='both')rows.push(['sequenceHigh','High '+symbol(rules.sequenceSuit)+' sequence']);
     for(const [key,setting,label] of [['sameSuit','sameSuitBonus','Same-suit captures'],['largeCapture','largeCaptureBonus','Large captures'],['previousCard','previousCardBonus','Previous-card captures']])if(rules[setting])rows.push([key,label+' ('+rules[setting]+' each)']);
-    rows.push(['sweeps','Sweeps ('+(rules.sweepPoints||0)+(rules.sweepCancel?', net':'')+')'],['total','This hand (total)']);
+    if(rules.identicalCaptureBonus!=='none')rows.push(['identical','Identical-card captures']);
+    if(rules.sweepSetupReward)rows.push(['sweepSetup','Sweeps set up']);
+    if(captureFamilyEnabled(rules))rows.push(['events','Capture-family bonuses']);
+    rows.push(['sweeps',(rules.sweepValue||'fixed')!=='fixed'?'Variable sweep points':'Sweeps ('+(rules.sweepPoints||0)+(rules.sweepCancel?', net':'')+')'],['total','This hand (total)']);
     return rows;
   }
   function scoreHelp(rules){
+    if(CAPTURE_SCORE_PROFILES.includes(rules.scoreProfile))return [['Capture protocol',rules.name],['Score',familyScoreCategories(rules).filter(row=>row[0]!=='total').map(row=>row[1]).join('; ')],['Rules reference','See the documented variation and the live phase instructions.']];
+    if(rules.seepRules&&rules.seepVariant==='thirty')return [['Point cards','10♦ = 12; 9♠ = 9; 2♠ and each ace = 1.'],['Most cards','4 points. Taking all 30 card points scores 60 (Satthi).'],['Sweep','The value of the played card; no sweep on the final play.'],['Baazi','Win by a cumulative lead of 30. There is no fewer-than-nine-points loss.']];
     if(rules.seepRules)return [['Spades','Their face value: A=1, J=11, Q=12, K=13.'],
       ['Other aces','1 point each.'],['10♦','6 points.'],['Sweep','50 points; 25 on the opening play; none on the final play.'],
       ['Baazi','Win with a cumulative lead of 100, or when the other team scores fewer than 9 in a deal.']];
     const s=scoreSpec(rules),suitNames={S:'spades',H:'hearts',C:'clubs',D:'diamonds'};
     const points=n=>n+' point'+(n===1?'':'s');
     const lines=[];
+    if(rules.scoreProfile==='haitian')lines.push(['Captured-card bands','0–26: 0; 27–32: 10; 33–35: 15; 36–39: 20; 40–47: 25; 48–52: 30.']);
+    if(rules.haitianSetBonus)lines.push(['Complete ranks','10 points for all four kings and 10 for all four aces.']);
+    if(s.eachCard)lines.push(['Captured cards','1 point each.']);
+    if(s.redCardPoints)lines.push(['Red cards','2–9 score 1 each; A, 10 and faces score 2 each. Black cards score no card points.']);
+    if((rules.handDeclaration||'none')!=='none')lines.push(['Declarations','Declare and expose qualifying three-card combinations before playing them; the bonus is added to the deal score.']);
+    if(rules.orangeClaims)lines.push(['Orange','Capturing both mapped red (hearts) and yellow (diamonds) table cards opens a 10-point call.']);
+    if(rules.profileEconomy==='papillon')lines.push(['Counters','All transfers, table payments and the pool are tracked as game counters. Most net counters after the agreed dealer circuits wins.']);
+    if(rules.completeRankBonus)lines.push(['Complete ranks',points(rules.completeRankBonus)+' for each complete set of four sevens, sixes, or aces.']);
+    if((rules.sweepValue||'fixed')!=='fixed')lines.push(['Sweep values',rules.sweepValue==='sum'?'Sum of all captured card values including the played card; jacks do not score.':rules.sweepValue==='bellaDonna'?'Including the played card: 1 per black card and 2 per red card.':'10 points for four or more table cards, otherwise 5; the played card is excluded.']);
     if(s.cards)lines.push(['Most cards',points(s.cards)+(s.carryCards?'; tied points carry to the next hand.':'')]);
     if(rules.customizeCardPoints){
       const scoring=makeDeck(rules).map(c=>[cardName(c),cardPoints(c,rules)]).filter(([,n])=>n);
       lines.push(['Card points',scoring.length?scoring.map(([name,n])=>name+': '+points(n)).join('; ')+'.':'No individual card points.']);
     }
-    if(s.perSpade&&!rules.customizeCardPoints){lines.push(['Each spade','1 point'],['Jack of spades (J♠)','1 extra point']);}
+    if(s.perSpade&&!rules.customizeCardPoints){lines.push(['Each spade','1 point']);if(s.spadeJackBonus)lines.push(['Jack of spades (J♠)',s.spadeJackBonus+' extra point']);}
     else if(s.overSpades)lines.push(['Spades beyond '+s.overSpades,'1 point per additional spade.']);
     else if(s.suitPoints&&!s.perSpade)lines.push([(s.suitMinimum?'At least '+s.suitMinimum+' ':'Most ')+suitNames[s.suit],points(s.suitPoints)]);
     if(!rules.customizeCardPoints){
@@ -2720,20 +5003,28 @@
       if(s.face)lines.push(['Each face card',points(s.face)]);
       if(s.jack)lines.push(['Each jack',points(s.jack)]);
       if(s.tens)lines.push(['Each other ten',points(s.tens)]);
-      for(const [id,n] of Object.entries(s.extra||{}))lines.push([cardName({id,suit:id[0],rank:Number(id.slice(1))}),points(n)]);
+      for(const [id,n] of Object.entries(s.extra||{}))lines.push([cardName(allCards(rules).find(card=>cardKey(card)===id)||{id,suit:id[0],rank:Number(id.slice(1))}),points(n)]);
     }
-    if(s.prime)lines.push(s.primeMode==='lexicographic'?['Setenta',points(s.prime)+' for the best card in each suit, comparing sevens first, then sixes, aces, fives, fours, threes, twos and courts. All four suits are required; ties score nothing.']:['Primiera',points(s.prime)+' for the best four-suit combination (7=21, 6=18, A=16, 5=15, 4=14, 3=13, 2=12, '+(s.primeFaces?'J=8, Q=9, K=10':'faces=10')+').']);
+    if(s.prime)lines.push(s.primeMode==='sevensSixes'?['Barmīla','Most sevens, then most sixes; a tie in both scores nothing.']:s.primeMode==='numerals'?['Setenta','Sum the highest numeral in each suit (1–7); faces and missing suits count zero.']:s.primeMode==='lexicographic'?['Setenta',points(s.prime)+' for the best card in each suit, comparing sevens first, then sixes, aces, fives, fours, threes, twos and courts. All four suits are required; ties score nothing.']:['Primiera',points(s.prime)+' for the best four-suit combination (7=21, 6=18, A=16, 5=15, 4=14, 3=13, 2=12, '+(s.primeFaces?'J=8, Q=9, K=10':'faces=10')+').']);
     if(s.last)lines.push(['Last capture',points(s.last)]);
     if(s.pasurClubs)lines.push(['Three-player club award','With three scoring sides, most clubs scores 7; if two sides tie, the third side scores 7 even when it has fewer clubs.']);
     if(rules.sequenceScoring&&rules.sequenceScoring!=='none')lines.push(['Low '+suitNames[rules.sequenceSuit]+' sequence','Collect at least three consecutive cards from the lowest rank in this suit: 1 point per card'+(rules.sequenceMax?' (maximum '+rules.sequenceMax+' cards)':'')+'.']);
-    if(rules.sequenceScoring==='both')lines.push(['High '+suitNames[rules.sequenceSuit]+' sequence','Collect at least three consecutive cards from the highest rank: 5 points for three, plus 1 per additional card'+(rules.sequenceMax?' (maximum '+rules.sequenceMax+' cards)':'')+'.']);
-    if(rules.completeSuitWin)lines.push(['Complete '+suitNames[rules.sequenceSuit]+' suit','Collect every card of this suit in the chosen deck to win the game at the end of the hand, regardless of the cumulative scores.']);
+    if(rules.sequenceScoring==='both'){
+      const cap=rules.highSequenceMax??rules.sequenceMax;
+      lines.push(['High '+suitNames[rules.sequenceSuit]+' sequence','Collect at least three consecutive cards from the highest rank: 5 points for three'+(cap===3?'':', plus 1 per additional card')+(cap?' (maximum '+cap+' cards)':'')+'.']);
+    }
+    if(rules.completeSuitWin)lines.push(['Complete '+suitNames[rules.sequenceSuit]+' suit','Collect every card of this suit in the chosen deck to win '+((rules.handDeclaration||'').startsWith('cirull')?'immediately':'at the end of the hand')+', regardless of the cumulative scores.']);
     if(rules.sameSuitBonus)lines.push(['Same-suit capture',points(rules.sameSuitBonus)+' when the played card and every captured table card have the same suit.']);
     if(rules.largeCaptureBonus)lines.push(['Large capture',points(rules.largeCaptureBonus)+' for taking at least '+rules.largeCaptureMinimum+' table cards (excluding the played card).']);
     if(rules.previousCardBonus)lines.push(['Previous-card capture',points(rules.previousCardBonus)+' for capturing the previous player’s just-trailed card with a card of the same rank.']);
+    if(rules.identicalCaptureBonus!=='none')lines.push(['Identical-card capture',rules.identicalCaptureBonus==='exactFive'?'5 points for taking exactly one identical unbuilt table card, with no other cards.':'The hand capture value when an identical printed card is included in the capture.']);
+    if(rules.sweepSetupReward)lines.push(['Sweep setter','Subtract the sweep points from the preceding player; the dealer receives the opening credit.']);
+    if(rules.reverseObjective)lines.push(['Match objective','Lowest cumulative score wins after the selected number of deals.']);
     return lines;
   }
   function primeValue(pile,spec={}){
+    if(spec.primeMode==='sevensSixes')return 5*pile.filter(c=>c.rank===7).length+pile.filter(c=>c.rank===6).length;
+    if(spec.primeMode==='numerals')return SUITS.reduce((sum,suit)=>sum+Math.max(0,...pile.filter(c=>c.suit===suit&&c.rank<=7).map(c=>c.rank)),0);
     if(spec.primeMode==='lexicographic'){
       const order={7:7,6:6,1:5,5:4,4:3,3:2,2:1};
       const best=SUITS.map(suit=>pile.filter(c=>c.suit===suit).reduce((n,c)=>Math.max(n,order[c.rank]??0),-1));
@@ -2746,7 +5037,10 @@
     return best.every(Boolean)?best.reduce((a,b)=>a+b,0):0;
   }
   function specialPoints(card,s){
-    return (card.id===s.big?s.bigPoints:0)+(card.id===s.little?s.littlePoints:0)+(card.rank===1?s.ace:card.rank>=11&&card.rank<=13?s.face:card.rank===10&&card.id!==s.big?s.tens:0)+(card.rank===11?s.jack||0:0)+(s.extra?.[card.id]||0)+(s.perSpade&&card.suit==='S'?(card.rank===11?2:1):0);
+    if(s.eachCard)return s.eachCard;
+    if(s.redCardPoints)return redSuit(card)?card.rank===1||card.rank>=10?2:1:0;
+    const key=cardKey(card);
+    return (key===s.big?s.bigPoints:0)+(key===s.little?s.littlePoints:0)+(card.rank===1?s.ace:card.rank>=11&&card.rank<=13?s.face:card.rank===10&&key!==s.big?s.tens:0)+(card.rank===11?s.jack||0:0)+(s.extra?.[key]||0)+(s.perSpade&&card.suit==='S'?1+(card.rank===11?s.spadeJackBonus:0):0);
   }
   function scoreSequences(pile,rules){
     if((!rules.sequenceScoring||rules.sequenceScoring==='none')&&!rules.completeSuitWin)return {low:0,high:0,total:0,completeSuit:false};
@@ -2757,7 +5051,7 @@
     const run=cards=>{let length=0;for(const card of cards){if(!held.has(card.id)||length===cap)break;length++;}return length;};
     const lowLength=run(order),highLength=run(order.slice().reverse());
     const low=rules.sequenceScoring&&rules.sequenceScoring!=='none'&&lowLength>=3?lowLength:0;
-    const high=rules.sequenceScoring==='both'&&highLength>=3?highLength+2:0;
+    const high=rules.sequenceScoring==='both'&&highLength>=3?Math.min(highLength,rules.highSequenceMax??highLength)+2:0;
     return {low,high,total:low+high,completeSuit:order.length>0&&order.every(c=>held.has(c.id))};
   }
   function pasurClubWinner(counts){
@@ -2773,45 +5067,92 @@
     return winners.length===1?winners[0]:null;
   }
   function scoreHand(state){
+    const totals=baseScoreHand(state);
+    if(captureFamilyEnabled(state.rules)&&!CAPTURE_SCORE_PROFILES.includes(state.rules.scoreProfile))return totals.map((points,i)=>{const events=scoringSides(state)[i].members.reduce((sum,seat)=>sum+(state.family?.bonus?.[seat]||0),0);return {...points,events,total:points.total+events};});
+    return totals;
+  }
+  function baseScoreHand(state){
+    if(CAPTURE_SCORE_PROFILES.includes(state.rules.scoreProfile))return familyScoreHand(state);
     if(state.rules.seepRules)return scoringSides(state).map(side=>{
-      const cardPoints=side.captured.reduce((sum,card)=>sum+seepCardPoints(card),0);
+      const cardPoints=side.captured.reduce((sum,card)=>sum+seepCardPoints(card,state.rules),0);
       const sweeps=side.members.reduce((sum,seat)=>sum+(state.players[seat].sweepPoints||0),0);
-      return {cardPoints,sweeps,total:cardPoints+sweeps,cardCount:side.captured.length,sweepCount:side.sweeps};
+      const cards=state.rules.seepVariant==='thirty'&&side.captured.length>26?4:0,satthi=state.rules.seepVariant==='thirty'&&cardPoints+cards===30?30:0;
+      return {cardPoints,cards,satthi,sweeps,total:cardPoints+cards+satthi+sweeps,cardCount:side.captured.length,sweepCount:side.sweeps};
     });
     const s=scoreSpec(state.rules),sides=scoringSides(state),piles=sides.map(p=>p.captured);
     const counts=piles.map(p=>p.length),spades=piles.map(p=>p.filter(c=>c.suit==='S').length);
     const suitCounts=piles.map(p=>p.filter(c=>c.suit===s.suit).length),primes=piles.map(p=>primeValue(p,s));
-    const leads=(values,i)=>values.every((v,j)=>j===i||values[i]>v);
+    const leads=(values,i)=>s.sharedPlurality?values[i]===Math.max(...values)&&values.some(v=>v<values[i]):values.every((v,j)=>j===i||values[i]>v);
     return sides.map((side,i)=>{
       const p=piles[i];
       const custom=state.rules.customizeCardPoints;
-      const cards=leads(counts,i)?s.cards+(s.carryCards?state.scoreCarry?.cards||0:0):0;
+      const cards=state.rules.scoreProfile==='haitian'?(counts[i]>=48?30:counts[i]>=40?25:counts[i]>=36?20:counts[i]>=33?15:counts[i]>=27?10:0):leads(counts,i)?s.cards+(s.carryCards?state.scoreCarry?.cards||0:0):s.splitCards&&counts.length===2&&counts[0]===counts[1]?s.cards/2:s.tieCards&&counts[i]===Math.max(...counts)?1:0;
       const suitWinner=s.pasurClubs?pasurClubWinner(suitCounts)===i:
         s.suitMinimum?suitCounts[i]>=s.suitMinimum:leads(suitCounts,i);
-      const spadesPoints=s.perSpade?(custom?0:spades[i]+(p.some(c=>c.id==='S11')?1:0)):s.overSpades?Math.max(0,spades[i]-s.overSpades):suitWinner?s.suitPoints:0;
-      const big=!custom&&p.some(c=>c.id===s.big)?s.bigPoints:0,little=!custom&&p.some(c=>c.id===s.little)?s.littlePoints:0;
+      const spadesPoints=s.perSpade?(custom?0:spades[i]+p.filter(c=>cardKey(c)==='S11').length*s.spadeJackBonus):s.overSpades?Math.max(0,spades[i]-s.overSpades):suitWinner?s.suitPoints:s.tieSuit&&suitCounts[i]===Math.max(...suitCounts)?1:0;
+      const big=custom?0:p.filter(c=>cardKey(c)===s.big).length*s.bigPoints,little=custom?0:p.filter(c=>cardKey(c)===s.little).length*s.littlePoints;
       const aces=custom?0:p.filter(c=>c.rank===1).length*s.ace,faces=custom?0:p.filter(c=>c.rank>=11&&c.rank<=13).length*s.face;
-      const tens=custom?0:p.filter(c=>c.rank===10&&c.id!==s.big).length*s.tens,jacks=custom?0:p.filter(c=>c.rank===11).length*s.jack;
-      const extra=custom?0:p.reduce((sum,c)=>sum+(s.extra?.[c.id]||0),0),individual=custom?p.reduce((sum,c)=>sum+cardPoints(c,state.rules),0):0;
+      const tens=custom?0:p.filter(c=>c.rank===10&&cardKey(c)!==s.big).length*s.tens,jacks=custom?0:p.filter(c=>c.rank===11).length*s.jack;
+      const extra=custom?0:p.reduce((sum,c)=>sum+(s.extra?.[cardKey(c)]||0),0),individual=custom||s.eachCard||s.redCardPoints?p.reduce((sum,c)=>sum+cardPoints(c,state.rules),0):0;
       const prime=leads(primes,i)?s.prime:0,last=state.lastCapture!==null&&sideFor(state.rules,state.lastCapture)===i?s.last:0;
-      const net=state.rules.sweepCancel?Math.max(0,side.sweeps-sides.reduce((n,p,j)=>n+(j===i?0:p.sweeps),0)):side.sweeps;
-      const sweeps=net*state.rules.sweepPoints;
+      const net=state.rules.sweepCancel?Math.max(0,side.sweeps-(state.rules.endgameRule==='dominican'?Math.min(...sides.map(p=>p.sweeps)):sides.reduce((n,p,j)=>n+(j===i?0:p.sweeps),0))):side.sweeps;
+      const sweeps=(!state.rules.sweepValue||state.rules.sweepValue==='fixed')?net*state.rules.sweepPoints:side.members.reduce((n,seat)=>n+(state.players[seat].profileSweepPoints||0),0);
+      const identical=side.members.reduce((n,seat)=>n+(state.players[seat].captureBonuses?.identical||0),0),sweepSetup=side.members.reduce((n,seat)=>n+(state.players[seat].captureBonuses?.sweepSetup||0),0);
+      const profilePoints=side.members.reduce((n,seat)=>n+(state.players[seat].profilePoints||0),0);
+      const haitianSets=state.rules.haitianSetBonus?[1,13].filter(rank=>p.filter(c=>c.rank===rank).length===4).length*10:0;
+      const rankSets=(state.rules.completeRankBonus||0)*[1,6,7].filter(rank=>p.filter(c=>c.rank===rank).length===4).length;
       const sequence=scoreSequences(p,state.rules),bonuses=side.captureBonuses;
-      return {cards,spades:spadesPoints,big,little,aces,sweeps,total:cards+spadesPoints+big+little+aces+sweeps+faces+tens+jacks+extra+individual+prime+last+sequence.total+bonuses.sameSuit+bonuses.largeCapture+bonuses.previousCard,
-        cardCount:counts[i],spadeCount:spades[i],sweepCount:side.sweeps,
-        ...(custom?{cardPoints:individual}:{}),...(s.face?{faces}:{}),...(s.tens?{tens}:{}),...(s.jack?{jacks}:{}),...(s.extra?{extra}:{}),...(s.prime?{prime}:{}),...(s.last?{last}:{}),
+      return {cards,spades:spadesPoints,big,little,aces,sweeps,profilePoints,rankSets,haitianSets,total:cards+spadesPoints+big+little+aces+sweeps+faces+tens+jacks+extra+individual+prime+last+sequence.total+bonuses.sameSuit+bonuses.largeCapture+bonuses.previousCard+profilePoints+rankSets+haitianSets+identical+sweepSetup,
+        ...(state.rules.identicalCaptureBonus!=='none'?{identical}:{}),...(state.rules.sweepSetupReward?{sweepSetup}:{}),cardCount:counts[i],spadeCount:spades[i],sweepCount:side.sweeps,
+        ...(custom||s.eachCard||s.redCardPoints?{cardPoints:individual}:{}),...(s.face?{faces}:{}),...(s.tens?{tens}:{}),...(s.jack?{jacks}:{}),...(s.extra?{extra}:{}),...(s.prime?{prime}:{}),...(s.last?{last}:{}),
         ...(state.rules.sequenceScoring&&state.rules.sequenceScoring!=='none'?{sequenceLow:sequence.low}:{}),...(state.rules.sequenceScoring==='both'?{sequenceHigh:sequence.high}:{}),
         ...(state.rules.completeSuitWin?{completeSuit:sequence.completeSuit}:{}),
         ...(state.rules.sameSuitBonus||bonuses.sameSuit?{sameSuit:bonuses.sameSuit}:{}),...(state.rules.largeCaptureBonus||bonuses.largeCapture?{largeCapture:bonuses.largeCapture}:{}),...(state.rules.previousCardBonus||bonuses.previousCard?{previousCard:bonuses.previousCard}:{})};
     });
   }
+  function finishPapillonHand(state){
+    const n=state.players.length,candidates=state.papillonCandidates||[];
+    const winner=Array.from({length:n},(_,i)=>seatAfter(state.rules,state.dealer,-i)).find(seat=>candidates.includes(seat));
+    const recipient=winner??state.lastSpread;
+    if(recipient!=null)state.players[recipient].captured.push(...state.table.flatMap(cardsInElement));
+    else state.unclaimed=[...(state.unclaimed||[]),...state.table.flatMap(cardsInElement)];
+    state.table=[];
+    if(winner!==undefined){state.players[winner].profilePoints=(state.players[winner].profilePoints||0)+(state.profilePool||0);state.profilePool=0;}
+    else if(state.lastSpread!=null)transferProfileCounters(state,state.lastSpread,1);
+    const counts=state.players.map(p=>p.captured.length),most=Math.max(...counts),leaders=counts.flatMap((v,i)=>v===most?[i]:[]);
+    if(leaders.length===1){transferProfileCounters(state,leaders[0],state.papillonCardCarry||1);state.papillonCardCarry=1;}
+    else state.papillonCardCarry=(state.papillonCardCarry||1)+1;
+    const totals=scoreHand(state),scores=state.players.map((p,i)=>p.score+totals[i].total);
+    for(let i=0;i<n;i++)state.players[i].score=scores[i];
+    // The selected published convention continues until a final unclaimed
+    // pool is won, instead of splitting an indivisible counter balance.
+    const finished=state.round>=(state.rules.matchDeals||n)&&state.profilePool===0;
+    const best=Math.max(...scores),overall=scores.flatMap((v,i)=>v===best?[i]:[]);
+    state.phase=finished?'gameOver':'roundOver';
+    state.result={points:totals,scores,winner:finished&&overall.length===1?overall[0]:null,finishedRound:state.round,categories:scoreCategories(state.rules),
+      papillon:{dealWinner:winner??null,pool:state.profilePool,cardCarry:state.papillonCardCarry,continueForPool:state.round>=(state.rules.matchDeals||n)&&state.profilePool>0}};
+  }
+  function orderedCassinoWinner(state,sides,totals){
+    const running=sides.map(side=>side.score),target=state.rules.winningScore;
+    const stages=['cards','spades','big','little','S1','C1','H1','D1','sweeps'];
+    for(const stage of stages){
+      for(let i=0;i<sides.length;i++)running[i]+=stage.endsWith('1')?sides[i].captured.filter(c=>cardKey(c)===stage).length:totals[i][stage]||0;
+      const crossed=running.flatMap((v,i)=>v>=target?[i]:[]);
+      if(crossed.length===1)return crossed[0];
+      if(crossed.length>1){const best=Math.max(...running),leaders=crossed.filter(i=>running[i]===best);return leaders.length===1?leaders[0]:-1;}
+    }
+    return -1;
+  }
   function finishHand(state){
-    const recipient=state.rules.residueOwner==='dealer'?state.dealer:state.lastCapture;
+    if(captureFamilyEnabled(state.rules))return familyFinish(state);
+    if(state.rules.profileEconomy==='papillon'){finishPapillonHand(state);return;}
+    const recipient=state.rules.residueOwner==='dealer'?state.dealer:state.rules.residueOwner==='lastActor'?state.lastActor:state.rules.residueOwner==='none'?null:state.lastCapture;
+    if(state.setAside?.length){if(recipient!==null)state.players[recipient].captured.push(...state.setAside);else state.unclaimed=(state.unclaimed||[]).concat(state.setAside);state.setAside=[];}
     if(state.table.length&&recipient!==null){
       state.players[recipient].captured.push(...state.table.flatMap(cardsInElement));
       state.lastAction+=' Remaining table cards awarded to '+state.players[recipient].name+'.';
     }else if(state.table.length){
-      state.unclaimed=state.table.flatMap(cardsInElement);
+      state.unclaimed=(state.unclaimed||[]).concat(state.table.flatMap(cardsInElement));
       state.lastAction+=' No player captured; table residue is unclaimed.';
     }
     state.table=[];
@@ -2819,28 +5160,41 @@
       const totals=scoreHand(state),sides=scoringSides(state);
       const previousLead=state.seepLead??((state.players[0].score||0)-(state.players[1].score||0));
       const dealDifference=totals[0].total-totals[1].total,lead=previousLead+dealDifference;
-      const minimumLoser=totals.findIndex(p=>p.total<9);
-      const winner=minimumLoser>=0?1-minimumLoser:Math.abs(lead)>=100?(lead>0?0:1):null;
+      const minimumLoser=state.rules.seepVariant==='thirty'?-1:totals.findIndex(p=>p.total<9);
+      const winner=minimumLoser>=0?1-minimumLoser:Math.abs(lead)>=state.rules.winningScore?(lead>0?0:1):null;
       const scores=[Math.max(0,lead),Math.max(0,-lead)];
       state.seepLead=lead;
-      for(let seat=0;seat<4;seat++)state.players[seat].score=scores[sideFor(state.rules,seat)];
+      for(let seat=0;seat<state.players.length;seat++)state.players[seat].score=scores[sideFor(state.rules,seat)];
       const dealerWinning=lead!==0&&sideFor(state.rules,state.dealer)===(lead>0?0:1);
-      let nextDealer=dealerWinning?seepNextSeat(state.dealer):state.dealer;
-      if(winner!==null)nextDealer=(nextDealer+2)%4;
+      let nextDealer=dealerWinning?seatAfter(state.rules,state.dealer):state.dealer;
+      if(winner!==null)nextDealer=seatAfter(state.rules,nextDealer,state.players.length===2?1:2);
       state.phase=winner===null?'roundOver':'gameOver';
       state.result={points:totals,scores,winner,finishedRound:state.round,categories:scoreCategories(state.rules),
         sides:sides.map(({id,members,name})=>({id,members,name})),
         seep:{previousLead,dealDifference,lead,baaziWinner:winner,reason:winner===null?null:minimumLoser>=0?'minimum':'lead',nextDealer}};
       return;
     }
-    const totals=scoreHand(state),sides=scoringSides(state),spec=scoreSpec(state.rules);
+    let totals=scoreHand(state);const sides=scoringSides(state),spec=scoreSpec(state.rules);
+    let restrictedWinner=-1;
+    if(state.rules.endgameRule==='dominican'){
+      const eligible=[];
+      totals=totals.map((p,i)=>{
+        const key=sides[i].score===18?'cards':sides[i].score===19?'big':sides[i].score===20?'spades':null;
+        if(!key)return p;
+        if(p[key])eligible.push(i);
+        const filtered={...p};for(const [name] of scoreCategories(state.rules))if(name!=='total')filtered[name]=0;
+        filtered[key]=p[key];filtered.total=p[key];return filtered;
+      });
+      if(eligible.length)restrictedWinner=(state.dominicanEvents||[]).find(e=>eligible.includes(e.side))?.side??eligible[0];
+    }
     if(spec.carryCards)state.scoreCarry={...state.scoreCarry,cards:totals.some(p=>p.cards)?0:(state.scoreCarry?.cards||0)+spec.cards};
-    const scores=sides.map((side,i)=>side.score+totals[i].total),fixed=Number(state.rules.matchDeals)||0;
+    const orderedWinner=state.rules.endgameRule==='orderedCassino'?orderedCassinoWinner(state,sides,totals):-1;
+    const scores=sides.map((side,i)=>side.score+totals[i].total),fixed=Number(state.rules.dealsPerPlayer)*state.players.length||Number(state.rules.matchDeals)||0;
     for(let i=0;i<state.players.length;i++)state.players[i].score=scores[sideFor(state.rules,i)];
     const complete=state.rules.completeSuitWin?totals.findIndex(p=>p.completeSuit):-1;
     const reached=complete>=0||(fixed?state.round>=fixed:scores.some(s=>s>=state.rules.winningScore));
-    const best=Math.max(...scores),leaders=scores.flatMap((v,i)=>v===best?[i]:[]);
-    const winner=complete>=0?complete:reached&&leaders.length===1?leaders[0]:null;
+    const best=state.rules.reverseObjective?Math.min(...scores):Math.max(...scores),leaders=scores.flatMap((v,i)=>v===best?[i]:[]);
+    const winner=restrictedWinner>=0?restrictedWinner:orderedWinner>=0?orderedWinner:complete>=0?complete:reached&&leaders.length===1?leaders[0]:null;
     state.phase=reached&&(fixed||winner!==null)?'gameOver':'roundOver';
     state.result={points:totals,scores,winner,finishedRound:state.round,categories:scoreCategories(state.rules),
       ...(complete>=0?{winReason:'completeSuit',winningSuit:state.rules.sequenceSuit}:{}),
@@ -2848,16 +5202,21 @@
   }
   function nextHand(state, random = Math.random) {
     if (state.phase !== 'roundOver') return null;
-    const next=makeState(state.rules,state.rules.seepRules?state.result.seep.nextDealer:seatAfter(state.rules,state.dealer),
+    let nextDealer=state.rules.seepRules?state.result.seep.nextDealer:seatAfter(state.rules,state.dealer);
+    if(state.rules.africanRules==='southAfrican'){const points=state.result.points.map(p=>p.total),low=Math.min(...points);let starter=seatAfter(state.rules,state.dealer);for(let n=0;n<state.players.length&&points[starter]!==low;n++)starter=seatAfter(state.rules,starter);nextDealer=seatAfter(state.rules,starter,state.players.length-1);}
+    const next=makeState(state.rules,nextDealer,
       state.players.map(p => p.score), state.round + 1, random);
     next.scoreCarry={...state.scoreCarry,cards:state.scoreCarry?.cards||0};
+    if(state.rules.profileEconomy==='papillon'){
+      next.profilePool+=(state.profilePool||0);next.papillonCardCarry=state.papillonCardCarry||1;
+    }
     return next;
   }
   // All table-card subsets whose sum is value. Pruned by positive card values.
   function valueGroups(state, target, max = 160) {
     const matching = state.table.filter(e => e.type === 'build' && e.value === target).map(e => [e.id]);
-    const loose = state.table.filter(e => e.type === 'loose' && cardValues(e.card,state.rules).length || state.rules.additiveBuilds&&e.type==='build'&&e.groups.length===1&&e.value<target)
-      .map(e => ({id:e.id, vals:e.type==='build'?[e.value]:cardValues(e.card,state.rules)}));
+    const loose = state.table.filter(e => e.type === 'loose' && tableCardValues(e.card,state.rules).length || state.rules.additiveBuilds&&e.type==='build'&&e.groups.length===1&&e.value<target)
+      .map(e => ({id:e.id, vals:e.type==='build'?[e.value]:tableCardValues(e.card,state.rules)}));
     const seen = new Set(matching.map(group=>group.join(',')));
     const go = (start,total,chosen) => {
       if (matching.length >= max) return;
@@ -2878,7 +5237,8 @@
     return matching;
   }
   function captureChoices(state, card, limit = 110) {
-    if((state.rules.captureRule||'match')!=='match'||(state.rules.cardPowers||'none')!=='none'){
+    if(captureFamilyEnabled(state.rules))return familyActions(state,card.id).filter(a=>a.kind==='capture').slice(0,limit);
+    if(state.rules.protectedBuilds||(state.rules.profileCapture||'standard')!=='standard'||state.rules.allMatchingFaces||(state.rules.captureRule||'match')!=='match'||(state.rules.cardPowers||'none')!=='none'){
       const moves=[],seen=new Set();
       const add=move=>{
         const key=move.targetIds.slice().sort().join(',');
@@ -2896,7 +5256,7 @@
     }
     const values = cardValues(card, state.rules);
     if (!values.length) {
-      return state.table.filter(e => e.type === 'loose' && rankMatch(e.card,card,state.rules)).map(e => ({ kind: 'capture', cardId: card.id, targetIds: [e.id] }));
+      const moves=[];for(const move of rankCaptureMoves(state.table,card,state.rules)){moves.push(move);if(moves.length>=limit)break;}return moves;
     }
     const moves = [];
     const visited = new Set();
@@ -2930,8 +5290,9 @@
     return moves;
   }
   function buildChoices(state, card, max = 55) {
+    if(state.rules.builds&&state.rules.protectedBuilds){const moves=[];for(const move of protectedBuildMoves(state,card)){moves.push(move);if(moves.length>=max)break;}return moves;}
     if (!state.rules.builds || cardValue(card, state.rules) === null) return [];
-    const relevant = state.table.filter(e => e.type === 'loose' && cardValue(e.card, state.rules) !== null);
+    const relevant = state.table.filter(e => e.type === 'loose' && cardValue(e.card,state.rules,'table') !== null);
     const builds = state.table.filter(e => e.type === 'build');
     const targetSets = [];
     const collect = (start, picked, bound) => {
@@ -2966,8 +5327,8 @@
   // merely an action's mode string (extend/merge can create multi-builds).
   function cpuPlaytestAllowed(state,move,limits={}){
     if(!move)return false;
-    if(move.kind==='capture'&&limits.noCapture)return false;
-    if(move.kind==='build'){
+    if(['capture','pileCapture','pluck'].includes(move.kind)&&limits.noCapture)return false;
+    if(['build','tableBuild','pileBuild'].includes(move.kind)){
       if(limits.noBuild)return false;
       if(limits.noMultiBuild){
         const check=validateAction(state,move);
@@ -2977,8 +5338,10 @@
     return true;
   }
   function allComputerMoves(state, limit = 500, limits = {}) {
+    if(captureFamilyEnabled(state.rules))return familyActions(state).slice(0,limit);
+    const profile=profileActions(state);if(profileMandatoryActions(state))return profile;
     if(state.rules.seepRules&&state.opening?.stage==='bid')return legalSeepBids(state);
-    const moves = [];
+    const moves=[...profile,...buildingFamilyActions(state)].filter(m=>cpuPlaytestAllowed(state,m,limits));
     if(claimStatus(state).ok)moves.push({kind:'claim',playerIndex:state.turn});
     for (const card of state.players[state.turn].hand) {
       const trail = { kind: 'trail', cardId: card.id, targetIds: [] };
@@ -3004,6 +5367,8 @@
     return best;
   }
   function quickPlaytestMove(state,limits={}){
+    if(captureFamilyEnabled(state.rules))return quickLegalMove(state);
+    const profile=preferredProfileAction(state);if(profile)return profile;
     if(state.rules.seepRules&&state.opening?.stage==='bid')return quickLegalMove(state);
     if(claimStatus(state).ok)return {kind:'claim',playerIndex:state.turn};
     let best=null,bestScore=-Infinity;
@@ -3019,28 +5384,40 @@
     return best||choosePlaytestMove(state,limits);
   }
   function moveScore(state, move) {
+    if(captureFamilyEnabled(state.rules))return familyMoveScore(state,move);
+    if(move.kind==='endTurn')return -.05;
+    if(move.kind==='pluck')return 1+state.table.filter(e=>move.targetIds.includes(e.id)).length*.1;
+    if(move.kind==='tableBuild'||move.kind==='pileBuild'){const check=validateAction(state,move);if(!check.ok)return -1e9;return (move.cardId?1:.3)+(check.borrowed||[]).reduce((n,e)=>n+1+cardPoints(e.card,state.rules)*2,0)+check.build.groups.flat().length*.03;}
+    if(move.kind==='pileCapture'){const check=validateAction(state,move);return check.ok?3+check.selected.flatMap(cardsInElement).reduce((n,c)=>n+1+2*cardPoints(c,state.rules),0):-1e9;}
+    if(move.kind==='handDeclare')return 1000+(move.points||0)*10;
+    if(move.kind==='orangeClaim')return 1000;
+    if(move.kind==='orangePass')return -100;
+    if(move.kind==='openingChoice')return move.destination==='hand'?1:0;
+    if(move.kind==='spreadHand')return -5;
+    if(move.kind==='papillonTriple')return 12;
     if(move.kind==='bid')return state.players[state.turn].hand.filter(c=>c.rank===move.value).length*2+move.value*.08;
     if(move.kind==='claim')return 100000;
-    const card = state.players[state.turn].hand.find(c => c.id === move.cardId);
+    const playedCards=(move.cardIds||[move.cardId]).map(id=>state.players[state.turn].hand.find(c=>c.id===id)).filter(Boolean);
+    const card=playedCards[0];
     if(state.rules.seepRules){
       if(move.kind==='capture'){
         const selection=state.table.filter(e=>move.targetIds.includes(e.id));
-        const value=[card,...selection.flatMap(cardsInElement)].reduce((sum,c)=>sum+seepCardPoints(c),0);
+        const value=[card,...selection.flatMap(cardsInElement)].reduce((sum,c)=>sum+seepCardPoints(c,state.rules),0);
         const final=!state.stock.length&&state.players.every((p,i)=>p.hand.length===(i===state.turn?1:0));
         return value+(selection.length===state.table.length&&!final?(state.moveNumber===0?25:50):0)+selection.length*.1;
       }
-      if(move.kind==='build'){
+      if(['build','tableBuild','pileBuild'].includes(move.kind)){
         const check=validateAction(state,move),cards=state.table.filter(e=>move.targetIds.includes(e.id)).flatMap(cardsInElement);
-        return 1+cards.reduce((sum,c)=>sum+seepCardPoints(c),0)*.18+(check.ok&&check.build.groups.length>1?1:0);
+        return 1+cards.reduce((sum,c)=>sum+seepCardPoints(c,state.rules),0)*.18+(check.ok&&check.build.groups.length>1?1:0);
       }
-      return -.1-seepCardPoints(card)*.7-card.rank*.03;
+      return -.1-seepCardPoints(card,state.rules)*.7-card.rank*.03;
     }
     if (move.kind === 'capture') {
       const selection = state.table.filter(e => move.targetIds.includes(e.id));
-      const cards = [card, ...selection.flatMap(cardsInElement)];
+      const cards=[...playedCards,...selection.flatMap(cardsInElement)];
       const swept = selection.length === state.table.length;
       const spec=scoreSpec(state.rules);
-      const specials=state.rules.customizeCardPoints||state.rules.scoreProfile&&state.rules.scoreProfile!=='cassino'?cards.reduce((n,c)=>n+2*cardPoints(c,state.rules)+(c.suit===spec.suit&&!spec.perSpade?spec.suitPoints*.55:0)+(spec.prime&&c.rank===7?1.5:0),0):cards.reduce((s, c) => s + (c.id === 'D10' ? 4.1 : 0) + (c.id === 'S2' ? 2.7 : 0) + (c.rank === 1 ? 1.8 : 0) + (c.suit === 'S' ? state.rules.spadeScoring ? 1.2 : 0.55 : 0), 0);
+      const specials=state.rules.customizeCardPoints||state.rules.scoreProfile&&state.rules.scoreProfile!=='cassino'?cards.reduce((n,c)=>n+2*cardPoints(c,state.rules)+(c.suit===spec.suit&&!spec.perSpade?spec.suitPoints*.55:0)+(spec.prime&&c.rank===7?1.5:0),0):cards.reduce((s, c) => s + (cardKey(c)==='D10' ? 4.1 : 0) + (cardKey(c)==='S2' ? 2.7 : 0) + (c.rank === 1 ? 1.8 : 0) + (c.suit === 'S' ? state.rules.spadeScoring ? 1.2 : 0.55 : 0), 0);
       const bonuses=Object.values(captureBonusPoints(state,card,selection)).reduce((sum,n)=>sum+n,0);
       let sequenceGain=0;
       if(state.rules.sequenceScoring&&state.rules.sequenceScoring!=='none'||state.rules.completeSuitWin){
@@ -3048,20 +5425,29 @@
         const before=scoreSequences(own,state.rules),after=scoreSequences([...own,...cards],state.rules);
         sequenceGain=after.total-before.total+(state.rules.completeSuitWin&&after.completeSuit&&!before.completeSuit?100:0);
       }
+      if(state.rules.reverseObjective)return -cards.reduce((sum,c)=>sum+cardPoints(c,state.rules),0)-2*(swept?state.rules.sweepPoints*(state.rules.doubleIdenticalSweep&&selection.length===1&&selection[0].type==='loose'&&cardKey(card)===cardKey(selection[0].card)?2:1):0)-cards.length*.01;
       return 3 + (cards.length - 1) * 1.3 + specials + 2*(bonuses+sequenceGain) + (swept ? 3.2 + (sweepEligible(state,card,selection)?state.rules.sweepPoints*2:0) : 0) + selection.filter(e => e.type === 'build').length * 1.1;
     }
     if (move.kind === 'build') {
       const chosen = state.table.filter(e => move.targetIds.includes(e.id));
       const consumed = chosen.flatMap(cardsInElement);
       const risk = 1.2 + Math.max(0,...state.players.filter((p,i)=>!sameSide(state.rules,i,state.turn)).map(p=>p.hand.length-2)) * 0.3;
-      const valuable=state.rules.customizeCardPoints||state.rules.scoreProfile&&state.rules.scoreProfile!=='cassino'?consumed.reduce((sum,c)=>sum+cardPoints(c,state.rules)*.75,0):(consumed.some(c=>c.id==='D10')?1.5:0);
+      const valuable=state.rules.customizeCardPoints||state.rules.scoreProfile&&state.rules.scoreProfile!=='cassino'?consumed.reduce((sum,c)=>sum+cardPoints(c,state.rules)*.75,0):(consumed.some(c=>cardKey(c)==='D10')?1.5:0);
       return 1.5 + consumed.length * 0.6 + valuable - risk;
     }
-    const v = cardValue(card, state.rules) || 11;
+    const v=cardValue(card,state.rules)||11;
+    if(state.rules.reverseObjective)return .1+v*.01+cardPoints(card,state.rules)*.05;
     if(state.rules.customizeCardPoints||state.rules.scoreProfile&&state.rules.scoreProfile!=='cassino')return -.1-2*cardPoints(card,state.rules)-(v>=8?.35:0);
-    return -0.1 - (card.id === 'D10' ? 4 : 0) - (card.id === 'S2' ? 2 : 0) - (card.rank === 1 ? 1.1 : 0) - (v >= 8 ? 0.35 : 0);
+    return -0.1 - (cardKey(card)==='D10' ? 4 : 0) - (cardKey(card)==='S2' ? 2 : 0) - (card.rank === 1 ? 1.1 : 0) - (v >= 8 ? 0.35 : 0);
   }
   function chooseComputerMove(state, random = Math.random) {
+    if(captureFamilyEnabled(state.rules)){
+      if(state.rules.difficulty==='hard'||state.rules.difficulty==='expert')return analyzeComputerMove(publicPosition(state),{random}).move;
+      const options=familyOutcomes(state);if(!options.length)throw Error('No legal capture-family action.');
+      if(state.rules.difficulty==='casual'&&state.rules.familyCalls!=='money'){const captures=options.filter(o=>['capture','steal','stockCapture'].includes(o.action.kind));const choices=captures.length&&random()<.78?captures:options;return choices[Math.floor(random()*choices.length)].action;}
+      let best=options[0],bestScore=-Infinity;for(const option of options){const score=familyOutcomeScore(state,option)+random()*.6;if(score>bestScore){best=option;bestScore=score;}}return best.action;
+    }
+    const profile=preferredProfileAction(state);if(profile)return profile;
     if(claimStatus(state).ok)return {kind:'claim',playerIndex:state.turn};
     if(state.rules.difficulty==='hard'||state.rules.difficulty==='expert')
       return analyzeComputerMove(publicPosition(state),{random}).move;
@@ -3113,9 +5499,14 @@
   // play. Optional interruption bounds search in pathological positions.
   // Hints collapse identical visible selections, AI keeps distinct actions.
   function* legalActions(state,stop=()=>false,visibleOnly=false,limits={}) {
+    if(state&&captureFamilyEnabled(state.rules)){for(const move of familyActions(state))if(!stop())yield move;return;}
     if(!state||state.phase!=='playing')return;
+    const special=profileActions(state).filter(move=>move.kind!=='claim');yield* special;if(profileMandatoryActions(state))return;
     if(state.rules.seepRules&&state.opening?.stage==='bid'){yield* legalSeepBids(state);return;}
     if(!visibleOnly&&claimStatus(state).ok)yield {kind:'claim',playerIndex:state.turn};
+    for(const move of buildingFamilyActions(state,[])){if(stop())return;if(cpuPlaytestAllowed(state,move,limits))yield move;}
+    for(const move of africanExtraActions(state,null,null,Infinity,false,stop)){if(stop())return;if(move.cardId&&cpuPlaytestAllowed(state,move,limits))yield move;}
+    if(!limits.noCapture)yield* multiHandMoves(state,null,null,stop);
     const hand=state.players[state.turn].hand;
     const rules=state.rules;
     const loose=state.table.filter(x=>x.type==='loose');
@@ -3125,23 +5516,25 @@
     function unique(move){
       if(!cpuPlaytestAllowed(state,move,limits))return false;
       const selection=key(move.cardId,move.targetIds||[]);
-      const k=visibleOnly?selection:JSON.stringify([selection,move.kind,move.value,move.mode]);
+      const k=visibleOnly?selection:JSON.stringify([selection,move.kind,move.value,move.mode,move.buildOwner]);
       if(seen.has(k))return false;
       seen.add(k);return true;
     }
     const numericEntries=target=>loose.map(x=>({id:x.id,
-      values:cardValues(x.card,rules).filter(v=>v<=target)})).filter(x=>x.values.length);
+      values:cardValues(x.card,rules,x.context||'table').filter(v=>v<=target)})).filter(x=>x.values.length);
     if(!limits.noCapture)for(const card of hand){
       if(stop())return;
       for(const move of rawCaptureMoves(state,card,stop))if(validateAction(state,move).ok&&unique(move))yield move;
     }
-    if(rules.builds&&!limits.noBuild)for(const card of hand){
+    if(rules.mutableBuilds&&!limits.noBuild)for(const card of hand)for(const ids of [[],...state.table.map(e=>[e.id])])for(const move of legalBuildOptions(state,card.id,ids)){if(stop())return;if(unique(move))yield move;}
+    if(rules.builds&&rules.protectedBuilds&&!limits.noBuild)for(const card of hand)yield* protectedBuildMoves(state,card,stop);
+    if(rules.builds&&!rules.protectedBuilds&&!limits.noBuild)for(const card of hand){
       if(stop())return;
       const played=cardValues(card,rules);
       if(!played.length)continue;
       const targets=rules.seepRules?[9,10,11,12,13]:rules.buildAnything
         ? buildTargets(rules)
-        : [...new Set(hand.filter(c=>c.id!==card.id).flatMap(c=>cardValues(c,rules)))];
+        : [...new Set([...hand.filter(c=>c.id!==card.id).flatMap(c=>cardValues(c,rules)),...(rules.buildForPartner?(state.buildSignals||[]).filter(s=>s.player!==state.turn&&sameSide(rules,s.player,state.turn)).map(s=>s.value):[])])];
       function* options(ids,target){
         if(stop()||(visibleOnly&&seen.has(key(card.id,ids))))return;
         for(const move of legalBuildOptions(state,card.id,ids)){
@@ -3150,7 +5543,7 @@
       }
       for(const target of targets){
         if(stop())return;
-        const entries=rules.colorArithmetic?loose.map(x=>({id:x.id,values:constructionValues(x.card,rules)})).filter(x=>x.values.length):numericEntries(target);
+        const entries=rules.colorArithmetic?loose.map(x=>({id:x.id,values:constructionValues(x.card,rules,'table')})).filter(x=>x.values.length):numericEntries(target);
         const values=rules.colorArithmetic?constructionValues(card,rules):played.filter(v=>v<=target);
         if(rules.singleCardBuild)yield* options([],target);
         if(rules.subtractiveBuilds)for(const item of loose)yield* options([item.id],target);
@@ -3158,6 +5551,7 @@
         for(const ids of hintSubsets(entries,target,values,false,stop))yield* options(ids,target);
         for(const build of builds){
           if(stop())return;
+          if(rules.raiseWithTableCards&&build.groups.length===1&&target>build.value){const difference=target-build.value;for(const ids of hintSubsets(numericEntries(difference),difference,played,false,stop))yield* options([build.id,...ids],target);}
           const extend=rules.multipleBuilds&&build.value===target;
           const raise=build.groups.length===1&&canModifyValue(build.value,card,target,rules);
           if(!extend&&!raise)continue;
@@ -3191,37 +5585,59 @@
 
   // Strong opponents receive a detached, public-information-only view.
   // The other hand and stock are represented by counts, never actual IDs.
+  function publicProfileFields(state){
+    return {opening:state.opening||null,orangeWindow:state.orangeWindow||null,profilePool:state.profilePool||0,
+      papillonCandidates:state.papillonCandidates||[],papillonForcedSpread:state.papillonForcedSpread??null,
+      lastSpread:state.lastSpread??null,papillonCardCarry:state.papillonCardCarry||1,dominicanEvents:state.dominicanEvents||[]};
+  }
+  function publicProfilePlayer(player){
+    return {profilePoints:player.profilePoints||0,profileSweepPoints:player.profileSweepPoints||0,
+      declarationBlocked:!!player.declarationBlocked,declaredGroup:player.declaredGroup||[],exposedCardIds:player.exposedCardIds||[]};
+  }
   function publicPosition(state){
     const root=state.turn;
-    const players=state.players.map((p,i)=>({
-      name:p.name,score:p.score,sweeps:p.sweeps,captured:p.captured,captureBonuses:p.captureBonuses,...(state.rules.seepRules?{sweepPoints:p.sweepPoints||0}:{}),
+    let players=state.players.map((p,i)=>({
+      name:p.name,score:p.score,sweeps:p.sweeps,captured:state.rules.africanRules==='swazi'&&!sameSide(state.rules,i,root)&&p.captured.length?[...p.captured.slice(0,-1).sort((a,b)=>a.id.localeCompare(b.id)),p.captured.at(-1)]:p.captured,captureBonuses:p.captureBonuses,...(state.rules.seepRules?{sweepPoints:p.sweepPoints||0}:{}),
+      ...publicProfilePlayer(p),exposedCards:p.hand.filter(c=>(p.exposedCardIds||[]).includes(c.id)),
       handCount:p.hand.length,...(i===root?{hand:p.hand}:{})
     }));
-    return JSON.parse(JSON.stringify({rules:state.rules,players,table:state.table,
+    if(captureFamilyEnabled(state.rules))players=familyPublicPlayers(state,root,players);
+    return JSON.parse(JSON.stringify({rules:state.rules,players,table:state.table,...(captureFamilyEnabled(state.rules)?familyPublicFields(state,root):{}),
       stockCount:state.stock.length,turn:root,lastCapture:state.lastCapture,extraTurnFor:state.extraTurnFor,lastActor:state.lastActor,previousPlay:state.previousPlay,scoreCarry:state.scoreCarry,
       nextId:state.nextId,moveNumber:state.moveNumber,dealer:state.dealer,
-      round:state.round,phase:state.phase,...(state.rules.seepRules?{opening:state.opening||null,
+      round:state.round,phase:state.phase,...publicProfileFields(state),unclaimedCount:(state.unclaimed||[]).length,dealNumber:state.dealNumber,setAside:state.setAside,buildSignals:state.buildSignals,buildingTurn:state.buildingTurn,pluckUsed:state.pluckUsed,...(state.rules.seepRules?{opening:state.opening||null,
         hiddenTableCount:(state.hiddenTable||[]).length,seepLead:state.seepLead||0}:{})}));
   }
   // Draw a plausible hidden world from the unseen deck. Public build
   // obligations constrain the opponent's hand; reserve distinct cards.
   // With an exhausted stock the remaining unseen cards determine the hand.
   function samplePublicPosition(view,random=Math.random){
+    if(captureFamilyEnabled(view.rules))return sampleCapturePublicPosition(view,random);
     const root=view.turn,n=view.players.length;
     const known=new Set([
       ...view.players[root].hand,
+      ...view.players.flatMap(p=>p.exposedCards||[]),
       ...view.players.flatMap(p=>p.captured),
-      ...view.table.flatMap(cardsInElement)
+      ...view.table.flatMap(cardsInElement),...(view.setAside||[])
     ].map(c=>c.id));
     const pool=shuffle(makeDeck(view.rules).filter(c=>!known.has(c.id)),random);
-    const obligations=view.rules.buildAnything?[]:view.table.filter(b=>b.type==='build')
-      .flatMap(b=>buildOwners(b).filter(owner=>owner!==root).map(owner=>({owner,value:b.value,
-        choices:pool.map((c,i)=>cardValues(c,view.rules).includes(b.value)?i:-1).filter(i=>i>=0)})))
-      .sort((a,b)=>a.choices.length-b.choices.length);
-    const hidden=Array.from({length:n},()=>[]),reserved=new Set();
+    const reservationItems=view.table.filter(b=>b.type==='build').flatMap(b=>buildOwners(b).map(owner=>({owner,value:b.value,protectedElement:b.protected?b:null})));
+    if(view.rules.buildForPartner)for(const signal of view.buildSignals||[])if(!reservationItems.some(o=>o.owner===signal.player&&o.value===signal.value))reservationItems.push({owner:signal.player,value:signal.value});
+    const obligations=view.rules.buildAnything?[]:reservationItems.filter((o,i,all)=>o.owner!==root&&(!view.rules.mutableBuilds||all.findIndex(x=>x.owner===o.owner&&x.value===o.value)===i)).map(o=>({...o,
+      choices:pool.map((c,i)=>(o.protectedElement?canCaptureProtected(o.protectedElement,c,view.rules):cardValues(c,view.rules).includes(o.value))?i:-1).filter(i=>i>=0)})).sort((a,b)=>a.choices.length-b.choices.length);
+    const hidden=Array.from({length:n},(_,i)=>i===root?[]:(view.players[i].exposedCards||[]).slice()),reserved=new Set();
+    const fixedExposed=hidden.map(cards=>cards.slice()),reservedExposed=new Set();
     function reserve(i){
       if(i===obligations.length)return true;
       const ob=obligations[i];
+      // A revealed card still occupies one physical reserve slot. Newly
+      // allocated unseen cards cannot satisfy a second independent promise.
+      for(const card of fixedExposed[ob.owner]){
+        if(reservedExposed.has(card.id)||!(ob.protectedElement?canCaptureProtected(ob.protectedElement,card,view.rules):cardValues(card,view.rules).includes(ob.value)))continue;
+        reservedExposed.add(card.id);
+        if(reserve(i+1))return true;
+        reservedExposed.delete(card.id);
+      }
       if(hidden[ob.owner].length>=view.players[ob.owner].handCount)return false;
       for(const index of ob.choices){
         if(reserved.has(index))continue;
@@ -3243,16 +5659,18 @@
     const hiddenTable=remaining.splice(0,hiddenTableCount).map((card,i)=>({id:'seep-hidden-'+i,type:'loose',card}));
     const players=view.players.map((p,i)=>({name:p.name,score:p.score||0,sweeps:p.sweeps||0,
       captureBonuses:{sameSuit:0,largeCapture:0,previousCard:0,...p.captureBonuses},
-      captured:p.captured.slice(),hand:(i===root?p.hand:hidden[i]).slice(),...(view.rules.seepRules?{sweepPoints:p.sweepPoints||0}:{})}));
-    return {rules:view.rules,players,table:view.table.slice(),stock:remaining.slice(0,view.stockCount),
+      ...publicProfilePlayer(p),captured:view.rules.africanRules==='swazi'&&!sameSide(view.rules,i,root)&&p.captured.length?[...shuffle(p.captured.slice(0,-1),random),p.captured.at(-1)]:p.captured.slice(),hand:(i===root?p.hand:hidden[i]).slice(),...(view.rules.seepRules?{sweepPoints:p.sweepPoints||0}:{})}));
+    return {rules:view.rules,players,table:view.table.slice(),stock:remaining.slice(0,view.stockCount),unclaimed:remaining.slice(view.stockCount,view.stockCount+(view.unclaimedCount||0)),
       turn:root,lastCapture:view.lastCapture,extraTurnFor:view.extraTurnFor,lastActor:view.lastActor,previousPlay:view.previousPlay?{...view.previousPlay}:null,scoreCarry:{cards:0,...view.scoreCarry},nextId:view.nextId,moveNumber:view.moveNumber,
-      dealer:view.dealer,round:view.round,phase:view.phase,result:null,lastAction:'',log:[],
+      dealer:view.dealer,round:view.round,phase:view.phase,result:null,lastAction:'',log:[],...JSON.parse(JSON.stringify(publicProfileFields(view))),dealNumber:view.dealNumber,setAside:(view.setAside||[]).slice(),buildSignals:(view.buildSignals||[]).map(s=>({...s})),buildingTurn:view.buildingTurn?JSON.parse(JSON.stringify(view.buildingTurn)):null,pluckUsed:(view.pluckUsed||[]).slice(),
       ...(view.rules.seepRules?{opening:view.opening?{...view.opening}:null,hiddenTable,seepLead:view.seepLead||0}:{})};
   }
   // Cheap legal safety move: direct captures (including owned builds), then
   // a legal trail. A valid state always permits one or the other. No hidden
   // cards are read, even when the worker is unavailable or times out.
   function quickLegalMove(state){
+    if(captureFamilyEnabled(state.rules)){const options=familyOutcomes(state);if(!options.length)throw Error('No legal family action.');return options.reduce((best,option)=>familyOutcomeScore(state,option)>familyOutcomeScore(state,best)?option:best).action;}
+    const profile=preferredProfileAction(state);if(profile)return profile;
     if(state.rules.seepRules&&state.opening?.stage==='bid'){
       const bids=legalSeepBids(state);
       return bids.reduce((best,move)=>!best||moveScore(state,move)>moveScore(state,best)?move:best,null);
@@ -3274,10 +5692,11 @@
     throw new Error('No simple legal move in the current position.');
   }
   function simulationCopy(state){
+    if(captureFamilyEnabled(state.rules))return JSON.parse(JSON.stringify({...state,log:[]}));
     // Cards, groups and rules are immutable during applyAction. Only copy
     // the containers it mutates, not the entire serialized match history.
-    return {...state,players:state.players.map(p=>({...p,hand:p.hand.slice(),captured:p.captured.slice(),captureBonuses:{...p.captureBonuses}})),
-      stock:state.stock.slice(),table:state.table.slice(),scoreCarry:{...state.scoreCarry},log:[],
+    return {...state,...JSON.parse(JSON.stringify(publicProfileFields(state))),players:state.players.map(p=>({...p,hand:p.hand.slice(),captured:p.captured.slice(),declaredGroup:(p.declaredGroup||[]).slice(),exposedCardIds:(p.exposedCardIds||[]).slice(),captureBonuses:{...p.captureBonuses}})),
+      stock:state.stock.slice(),table:state.table.slice(),setAside:(state.setAside||[]).slice(),buildSignals:(state.buildSignals||[]).map(s=>({...s})),buildingTurn:state.buildingTurn?JSON.parse(JSON.stringify(state.buildingTurn)):null,pluckUsed:(state.pluckUsed||[]).slice(),scoreCarry:{...state.scoreCarry},log:[],
       ...(state.rules.seepRules?{opening:state.opening?{...state.opening}:null,hiddenTable:(state.hiddenTable||[]).slice()}:{})};
   }
   const tacticalWorth=(c,rules)=>.11+cardPoints(c,rules)+(c.suit===scoreSpec(rules).suit?.14:0);
@@ -3297,7 +5716,7 @@
     for(const item of state.table)if(item.type==='build'){
       if(state.rules.seepRules){
         const owners=buildOwners(item),sidesOwning=[...new Set(owners.map(owner=>sideFor(state.rules,owner)))];
-        const worth=cardsInElement(item).reduce((sum,c)=>sum+seepCardPoints(c)+.1,0);
+        const worth=cardsInElement(item).reduce((sum,c)=>sum+seepCardPoints(c,state.rules)+.1,0);
         for(const owningSide of sidesOwning){
           const secure=owners.some(owner=>sideFor(state.rules,owner)===owningSide&&matches(owner,item.value));
           const threatened=state.players.some((p,i)=>sideFor(state.rules,i)!==owningSide&&matches(i,item.value));
@@ -3315,6 +5734,7 @@
     return values[side]-Math.max(...values.filter((_,i)=>i!==side));
   }
   function strategicValue(state,root){
+    if(state.rules.reverseObjective){const side=sideFor(state.rules,root),sides=scoringSides(state);if(state.phase!=='playing'){const margin=Math.min(...sides.filter(s=>s.id!==side).map(s=>s.score))-sides[side].score;return margin+(state.phase==='gameOver'&&state.result.winner!=null?(state.result.winner===side?100:-100):0);}const points=scoreHand(state),values=sides.map((s,i)=>s.score+points[i].total);return Math.min(...values.filter((_,i)=>i!==side))-values[side];}
     if(state.players.length>2)return multiplayerValue(state,root);
     const other=1-root,p=state.players[root],q=state.players[other],rules=state.rules;
     if(state.phase!=='playing'){
@@ -3327,8 +5747,8 @@
     function tally(pile){
       let spades=0,special=0;
       for(const c of pile){
-        if(c.suit==='S'){spades++;if(rules.spadeScoring&&c.id==='S11')special++;}
-        special+=(c.rank===1?1:0)+(c.id==='D10'?2:0)+(c.id==='S2'?1:0);
+        if(c.suit==='S'){spades++;if(rules.spadeScoring&&cardKey(c)==='S11')special++;}
+        special+=(c.rank===1?1:0)+(cardKey(c)==='D10'?2:0)+(cardKey(c)==='S2'?1:0);
       }
       if(rules.customizeCardPoints||rules.scoreProfile&&rules.scoreProfile!=='cassino')return {count:pile.length,spades:pile.filter(c=>c.suit===spec.suit).length,special:pile.reduce((n,c)=>n+cardPoints(c,rules),0),prime:primeValue(pile,spec)};
       return {count:pile.length,spades,special,prime:0};
@@ -3357,7 +5777,7 @@
     let tableWorth=0;
     for(const item of state.table){
       if(item.type==='loose'){
-        const values=cardValues(item.card,rules);
+        const values=tableCardValues(item.card,rules);
         const old=sums;
         for(const v of values)sums|=old<<v;
         sums&=0x7fffffff; // values 1–30; bit 0 represents an empty sum
@@ -3415,6 +5835,7 @@
   // over common sampled worlds. A partial iteration never replaces the
   // last completed one. Small perfect-information endgames can be exact.
   function analyzeComputerMove(view,options={}){
+    if(captureFamilyEnabled(view.rules)){const world=samplePublicPosition(view,options.random||Math.random);if(!world)throw Error('No plausible capture-family world.');const moves=familyOutcomes(world),ranked=moves.map(option=>({move:option.action,score:familyOutcomeScore(world,option)})).sort((a,b)=>b.score-a.score);if(!ranked.length)throw Error('No legal family action.');return {move:ranked[0].move,nodes:moves.length,rootMoves:moves.length,rootTruncated:false,completedDepth:1,samplesUsed:1,exact:false};}
     const expert=view.rules.difficulty==='expert',root=view.turn;
     const random=options.random||Math.random,now=options.now||Date.now;
     const timeMs=options.timeMs??(expert?1500:650),maxNodes=options.maxNodes??(expert?18000:4800);
@@ -3422,7 +5843,8 @@
     const began=now(),deadline=began+timeMs;
     let nodes=0,rootTruncated=false,completedDepth=1,samplesUsed=0;
     const stopped=()=>nodes>=maxNodes||now()>=deadline;
-    const sampleCount=view.players.length===2&&view.stockCount===0?1:expert?5:3;
+    const hiddenPileOrder=view.rules.africanRules==='swazi'&&view.players.some((p,i)=>!sameSide(view.rules,i,root)&&p.captured.length>2);
+    const sampleCount=view.players.length===2&&view.stockCount===0&&!hiddenPileOrder?1:expert?5:3;
     const worlds=[];
     for(let i=0;i<sampleCount;i++){
       const world=samplePublicPosition(view,random);
@@ -3431,14 +5853,14 @@
     if(!worlds.length)throw new Error('No plausible hidden hand satisfies the public position.');
     const baseline=worlds[0];
     const fallback=quickLegalMove(baseline);
-    if(fallback.kind==='claim')return {move:fallback,nodes:0,rootMoves:1,rootTruncated:false,completedDepth:0,samplesUsed:1,exact:true};
+    if(fallback.kind==='claim'||['handDeclare','openingChoice','orangeClaim','spreadHand'].includes(fallback.kind))return {move:fallback,nodes:0,rootMoves:1,rootTruncated:false,completedDepth:0,samplesUsed:1,exact:true};
     const advance=(state,move)=>{
       if(stopped())return null;
       nodes++;
       const child=simulationCopy(state);
       return applyAction(child,move).ok?child:null;
     };
-    const rootKey=m=>JSON.stringify([m.kind,m.cardId,[...(m.targetIds||[])].sort(),m.value,m.mode]);
+    const rootKey=m=>JSON.stringify([m.kind,m.cardIds||[m.cardId],[...(m.targetIds||[])].sort(),m.value,m.mode,m.pilePlayers,m.buildOwner,m.wildValue,m.destination,m.bank]);
     const seen=new Set(),roots=[];
     const rootSamples=Math.min(worlds.length,expert?3:2);
     const rootStopped=()=>{
@@ -3485,7 +5907,7 @@
     const handLeft=view.players.reduce((n,p)=>n+p.handCount,0);
     const perfect=view.players.length===2&&view.stockCount===0&&worlds.length===1&&
       worlds[0].players[1-root].hand.length===view.players[1-root].handCount;
-    const exhaustive=perfect&&!rootTruncated&&handLeft<=8&&roots.length<=100;
+    const exhaustive=perfect&&!hiddenPileOrder&&!hasBuildingTurns(view.rules)&&!rootTruncated&&handLeft<=8&&roots.length<=100;
     const branchLimit=expert?120:90,beam=expert?8:6;
     function minimax(state,depth,alpha,beta){
       if(stopped())return null;
@@ -3557,28 +5979,31 @@
   }
 
   function explainMove(state, move) {
+    if(captureFamilyEnabled(state.rules))return move.label||familyActions(state).find(a=>familyMoveKey(a)===familyMoveKey(move))?.label||'Play the selected legal family action.';
+    if(['endTurn','pluck','tableBuild','pileBuild','pileCapture'].includes(move.kind))return move.label||({endTurn:'Finish this turn.',pluck:'Pluck a non-scoring loose card.',tableBuild:'Combine table cards into a backed build.',pileBuild:'Use exposed opposing cards to augment a build.',pileCapture:'Capture exposed opposing cards with your hand card.'})[move.kind];
     if(move.kind==='bid')return `Bid ${move.value}, then build that value or play a matching card after the floor is revealed.`;
     if(move.kind==='claim')return 'Claim the game using the points already captured.';
     if (move.kind === 'trail') return `Trail ${cardName(state.players[state.turn].hand.find(c => c.id === move.cardId))} onto the table.`;
+    if(move.kind==='capture'&&move.cardIds?.length>1)return `Capture with ${move.cardIds.map(id=>cardName(state.players[state.turn].hand.find(c=>c.id===id))).join(' + ')}.`;
     if (move.kind === 'capture') return `Capture ${move.targetIds.length} table group${move.targetIds.length === 1 ? '' : 's'} with ${cardName(state.players[state.turn].hand.find(c => c.id === move.cardId))}.`;
     return `${move.label || 'Build'} by combining your card with the selected table cards.`;
   }
   function checkInvariants(state){
     const expected=new Set(makeDeck(state.rules).map(c=>c.id));
     const cards=[...state.stock,...state.players.flatMap(p=>[...p.hand,...p.captured]),...state.table.flatMap(cardsInElement),
-      ...(state.hiddenTable||[]).flatMap(cardsInElement),...(state.unclaimed||[])];
+      ...(state.hiddenTable||[]).flatMap(cardsInElement),...(state.unclaimed||[]),...(state.setAside||[]),...(state.stockCard?[state.stockCard]:[]),...(state.family?.response?.cards||[]),...(state.family?.banks||[]).flat(),...(state.family?.floorBank||[])];
     if(cards.length!==expected.size||new Set(cards.map(c=>c.id)).size!==expected.size||cards.some(c=>!expected.has(c.id)))return 'Card conservation failed.';
     if(state.table.some(b=>b.type==='build'&&(!Number.isInteger(b.value)||b.value<1||b.signedValue!=null&&(b.signedValue>=0||Math.abs(b.signedValue)!==b.value))))return 'Invalid signed build magnitude.';
     if(state.rules.seepRules){
       const houses=state.table.filter(e=>e.type==='build');
       if(new Set(houses.map(b=>b.value)).size!==houses.length)return 'Duplicate Seep house values.';
-      if(houses.some(b=>b.value<9||b.value>13||!buildOwners(b).length||buildOwners(b).some(owner=>owner>=4)))return 'Invalid Seep house.';
+      if(houses.some(b=>b.value<9||b.value>13||!buildOwners(b).length||buildOwners(b).some(owner=>owner>=state.players.length)))return 'Invalid Seep house.';
       if(houses.some(b=>b.groups.some(group=>group.reduce((sum,c)=>sum+c.rank,0)!==b.value)))return 'Invalid Seep house group.';
       if(state.rules.seepHouseLimit&&houses.length>state.rules.seepHouseLimit)return 'Too many Seep houses.';
       if(state.opening?.stage==='bid'&&(state.table.length||(state.hiddenTable||[]).length!==4))return 'Invalid hidden Seep opening.';
     }
     if(state.phase==='playing'){
-      if(!state.players[state.turn]?.hand.length)return 'Active player has no cards.';
+      if(!state.players[state.turn]?.hand.length&&!(hasBuildingTurns(state.rules)&&buildingTurn(state).played)&&!state.orangeWindow&&!state.stockCard&&state.family?.stage!=='response'&&state.family?.stage!=='laughForeplay'&&state.rules.familyCalls!=='money')return 'Active player has no cards.';
       for(let i=0;i<state.players.length;i++){const error=ownBuildObligation(state,state.table,state.players[i].hand,i);if(error)return error;}
     }
     return null;
@@ -3593,7 +6018,7 @@
       const random=()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};
       try{
         state=newMatch({...validation.rules,difficulty:'casual'},random);
-        const max=makeDeck(state.rules).length+(state.rules.seepRules?1:0);
+        const size=makeDeck(state.rules).length,max=state.rules.familyCalls==='money'?20000:hasBuildingTurns(state.rules)?size*size*2:captureFamilyEnabled(state.rules)?size*5:size*3+state.players.length*4;
         for(let step=0;state.phase==='playing'&&step<=max;step++){
           const invariant=checkInvariants(state);if(invariant)throw Error(invariant);
           const move=chooseComputerMove(state,random);
@@ -3607,8 +6032,9 @@
     }
     return {tested:count,completed,zeroScore,failures,validation};
   }
-  return { SUITS, DEFAULT_RULES, PRESETS, PRESET_CATALOG, DIFFICULTY_INFO, scoreCategories, scoreHelp, allCards, cardKey, initialCardValues, standardCardValues, initialCardPoints, cardPoints, captureBonusPoints, scoreSequences, availableValues, buildTargets, ruleActivity, activeRules, teamModesFor, seatAssignments, sideFor, scoringSides, sameSide, rulesFor, normalizeRules, validateRules, checkInvariants, simulateRules, cardValues, makeDeck, makeState, newMatch,
+  return { CAPTURE_RULE_OPTIONS, familyActions, familyStatus, captureFamilyEnabled, SUITS, BUILDING_RULE_OPTIONS, exposedPileTops, tableCardValues, buildingFamilyActions, buildingFamilyStatus, DEFAULT_RULES, PRESETS, PRESET_CATALOG, DIFFICULTY_INFO, scoreCategories, scoreHelp, allCards, cardKey, initialCardValues, standardCardValues, initialCardPoints, cardPoints, captureBonusPoints, scoreSequences, availableValues, buildTargets, ruleActivity, activeRules, teamModesFor, seatAssignments, sideFor, scoringSides, sameSide, rulesFor, normalizeRules, validateRules, checkInvariants, simulateRules, cardValues, makeDeck, makeState, newMatch,
     buildOwners,seepCardPoints,legalSeepBids,seatAfter,
+    PROFILE_RULE_OPTIONS,PROFILE_SOURCES,profileActions,profileStatus,handDeclarationOptions,lockedClaimPoints,
     cardName, cardValue, cardsInElement, findPartition, validateAction, claimStatus,
     legalBuildOptions, contextualBuildOptions, legalActions, applyAction, scoreHand, finishHand, nextHand,
     captureChoices, buildChoices, allComputerMoves, chooseComputerMove, cpuPlaytestAllowed, choosePlaytestMove, quickPlaytestMove, hintSelections,

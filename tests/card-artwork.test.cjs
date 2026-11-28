@@ -25,12 +25,12 @@ test('Selected cards have yellow paper and a gold border; build panel retains bl
   assert.doesNotMatch(css,/\.build-item\.selected[^{}]*\{[^}]*box-shadow:/);
   assert.match(app,/renderCard\(card,false,selected\)/);
   assert.match(app,/renderCard\(element\.card,false,selected\)/);
-  assert.match(app,/renderCard\(card,false,pickedCard===card\.id\)/);
+  assert.match(app,/renderCard\(card,false,handCardSelected\(card\.id\),'hand'\)/);
   assert.match(app,/class="build-value \$\{selected\?'card-selected':''\}"/);
 });
 
 test('Selected moving cards fade an identical painted overlay using opacity only',()=>{
-  assert.match(app,/html:byComputer\?renderCard\(playerCard\):from\.outerHTML/);
+  assert.match(app,/html:byComputer\?renderCard\(playerCard,false,false,'hand'\):from\.outerHTML/);
   assert.match(app,/id:card\.dataset\.cardId,rect:cardRect\(card\),html:card\.outerHTML/);
   const start=app.indexOf('    function releaseCardTint(');
   const fade=app.slice(start,app.indexOf('\n    }',start));

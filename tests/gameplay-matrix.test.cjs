@@ -11,8 +11,11 @@ function checkedMove(state,move){
 }
 function checkCompletedDeal(s,previous){
  assert.ok(s.phase==='roundOver'||s.phase==='gameOver','Deal must finish');
- if(s.result.claimed){
-  assert.equal(s.rules.scoreProfile,'pasur');assert.equal(s.phase,'gameOver');
+ const early=s.result.claimed||s.result.immediate||['completeSuit','firstMajority','noMajority','immediateTarget'].includes(s.result.winReason);
+ if(early){
+  assert.equal(s.phase,'gameOver');
+  if(s.result.claimed)assert.ok(s.rules.scoreProfile==='pasur'||s.rules.claimRule!=='none');
+  if(s.result.immediate)assert.ok(['money','hockey','ronda','cuarenta','porrazo'].includes(s.rules.familyCalls));
  }else{
   assert.equal(s.stock.length,0);assert.equal(s.table.length,0);
   assert.ok(s.players.every(p=>p.hand.length===0));
@@ -31,28 +34,42 @@ function runMatch(rules,seed,difficulty){
  let previous=E.scoringSides(s).map(()=>0);
  for(;;){
   const count=E.makeDeck(s.rules).length;
-  for(let i=0;s.phase==='playing'&&i<count;i++){
+  // Declarations and responses need actions of their own. Money recycles
+  // cards, while a build turn may contain several table-only actions.
+  const budget=s.rules.familyCalls==='money'?count*count*8:s.rules.actionsPerTurn==='multiple'?count*count*2:count*8;
+  for(let i=0;s.phase==='playing'&&i<budget;i++){
    const move=E.chooseComputerMove(s,random);
-   checkedMove(s,move);moves++;types[move.kind]++;
+   checkedMove(s,move);moves++;types[move.kind]=(types[move.kind]||0)+1;
   }
   checkCompletedDeal(s,previous);deals++;
   if(s.phase==='gameOver'){
-   if(s.rules.matchDeals)assert.equal(deals,s.rules.matchDeals);
-   else{
-    assert.ok(Number.isInteger(s.result.winner)&&s.result.winner>=0&&s.result.winner<s.result.scores.length);
-    if(s.rules.seepRules&&s.result.seep.reason==='minimum')assert.ok(s.result.points[1-s.result.winner].total<9);
-    else if(s.result.winReason==='completeSuit')assert.equal(s.result.points[s.result.winner].completeSuit,true);
-    else{
-     assert.ok(s.result.scores[s.result.winner]>=s.rules.winningScore);
-     assert.ok(s.result.scores.every((v,i)=>i===s.result.winner||v<s.result.scores[s.result.winner]));
-    }
+   const fixed=Number(s.rules.dealsPerPlayer)*s.players.length||Number(s.rules.matchDeals)||0;
+   if(s.rules.familyCalls==='hockey')assert.ok(deals===3||deals===4,'Hockey ends in regulation or its one overtime period');
+   else if(s.rules.profileEconomy==='papillon'){assert.ok(deals>=fixed);assert.equal(s.profilePool,0);}
+   else if(fixed)assert.equal(deals,fixed);
+   const winner=s.result.winner;
+   if(winner!==null)assert.ok(Number.isInteger(winner)&&winner>=0&&winner<s.result.scores.length);
+   if(!fixed&&!['firstMajority','noMajority'].includes(s.result.winReason)&&!s.result.immediate){
+    assert.notEqual(winner,null);
+    if(s.rules.seepRules&&s.result.seep.reason==='minimum')assert.ok(s.result.points[1-winner].total<9);
+    else if(s.result.winReason==='completeSuit')assert.equal(s.result.points[winner].completeSuit,true);
+    else assert.ok(s.result.scores[winner]>=s.rules.winningScore);
+   }
+   // Ordered counting and first correct claims can beat a larger final total.
+   const special=s.result.claimed||s.result.immediate||s.result.winReason||s.rules.endgameRule!=='standard';
+   if(winner!==null&&!special){
+    const target=s.rules.reverseObjective?Math.min(...s.result.scores):Math.max(...s.result.scores);
+    assert.equal(s.result.scores[winner],target);
+    assert.equal(s.result.scores.filter(score=>score===target).length,1);
    }
    return {deals,moves,types};
   }
-  assert.ok(deals<40,'Target-score match did not finish in 40 deals');
+  assert.ok(deals<100,'Target-score or pool match did not finish in 100 deals');
   previous=s.result.scores.slice();
   const next=E.nextHand(s,random);assert.ok(next);
-  assert.equal(next.round,s.round+1);assert.equal(next.dealer,s.rules.seepRules?s.result.seep.nextDealer:E.seatAfter(s.rules,s.dealer));
+  assert.equal(next.round,s.round+1);
+  if(s.rules.africanRules==='southAfrican')assert.equal(s.result.points[next.turn].total,Math.min(...s.result.points.map(p=>p.total)),'The previous lowest scorer starts South African Casino');
+  else assert.equal(next.dealer,s.rules.seepRules?s.result.seep.nextDealer:E.seatAfter(s.rules,s.dealer));
   assert.deepEqual(E.scoringSides(next).map(p=>p.score),previous);
   s=next;
  }
@@ -61,9 +78,9 @@ test('Complete matches across all playable presets at Easy and Medium',()=>{
  const totals={matches:0,deals:0,moves:0,types:{capture:0,build:0,trail:0,bid:0,claim:0}};
  for(const preset of E.PRESET_CATALOG.filter(p=>p.status==='playable')){
   for(const [seed,difficulty] of [[741,'casual'],[742,'thoughtful']]){
-   const r=runMatch(E.rulesFor(preset.id),seed,difficulty);
+   let r;try{r=runMatch(E.rulesFor(preset.id),seed,difficulty);}catch(error){error.message=preset.id+' '+difficulty+' seed '+seed+': '+error.message;throw error;}
    totals.matches++;totals.deals+=r.deals;totals.moves+=r.moves;
-   for(const kind of Object.keys(totals.types))totals.types[kind]+=r.types[kind];
+   for(const [kind,count] of Object.entries(r.types))totals.types[kind]=(totals.types[kind]||0)+count;
   }
  }
  assert.equal(totals.matches,2*E.PRESET_CATALOG.filter(p=>p.status==='playable').length);

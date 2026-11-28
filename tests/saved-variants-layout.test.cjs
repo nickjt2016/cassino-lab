@@ -49,7 +49,8 @@ test('Invalid names, blocked research profiles and storage failures do not overw
  const store=memory(),h=harness(store);h.open('newgame');
  assert.equal(h.save(' ').ok,false);assert.equal(h.save('x'.repeat(61)).ok,false);
  const first=h.save('Original');assert.equal(h.save('original').ok,false);
- h.choose('zwicker');assert.equal(h.save('Zwicker preview').ok,false);
+ h.choose('zwicker');assert.equal(h.save('Zwicker variant').ok,true);
+ h.choose('skwitz');assert.equal(h.save('Skwitz preview').ok,false);
  h.choose(first.id);h.set('handSize',8);store.fail();
  assert.equal(h.save('Original',first.id).ok,false);assert.equal(h.remove(first.id).ok,false);
  assert.equal(h.list()[0].rules.handSize,4);

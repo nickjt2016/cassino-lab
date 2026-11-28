@@ -1,5 +1,7 @@
 # Fishing-game expansion roadmap
 
+**Implementation update — v0.12.0:** the catalog now contains 83 playable selected profiles. Physical double packs, mutable and protected builds, multiple-action turns, multi-card captures, captured-pile access, central piles, stock actions, sequences, declarations and special endgames are implemented. Skwitz retains a specific primary-source blocker. See [the current implementation and verification notes](variants-v0.12.md); the research baseline below is preserved as history.
+
 Research baseline: **Fishing Lab v0.10.22**, commit `d57ee86fea499c02b065d5a17eae60fffbb5724a`. Reviewed 28 November 2026.
 
 **Implementation update — v0.11.0:** complementary captures, card powers, card/event/sequence scoring, turn direction and the main four-player Seep profile are now implemented. Escoba, Basra, Pâsur, Cicera and six Scopa variants use these additions. See [the release implementation notes](rules-expansion-v0.11.md) for the selected variants and boundaries. The sections below preserve the research baseline; their gap descriptions are not the current release inventory.

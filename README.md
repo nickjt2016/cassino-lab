@@ -6,7 +6,25 @@ A single-player browser card game based on classic **Cassino**, designed as the 
 
 Once GitHub Pages is enabled, open **https://nickjt2016.github.io/cassino-lab/** on Android, desktop, or another modern browser. This is a hosted browser app: updates to `index.html` will be published at the same URL.
 
-Current release: **v0.11.0**. Play configurable fishing-card games against CPUs with two to six seats and supported team arrangements. Includes Seep, Escoba, Basra, Pâsur and Cicera, configurable capture/scoring rules, responsive card animations, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu.
+Current release: **v0.12.0**. Choose from 83 playable, source-specific fishing-game profiles against CPUs, or configure the shared mechanics in Custom rules. The editor has eight category tabs, red conflict markers, remembered last-played variations, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu.
+
+## v0.12.0 — playable fishing families and reusable mechanics
+
+This release completes 47 additional selected profiles, including Mulle, Zwicker, Hungarian Kaszinó, both African Casino traditions, Pluck, Krypkasino, the stealing and central-pile families, pair-to-ten and sequence games, Money, Laugh and Lie Down, declarations, regional Cassino profiles, Papillon and two further Seep profiles. The catalog contains 84 entries: 83 playable profiles and the explicitly unresolved historical Skwitz preview.
+
+The new mechanisms have 54 descriptor-backed Custom controls in their relevant tabs. Choices include physical double packs, contextual hand/table values, distinct jokers, multi-card captures, mutable/protected builds, exposed captured-card access, table-only actions, sequence responses, stock-card turns, declarations, announced victories and counter scoring. Invalid combinations highlight every implicated field and tab; blocked games cannot be started.
+
+The table supplies the corresponding legal actions, including combined-hand selections, complete-group declaration and banking buttons, response windows, exposed pile tops, face-up stock cards, optional Swazi capture ordering and explicit end-of-turn controls. Hidden opening cards and Money queues stay concealed. Public declarations remain visible and fixed in the CPU’s sampled worlds. Save, resume, hint and undo preserve the new phases.
+
+Regional differences are recorded as separate named profiles where appropriate. Every new catalog entry links to its chosen source. Skwitz remains blocked because the 1858 account does not unambiguously settle table residue or point carry after a deal without an Out claim; its confirmed card scoring is available in Custom rules. Hard and Expert use tactical public-information scoring in the new capture-protocol families; the ordinary capture/building engine retains multi-turn search.
+
+See [the release and verification notes](docs/variants-v0.12.md), [building-family decisions](docs/new-building-families.md), [capture-family decisions](docs/new-capture-families.md), and [declaration/profile decisions](docs/new-profile-families.md).
+
+## v0.11.1 — rule tabs and remembered variations
+
+Game Setup now separates Player Setup, Deck & dealing, Card values, Capturing, Building, Turn order, Scoring and Rules lab into tabs. Only the selected category is shown. Conflicting rules and every affected category receive red highlights and exclamation indicators, with explanations and direct category links in the issue summary. Warnings update while editing, including numeric fields, and clear when resolved. Arrow keys, Home and End navigate the tabs.
+
+The Game variation dropdown defaults to the last game actually started, including named and saved custom variants. Browsing or canceling a draft does not change that default. If a saved variant has changed or been deleted since the last game, its played configuration remains available as Custom rules. First use defaults to Classic Cassino. This release changes setup and diagnostic presentation, not game rules.
 
 ## v0.11.0 — expanded fishing rules
 

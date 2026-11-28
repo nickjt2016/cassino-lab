@@ -90,7 +90,7 @@ test('Human score uses team accent and equal vertical spacing; CPU panels omit r
  assert.equal(h.color(0),h.color(2));
  assert.notEqual(h.color(0),h.color(1));
  assert.equal((seats.match(/class="card-back"/g)||[]).length,36);
- assert.match(seats,/aria-label="CPU 1 has 12 hidden cards"/);
+ assert.match(seats,/aria-label="CPU 1 has 12 cards, all hidden"/);
  assert.doesNotMatch(seats,/multi-seat-meta|12 cards ·|Your team|Team 2/);
  assert.match(app,/class="your-score-tag" style="--seat-color:\$\{gameSeatColor\(0\)\}"/);
  assert.match(css,/\.shell \.human-area\{[^}]*gap:var\(--score-gap\);margin:0;padding:0 0 var\(--score-gap\)/);

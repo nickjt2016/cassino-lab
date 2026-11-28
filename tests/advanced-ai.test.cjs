@@ -130,7 +130,7 @@ test('Prepared turn launches once, reuses its worker, and takes the latest compl
   const s=E.newMatch(E.rulesFor('royal',{difficulty:'expert'}),seeded(6));
   s.turn=1;
   const api=new Function('E','Worker','Blob','URL','document','setTimeout','clearTimeout','game',
-    "let screen='game',motionGeneration=0;\n"+app.slice(start,end)+
+    "let screen='game',motionGeneration=0;\n"+app.slice(app.indexOf('  function turnStateKey('),app.indexOf('  function persist()'))+app.slice(start,end)+
     ';return {prepare:prepareComputerTurn,cancel:cancelComputerSearch,take:()=>activeBotSearch?.take(),next:()=>{motionGeneration++;}};')
     (E,Worker,Blob,URL,doc,()=>1,()=>{},s);
   const pending=api.prepare();
