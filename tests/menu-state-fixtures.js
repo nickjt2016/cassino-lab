@@ -9,12 +9,36 @@
     node.dispatchEvent(new Event('change',{bubbles:true}));
   };
   const auditFrames=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const auditDeckIds=[...Array.from({length:13},(_,rank)=>['S','H','C','D'].map(suit=>suit+(rank+1))).flat(),...Array.from({length:6},(_,index)=>'X'+(index+1))];
+  const auditDeckCell=id=>auditNode('[data-action="deck-count"][data-id="'+id+'"]');
+  function auditExpectedDeck(preset){
+    const copies=['104','108'].includes(preset)?2:1;
+    return Object.fromEntries(auditDeckIds.map(id=>{
+      const joker=id[0]==='X',rank=Number(id.slice(1));
+      const included=joker?(preset==='54'||preset==='108'?rank<=2:preset==='55'?rank<=3:false):
+        preset==='40-numbers'?rank<=10:preset==='40-courts'?rank<=7||rank>=11:true;
+      return [id,included?copies:0];
+    }));
+  }
+  function auditDeckCounts(expected,context){
+    const cells=[...app.querySelectorAll('[data-action="deck-count"]')];
+    auditAssert(cells.length===58,context+': expected 58 card controls, got '+cells.length);
+    for(const id of auditDeckIds){
+      const cell=auditDeckCell(id),count=expected[id];
+      auditAssert(Number(cell.dataset.count)===count,context+': wrong displayed count for '+id);
+      auditAssert(deckEditorCounts[id]===count,context+': wrong temporary count for '+id);
+      auditAssert(cell.classList.contains('is-excluded')===(count===0),context+': zero-count grey state is wrong for '+id);
+      auditAssert(cell.getAttribute('aria-pressed')===String(count>0),context+': accessible included state is wrong for '+id);
+    }
+    const total=Object.values(expected).reduce((sum,count)=>sum+count,0);
+    auditAssert(auditNode('.deck-customizer-footer [role="status"] b').textContent===total+' cards',context+': displayed total is wrong');
+  }
   function auditReset(inGame=false){
     cancelMotion();cancelComputerSearch();
     if(pendingBot!==null){clearTimeout(pendingBot);pendingBot=null;}
     game=E.newMatch(E.rulesFor('classic'),()=>.61);game.turn=0;
     prefs={...prefs,sound:false,animations:false,undo:true,cpuPlaytest:{}};
-    checkpoint=null;lastMotion='';toast='';modal='';draft=null;menuSection='general';
+    checkpoint=null;lastMotion='';toast='';modal='';draft=null;menuSection='general';deckEditorCounts=null;
     busy=dealing=turnInMotion=false;resetSelection();
     screen=inGame?'game':'home';app.innerHTML='';render();
     if(!inGame)openSettings('newgame');
@@ -144,6 +168,144 @@
       auditAssert(control===auditNode('[data-setting="captureRule"]'),'Conflict repair replaced the edited control');
       auditAssert(!captureTab.classList.contains('has-rule-conflict')&&!buildTab.classList.contains('has-rule-conflict'),'Repaired conflicts remained highlighted');
       auditAssert(!auditNode('[data-action="apply-settings"]').disabled,'Repaired configuration stayed blocked');
+    });
+    await auditCase('Deck and Dealing are separate categories and the rule tabs scroll out of view',()=>{
+      auditReset();
+      auditAssert(auditNode('#rules-tab-deck').textContent.trim()==='Deck','Deck category is missing or mislabeled');
+      auditAssert(auditNode('#rules-tab-deal').textContent.trim()==='Dealing','Dealing category is missing or mislabeled');
+      const deck=auditNode('#rules-area-deck'),deal=auditNode('#rules-area-deal');
+      auditAssert(deck.querySelector('[data-setting="deckPreset"]')&&deck.querySelector('[data-action="customize-deck"]'),'Deck options are not in the Deck category');
+      auditAssert(!deck.querySelector('[data-setting="handSize"]')&&!deal.querySelector('[data-setting="deckPreset"]'),'Deck composition and dealing controls are mixed together');
+      for(const key of ['initialTableSize','dealMode','handSize','remainderMode'])auditAssert(deal.querySelector('[data-setting="'+key+'"]'),'Missing Dealing control '+key);
+      selectRulesTab('score');
+      const area=auditNode('.variations-content'),tabs=auditNode('.rules-tabs');area.scrollTop=0;
+      const top=tabs.getBoundingClientRect().top,areaTop=area.getBoundingClientRect().top;
+      const position=getComputedStyle(tabs).position;
+      auditAssert(!['sticky','fixed'].includes(position),'Rule tabs are still '+position);
+      area.scrollTop=Math.min(area.scrollHeight-area.clientHeight,Math.max(120,top-areaTop+80));
+      auditAssert(area.scrollTop>20,'Scoring content did not provide a scrollable test');
+      auditNear(top-tabs.getBoundingClientRect().top,area.scrollTop,'Tabs did not move with the menu content');
+      auditAssert(tabs.getBoundingClientRect().top<areaTop-20,'Tabs remained pinned instead of scrolling out of view');
+    });
+    await auditCase('Customize deck lays out all 58 cards in four suit columns and six joker slots',()=>{
+      auditReset();selectRulesTab('deck');auditNode('[data-action="customize-deck"]').click();
+      const grid=auditNode('.deck-count-grid'),cells=[...grid.querySelectorAll('[data-action="deck-count"]')];
+      auditAssert(cells.length===58,'Expected exactly 58 distinct card controls');
+      auditAssert(new Set(cells.map(cell=>cell.dataset.id)).size===58,'Deck customization duplicates a card identity');
+      auditAssert(cells.map(cell=>cell.dataset.id).join(',')===auditDeckIds.join(','),'Cards are not ordered A–K in Spades, Hearts, Clubs, Diamonds columns followed by the six jokers');
+      const headings=[...grid.querySelectorAll(':scope > .card-grid-suit')].map(node=>node.textContent);
+      auditAssert(headings.join('')==='♠♥♣♦','Suit headings are not S/H/C/D');
+      auditAssert(getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length===4,'Deck grid does not have four actual columns');
+      const aces=['S1','H1','C1','D1'].map(id=>auditDeckCell(id).getBoundingClientRect());
+      const kings=['S13','H13','C13','D13'].map(id=>auditDeckCell(id).getBoundingClientRect());
+      for(let col=0;col<4;col++){
+        auditNear(aces[col].top,aces[0].top,'Aces should share one row');
+        auditNear(kings[col].left,aces[col].left,'A–K suit column shifted');
+        auditAssert(kings[col].top>aces[col].bottom,'King is not below its ace');
+      }
+      const gap=parseFloat(getComputedStyle(grid).columnGap),black=auditDeckCell('X1').getBoundingClientRect(),red=auditDeckCell('X2').getBoundingClientRect();
+      auditNear(black.width,aces[0].width+aces[1].width+gap,'Black joker does not span two columns');
+      auditNear(red.width,aces[2].width+aces[3].width+gap,'Red joker does not span two columns');
+      auditNear(black.left,aces[0].left,'Black joker is not aligned to the first two columns');
+      auditNear(red.left,aces[2].left,'Red joker is not aligned to the last two columns');
+      auditNear(black.top,red.top,'Black and red jokers should share a row');
+      for(let col=0;col<4;col++){
+        const suited=auditDeckCell('X'+(col+3)).getBoundingClientRect();
+        auditNear(suited.left,aces[col].left,'Suited joker is in the wrong column');
+        auditNear(suited.width,aces[col].width,'Suited joker should occupy one column');
+        auditAssert(suited.top>=black.bottom,'Suited jokers should follow the spanning jokers');
+      }
+      const content=auditNode('.deck-customizer-content');
+      auditAssert(content.scrollWidth<=content.clientWidth+1,'Deck editor has horizontal overflow');
+      auditDeckCounts(auditExpectedDeck('52'),'Initial standard deck');
+    });
+    await auditCase('Every deck preset seeds the customization window with its exact composition',()=>{
+      auditReset();selectRulesTab('deck');
+      const expectedPresets=['52','54','40-numbers','40-courts','55','104','108'];
+      const picker=auditNode('[data-setting="deckPreset"]');
+      auditAssert([...picker.options].map(option=>option.value).join(',')===[...expectedPresets,'custom'].join(','),'Deck presets combo is missing a requested choice');
+      for(const preset of expectedPresets){
+        auditChange(auditNode('[data-setting="deckPreset"]'),preset);
+        const snapshot=JSON.stringify(draft),expected=auditExpectedDeck(preset);
+        auditNode('[data-action="customize-deck"]').click();
+        auditDeckCounts(expected,'Preset '+preset);
+        auditAssert(JSON.stringify(draft)===snapshot,'Opening preset '+preset+' changed the actual rules');
+        auditNode('.deck-customizer-footer [data-action="deck-editor-cancel"]').click();
+        auditAssert(JSON.stringify(draft)===snapshot,'Cancelling preset '+preset+' changed the actual rules');
+        auditAssert(auditNode('[data-setting="deckPreset"]').value===preset,'Preset selection changed after inspecting '+preset);
+      }
+      const snapshot=JSON.stringify(draft);auditChange(auditNode('[data-setting="deckPreset"]'),'custom');
+      auditAssert(!!deckEditorCounts,'Custom composition choice did not open its editor');
+      auditDeckCounts(auditExpectedDeck('108'),'Custom choice inherits current preset');
+      auditAssert(JSON.stringify(draft)===snapshot,'Opening Custom composition changed the selected deck');
+    });
+    await auditCase('Individual cards cycle 0 → 1 → 2 → 0 without losing node, focus, scroll or draft isolation',()=>{
+      auditReset();selectRulesTab('deck');const snapshot=JSON.stringify(draft);
+      auditNode('[data-action="customize-deck"]').click();
+      const area=auditNode('.deck-customizer-content'),grid=auditNode('.deck-count-grid'),cell=auditDeckCell('X5');
+      area.scrollTop=area.scrollHeight-area.clientHeight;const top=area.scrollTop;
+      cell.focus({preventScroll:true});const excludedColor=getComputedStyle(cell).color;
+      const expected=auditExpectedDeck('52');
+      for(const count of [1,2,0]){
+        cell.click();expected.X5=count;
+        auditAssert(auditNode('.deck-customizer-content')===area&&auditNode('.deck-count-grid')===grid,'Card edit replaced the editor or grid');
+        auditAssert(auditDeckCell('X5')===cell&&document.activeElement===cell,'Card edit lost its control or focus');
+        auditNear(area.scrollTop,top,'Card edit reset editor scroll');
+        auditDeckCounts(expected,'Card cycle to '+count);
+        auditAssert(JSON.stringify(draft)===snapshot,'Temporary card edit changed the actual rules');
+        if(count===1)auditAssert(getComputedStyle(cell).color!==excludedColor,'Included card still has the grey zero-count appearance');
+      }
+      auditAssert(getComputedStyle(cell).color===excludedColor,'Returning to zero did not restore the grey appearance');
+    });
+    await auditCase('Bulk control cycles mixed → 0 → 1 → 2 → 0 while preserving editor controls',()=>{
+      auditReset();selectRulesTab('deck');const snapshot=JSON.stringify(draft);
+      auditNode('[data-action="customize-deck"]').click();
+      const area=auditNode('.deck-customizer-content'),bulk=auditNode('[data-action="deck-count-all"]'),first=auditDeckCell('S1');
+      bulk.focus({preventScroll:true});
+      for(const count of [0,1,2,0]){
+        bulk.click();
+        auditAssert(auditNode('.deck-customizer-content')===area&&auditNode('[data-action="deck-count-all"]')===bulk&&auditDeckCell('S1')===first,'Bulk update recreated existing controls');
+        auditAssert(document.activeElement===bulk,'Bulk update lost focus');
+        auditDeckCounts(Object.fromEntries(auditDeckIds.map(id=>[id,count])),'Bulk count '+count);
+        auditAssert(JSON.stringify(draft)===snapshot,'Temporary bulk edit changed the actual rules');
+      }
+    });
+    await auditCase('Cancel discards edits; Apply and reopening retain counts, parent tab, scroll and other rules',()=>{
+      auditReset();updateDraftSetting('winningScore',31);updateDraftSetting('handSize',6);selectRulesTab('deck');
+      const original=JSON.stringify(draft),originalGame=JSON.stringify(game),originalPrefs=JSON.stringify(prefs);
+      let area=auditScrollableArea();const top=area.scrollTop;
+      auditNode('[data-action="customize-deck"]').click();auditDeckCell('S1').click();auditDeckCell('X1').click();
+      auditNode('.deck-customizer-footer [data-action="deck-editor-cancel"]').click();
+      auditAssert(JSON.stringify(draft)===original,'Cancel committed temporary counts');
+      auditAssert(activeRulesTab()==='deck','Cancel reset the selected parent tab');
+      auditNear(auditNode('.variations-content').scrollTop,top,'Cancel reset the parent menu scroll');
+      auditAssert(document.activeElement===auditNode('[data-action="customize-deck"]'),'Cancel did not return focus to Customize deck');
+      auditNode('[data-action="customize-deck"]').click();auditDeckCounts(auditExpectedDeck('52'),'Reopen after cancellation');
+      auditDeckCell('S1').click();auditDeckCell('X1').click();
+      const applied={...auditExpectedDeck('52'),S1:2,X1:1};
+      auditNode('[data-action="deck-editor-apply"]').click();
+      auditAssert(activeRulesTab()==='deck','Apply reset the selected parent tab');
+      auditNear(auditNode('.variations-content').scrollTop,top,'Apply reset the parent menu scroll');
+      for(const id of auditDeckIds)auditAssert(E.deckComposition(draft)[id]===applied[id],'Apply lost '+id+' count');
+      auditAssert(auditNode('[data-setting="deckPreset"]').value==='custom','Non-preset composition was not labeled Custom');
+      const before=JSON.parse(original),deckFields=new Set(['deckCounts','deckMode','deckCards','deckSize','jokerCount']);
+      for(const key of Object.keys(before))if(!deckFields.has(key))auditAssert(JSON.stringify(draft[key])===JSON.stringify(before[key]),'Deck edit changed unrelated rule '+key);
+      auditAssert(JSON.stringify(game)===originalGame&&JSON.stringify(prefs)===originalPrefs,'Deck editing changed the active match or preferences');
+      auditNode('[data-action="customize-deck"]').click();auditDeckCounts(applied,'Reopen after Apply');
+      auditNode('.deck-customizer-footer [data-action="deck-editor-cancel"]').click();
+      for(const id of auditDeckIds)auditAssert(E.deckComposition(draft)[id]===applied[id],'Reopen/Cancel lost an applied count');
+    });
+    await auditCase('An empty deck can be applied for review, is blocked from play, and can be repaired',()=>{
+      auditReset();selectRulesTab('deck');auditNode('[data-action="customize-deck"]').click();
+      auditNode('[data-action="deck-count-all"]').click();auditNode('[data-action="deck-editor-apply"]').click();
+      auditAssert(E.makeDeck(draft).length===0,'Empty deck was not preserved for editing');
+      auditAssert(auditNode('[data-action="apply-settings"]').disabled,'An empty deck could start a game');
+      auditAssert(auditNode('#rules-tab-deck').classList.contains('has-rule-conflict'),'Empty-deck warning did not identify the Deck tab');
+      auditNode('[data-action="customize-deck"]').click();
+      auditDeckCounts(Object.fromEntries(auditDeckIds.map(id=>[id,0])),'Reopen empty deck');
+      auditNode('[data-action="deck-count-all"]').click();auditNode('[data-action="deck-editor-apply"]').click();
+      auditAssert(E.makeDeck(draft).length===58,'Repair did not commit the new card counts');
+      auditAssert(!auditNode('[data-action="apply-settings"]').disabled,'Repaired deck is still blocked');
     });
     await auditCase('In-game Settings options keep the menu and focused action mounted',()=>{
       auditReset(true);modal='menu';render('overlay');

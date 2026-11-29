@@ -5,16 +5,19 @@ function memory(){
  return {getItem:key=>map.get(key)||null,setItem:(key,value)=>{if(fail)throw Error('quota');map.set(key,value);},fail:()=>{fail=true;}};
 }
 function harness(storage,current=E.rulesFor(),old=null){
+ const artwork=app.slice(app.indexOf('  function isRed('),app.indexOf('  function renderBack('));
+ const scroll=app.slice(app.indexOf('  function rememberVariationsScroll('),app.indexOf('  function restoreVariationsScroll('));
  const markup=app.slice(app.indexOf('  const SETTING_INFO = {'),app.indexOf('  function renderMenu()'));
  const state=app.slice(app.indexOf('  function openSettings('),app.indexOf("  app.addEventListener('change'"));
  return new Function('E','localStorage','current','customRules',
- "let game={rules:current},draft=null,draftPreset='classic',customDraft=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';let prefs={cardLayout:'default'};const savePrefs=()=>{},render=()=>{},escapeHtml=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');"+
- markup+state+"return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,save:saveNamedVariant,remove:removeNamedVariant,edit:beginVariantEditor,info:k=>{detailSetting=k;},deck:updateDeckCards,values:updateCardValue,selectCard:k=>{valueCardKey=k;},list:()=>JSON.parse(JSON.stringify(savedVariants)),rules:()=>JSON.parse(JSON.stringify(draft)),effective:effectiveDraftRules,preset:()=>draftPreset,source:()=>savedVariantSource,difficulty:v=>{draft.difficulty=v;}};")(E,storage,current,old);
+ "let game={rules:current},draft=null,draftPreset='classic',customDraft=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';let prefs={cardLayout:'default'};const app={querySelector:()=>null,querySelectorAll:()=>[]},savePrefs=()=>{},render=()=>{},escapeHtml=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');"+
+ artwork+scroll+markup+state+"return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,save:saveNamedVariant,remove:removeNamedVariant,edit:beginVariantEditor,info:k=>{detailSetting=k;},deck:updateDeckCards,openDeck:openDeckCustomizer,closeDeck:closeDeckCustomizer,cycleCard:cycleDeckCard,cycleAll:cycleAllDeckCards,values:updateCardValue,selectCard:k=>{valueCardKey=k;},list:()=>JSON.parse(JSON.stringify(savedVariants)),rules:()=>JSON.parse(JSON.stringify(draft)),effective:effectiveDraftRules,preset:()=>draftPreset,source:()=>savedVariantSource,difficulty:v=>{draft.difficulty=v;}};")(E,storage,current,old);
 }
 test('Multiple named variants persist independently, including custom decks and card values',()=>{
  const store=memory(),h=harness(store);h.open('newgame');
- h.set('deckMode','custom');h.deck(['S1','H1','D1','C1','S2','H2','D2','C2','X1','X2']);
- h.set('initialTableSize',0);h.set('handSize',2);h.set('customizeCardValues',true);h.selectCard('Joker');h.values('primaryValue','30');h.values('secondaryValue','20');h.difficulty('expert');
+ h.openDeck();h.cycleAll();for(const id of ['S1','H1','D1','C1','S2','H2','D2','C2','X1','X2'])h.cycleCard(id);
+ h.cycleCard('X1');h.cycleCard('S1');h.closeDeck(true);
+ h.set('initialTableSize',0);h.set('handSize',2);h.set('customizeCardValues',true);h.selectCard('X1');h.values('primaryValue','30');h.values('secondaryValue','20');h.selectCard('X2');h.values('primaryValue','17');h.difficulty('expert');
  const first=h.save('My Joker Rules');assert.equal(first.ok,true);const snapshot=h.rules();
  h.set('builds',false);const second=h.save('No Builds');assert.equal(second.ok,true);assert.notEqual(first.id,second.id);
  const fresh=harness(store);fresh.open('newgame');
@@ -22,7 +25,10 @@ test('Multiple named variants persist independently, including custom decks and 
  fresh.choose(first.id);assert.deepEqual(fresh.rules(),snapshot);assert.equal(fresh.rules().difficulty,'expert');
  fresh.choose(second.id);assert.equal(fresh.rules().builds,false);
  fresh.choose(first.id);assert.equal(fresh.rules().builds,true);
- assert.deepEqual(fresh.rules().cardValueOverrides.Joker,[30,20]);
+ assert.deepEqual(fresh.rules().cardValueOverrides.X1,[30,20]);assert.deepEqual(fresh.rules().cardValueOverrides.X2,[17]);
+ assert.equal(fresh.rules().deckCounts.X1,2);assert.equal(fresh.rules().deckCounts.X2,1);assert.equal(fresh.rules().deckCounts.S1,2);
+ assert.equal(E.makeDeck(fresh.rules()).length,12);
+ for(const card of E.makeDeck(fresh.rules()).filter(card=>E.cardKey(card)==='X1'))assert.deepEqual(E.cardValues(card,fresh.rules()),[30,20],'Both physical copies preserve their configured values');
  assert.equal(E.validateRules(fresh.effective()).playable,true);
  assert.equal(E.simulateRules(fresh.effective(),3,1).completed,3);
 });

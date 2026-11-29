@@ -2,9 +2,11 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const E=require('../src/engine.js'),app=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
 const card=id=>E.allCards().find(c=>c.id===id);
 function harness(){
+ const artwork=app.slice(app.indexOf('  function isRed('),app.indexOf('  function renderBack('));
+ const scroll=app.slice(app.indexOf('  function rememberVariationsScroll('),app.indexOf('  function restoreVariationsScroll('));
  const markup=app.slice(app.indexOf('  const SETTING_INFO = {'),app.indexOf('  function renderMenu()'));
  const state=app.slice(app.indexOf('  function openSettings('),app.indexOf("  app.addEventListener('change'"));
- return new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,info:key=>{detailSetting=key;},difficultyInfo:()=>{difficultyInfoOpen=true;},rules:()=>({...draft}),effective:effectiveDraftRules,deck:updateDeckCards,card:updateOneDeckCard,values:updateCardValue,picker:()=>{valuePickerOpen=true;},selectCard:k=>{valueCardKey=k;}};")(E);
+ return new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+artwork+scroll+markup+state+"return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,info:key=>{detailSetting=key;},difficultyInfo:()=>{difficultyInfoOpen=true;},rules:()=>({...draft}),effective:effectiveDraftRules,deck:updateDeckCards,card:updateOneDeckCard,openDeck:openDeckCustomizer,closeDeck:closeDeckCustomizer,cycleCard:cycleDeckCard,cycleAll:cycleAllDeckCards,values:updateCardValue,picker:()=>{valuePickerOpen=true;},selectCard:k=>{valueCardKey=k;}};")(E);
 }
 test('Named decks have the requested ranks and legacy Italian decks migrate intact',()=>{
  for(const mode of ['40','52','54']){const r=E.rulesFor('classic',{deckMode:mode});assert.equal(E.makeDeck(r).length,Number(mode));assert.equal(E.validateRules(r).playable,true);}
@@ -12,8 +14,9 @@ test('Named decks have the requested ranks and legacy Italian decks migrate inta
  const it=E.rulesFor('scopa');assert.equal(it.deckMode,'custom');assert.equal(it.deckSize,40);
  assert.ok(E.makeDeck(it).every(c=>c.rank<8||c.rank>10));
 });
-test('Custom physical decks, two shared-value jokers, and values up to 30 are legal and conserved',()=>{
- const map={...E.initialCardValues(E.rulesFor()),S1:[12,30],Joker:[20,30]};
+test('Custom physical decks, legacy shared joker values and values up to 30 are legal and conserved',()=>{
+ const map={...Object.fromEntries(Object.entries(E.initialCardValues(E.rulesFor())).filter(([key])=>!/^X\d+$/.test(key))),S1:[12,30],Joker:[20,30]};
+ assert.equal(Object.hasOwn(map,'X1'),false);assert.equal(Object.hasOwn(map,'X2'),false,'The legacy fixture must exercise the shared Joker fallback');
  const r=E.rulesFor('classic',{deckMode:'54',customizeCardValues:true,cardValueOverrides:map});
  for(const id of ['X1','X2'])assert.deepEqual(E.cardValues(card(id),r),[20,30]);
  const s=E.newMatch(r);s.turn=0;s.players[0].hand=[card('S1')];s.table=[{id:'t',type:'loose',card:card('X1')}];
@@ -26,20 +29,28 @@ test('Compatibility accounts for reserved table cards and custom deck restrictio
  assert.equal(E.validateRules(E.rulesFor('classic',{deckMode:'custom',deckCards:['S1','H1','D1','C1','S2','H2'],handSize:1,initialTableRule:'distinct-nonpoints'})).playable,false);
  assert.equal(E.validateRules(E.rulesFor('classic',{customizeCardValues:true,cardValueOverrides:{S1:[31]}})).playable,false);
 });
-test('Deck checklist, dynamic slider and custom values use the actual draft',()=>{
+test('Explicit deck composition, dynamic slider and independent joker values use the actual draft',()=>{
  const h=harness();h.open('newgame');assert.match(h.html(),/max="26" step="1"/);
- h.set('deckMode','40');assert.match(h.html(),/max="20" step="1"/);
- h.set('deckMode','54');assert.match(h.html(),/max="27" step="1"/);
- h.set('deckMode','custom');assert.equal((h.html().match(/data-setting="deckCard"/g)||[]).length,54);
- h.deck(['S1','H1','D1','C1','S2','H2','D2','C2','X1','X2']);assert.equal(h.rules().deckSize,10);
+ h.set('deckPreset','40-numbers');assert.match(h.html(),/max="20" step="1"/);
+ h.set('deckPreset','54');assert.match(h.html(),/max="27" step="1"/);
+ h.set('deckPreset','custom');assert.equal((h.html().match(/data-action="deck-count"/g)||[]).length,58);
+ h.cycleAll();for(const id of ['S1','H1','D1','C1','S2','H2','D2','C2','X1','X2'])h.cycleCard(id);
+ assert.equal(h.rules().deckSize,54,'Editing the composition does not change the draft until Apply');
+ h.closeDeck(true);assert.equal(h.rules().deckSize,10);assert.equal(h.rules().deckCounts.X1,1);assert.equal(h.rules().deckCounts.X2,1);
  h.set('customizeCardValues',true);h.picker();
- assert.equal((h.html().match(/data-action="value-card"/g)||[]).length,53);
+ assert.equal((h.html().match(/data-action="value-card"/g)||[]).length,58);
  assert.match(h.html(),/data-value="S13"[^>]*disabled/);
+ for(const id of ['X1','X2'])assert.doesNotMatch(h.html().match(new RegExp('<button[^>]*data-action="value-card"[^>]*data-value="'+id+'"[^>]*>'))[0],/\bdisabled\b/);
+ for(const id of ['X3','X4','X5','X6'])assert.match(h.html(),new RegExp('data-value="'+id+'"[^>]*disabled'));
  assert.match(h.html(),/data-setting="faceMode"[^>]*disabled/);
- h.selectCard('Joker');h.values('primaryValue','30');h.values('secondaryValue','20');
+ h.selectCard('X1');h.values('primaryValue','30');h.values('secondaryValue','20');
  assert.deepEqual(E.cardValues(card('X1'),h.rules()),[30,20]);
+ assert.deepEqual(E.cardValues(card('X2'),h.rules()),[15],'Editing the black joker leaves the red joker unchanged');
+ h.selectCard('X2');h.values('primaryValue','12');h.values('secondaryValue','24');
+ assert.deepEqual(E.cardValues(card('X2'),h.rules()),[12,24]);assert.deepEqual(E.cardValues(card('X1'),h.rules()),[30,20]);
  h.set('customizeCardValues',false);assert.deepEqual(E.cardValues(card('X1'),h.rules()),[15]);
- h.set('customizeCardValues',true);assert.deepEqual(E.cardValues(card('X2'),h.rules()),[30,20]);
+ assert.deepEqual(E.cardValues(card('X2'),h.rules()),[15]);
+ h.set('customizeCardValues',true);assert.deepEqual(E.cardValues(card('X1'),h.rules()),[30,20]);assert.deepEqual(E.cardValues(card('X2'),h.rules()),[12,24]);
 });
 test('Difficulty descriptions are info-only and multi-option help uses separate labeled paragraphs',()=>{
  const h=harness();h.open('newgame');

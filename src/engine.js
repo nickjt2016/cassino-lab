@@ -14,7 +14,7 @@
     allowTrailWithOwnBuild: false, drawMode: false, sweepCancel: false,
     royalAces: false, royalBigLittle: false, pirateCaptures: false,
     pirateBuilds: false, buildAnything: false, winningScore: 21, difficulty: 'thoughtful',
-    playerCount: 2, teamMode:'freeForAll', turnDirection:1, deckSize: 52, deckMode:'legacy', deckCards:null, handSize: 4, initialTableSize: 4,
+    playerCount: 2, teamMode:'freeForAll', turnDirection:1, deckSize: 52, deckMode:'legacy', deckCards:null, deckCounts:null, handSize: 4, initialTableSize: 4,
     customizeCardValues:false, cardValueOverrides:null,
     customizeCardPoints:false, cardPointOverrides:null,
     dealMode: 'batch', remainderMode: 'equal', faceValues: 'standard', aceValue: 1,
@@ -1924,11 +1924,12 @@
         r.deckCards=allCards().filter(c=>c.suit==='X'?Number(c.id.slice(1))<=r.jokerCount:c.rank<8||c.rank>10).map(c=>c.id);
       }else if((r.deckSize===52||r.deckSize===54)&&[0,1,2].includes(r.jokerCount)){
         if(r.deckSize===54||r.jokerCount===2)r.deckMode='54';
-        else if(r.jokerCount===1){r.deckMode='custom';r.deckCards=allCards().filter(c=>c.id!=='X2').map(c=>c.id);}
+        else if(r.jokerCount===1){r.deckMode='custom';r.deckCards=allCards().filter(c=>c.suit!=='X'||c.id==='X1').map(c=>c.id);}
         else r.deckMode='52';
       }
     }
-    if(['40','52','54','custom'].includes(r.deckMode)){
+    if(r.deckCounts&&typeof r.deckCounts==='object'&&!Array.isArray(r.deckCounts))r.deckCounts={...r.deckCounts};
+    if(r.deckCounts!=null||['40','52','54','custom'].includes(r.deckMode)){
       const deck=makeDeck(r);
       r.deckSize=deck.length;r.jokerCount=deck.filter(c=>c.suit==='X').length;
     }
@@ -2121,7 +2122,7 @@
     if(r.capturePattern==='pairTen'&&(r.customizeCardValues||r.royalAces||r.royalBigLittle))issue('error','Pair-to-ten captures use printed ranks and cannot use custom or Royal card values.',['capturePattern','customizeCardValues','royalAces','royalBigLittle']);
   }
   function familyCardPoints(card,rules){
-    const red=card.suit==='H'||card.suit==='D',p=rules.scoreProfile,key=cardKey(card);
+    const red=redSuit(card),p=rules.scoreProfile,key=cardKey(card);
     if(p==='countCards'||p==='cau')return 1;
     if(p==='pisti')return (card.rank===1||card.rank===11?1:0)+(key==='C2'?2:0)+(key==='D10'?3:0);
     if(p==='xeri')return (card.rank===1||card.rank>=10?1:0)+(key==='C2'||key==='D10'?1:0);
@@ -2150,7 +2151,10 @@
       return {cardPoints:earned,events,majority,adjustment,total:earned+events+majority+adjustment,cardCount:counts[i],sweepCount:side.sweeps};
     });
   }
-  const cardPointsForFamily=(card,rules)=>rules.customizeCardPoints&&rules.cardPointOverrides&&Object.hasOwn(rules.cardPointOverrides,cardKey(card))?rules.cardPointOverrides[cardKey(card)]:familyCardPoints(card,rules);
+  const cardPointsForFamily=(card,rules)=>{
+    const key=cardOverrideKey(card,rules.cardPointOverrides);
+    return rules.customizeCardPoints&&key!==null?rules.cardPointOverrides[key]:familyCardPoints(card,rules);
+  };
   function familyScoreCategories(r){
     return [['cardPoints',r.scoreProfile==='laugh'?'Captured pairs':'Captured card points'],['events','Play and declaration bonuses'],['majority','Card-count bonus'],['adjustment',r.scoreProfile==='chineseTen'?'Break-even deduction':r.scoreProfile==='laugh'?'Stake / last-player adjustment':'Adjustments'],['total','This hand (total)']];
   }
@@ -2884,14 +2888,15 @@
     const lists={error:errors,warning:warnings,unavailable};
     const issue=(severity,message,keys)=>{
       lists[severity].push(message);
-      issues.push({severity,message,keys:[...new Set(keys)]});
+      const affected=r.deckCounts!=null&&keys.some(key=>['deckMode','deckCards','packCount','jokerSet','deckSize','jokerCount'].includes(key))?[...keys,'deckCounts']:keys;
+      issues.push({severity,message,keys:[...new Set(affected)]});
     };
     validateCaptureFamilyRules(r,issue);
-    const deckKeys=['deckMode',...(r.deckMode==='custom'?['deckCards']:[])];
+    const deckKeys=r.deckCounts!=null?['deckCounts']:['deckMode',...(r.deckMode==='custom'?['deckCards']:[])];
     const valueKeys=['customizeCardValues',...(r.customizeCardValues?['cardValueOverrides']:['royal','faceValues','aceValue','royalAces','royalBigLittle','jokerValue'])];
     const allowed={playerCount:[2,3,4,5,6],teamMode:['freeForAll','pairs','triples'],turnDirection:[1,-1],deckMode:['40','52','54','custom'],initialTableSize:[0,1,2,3,4,5,6,7,8,10,12,13],
       dealMode:['batch','draw','full','bid'],remainderMode:['equal','uneven','strict','table'],
-      faceValues:['standard','extended','italian','zwicker','tunisian'],aceValue:[1,11,14],jokerCount:[0,1,2,3,4,6],jokerValue:Array.from({length:30},(_,i)=>i+1),
+      faceValues:['standard','extended','italian','zwicker','tunisian'],aceValue:[1,11,14],jokerCount:Array.from({length:13},(_,i)=>i),jokerValue:Array.from({length:30},(_,i)=>i+1),
       captureRule:['match','total','matchOrTotal'],captureTotal:Array.from({length:30},(_,i)=>i+1),
       cardPowers:['none','basra','pasur','aceSweep','aceNoSweep','cirullaAce','jackSweep','jokerSweep'],openingCapture:['none','total15'],
       captureGroups:['one','unlimited'],forcedCapture:['optional','faces','direct','all'],captureExtent:['choice','maximal','maximum'],sweepCancelMode:['net','immediate'],
@@ -2918,7 +2923,11 @@
     if(r.scoreProfile==='escoba'&&r.playerCount>4)issue('error','Escoba is verified for two to four players.',['scoreProfile','playerCount']);
     const deck=makeDeck(r),players=validPlayerCount?r.playerCount:2,count=deck.length-r.initialTableSize;
     const maxHand=Math.floor(deck.length/players);
-    if(r.deckMode==='custom'){
+    if(r.deckCounts!=null){
+      const counts=r.deckCounts,valid=new Set(allCards(r).map(c=>c.id));
+      if(typeof counts!=='object'||Array.isArray(counts)||Object.entries(counts).some(([id,count])=>!valid.has(id)||!Number.isInteger(count)||count<0||count>2))
+        issue('error','Deck counts must use recognized card identities with whole-number quantities from 0 to 2.',['deckCounts']);
+    }else if(r.deckMode==='custom'){
       const valid=new Set(allCards(r).map(c=>c.id));
       if(!Array.isArray(r.deckCards)||r.deckCards.some(id=>!valid.has(id))||new Set(r.deckCards).size!==r.deckCards.length)issue('error','Custom deck contains invalid or duplicate card IDs.',['deckMode','deckCards']);
     }
@@ -2928,7 +2937,7 @@
       if(!values||typeof values!=='object'||Array.isArray(values)||Object.entries(values).some(([key,v])=>!keys.has(key)||!Array.isArray(v)||v.length>2||new Set(v).size!==v.length||v.some(n=>!Number.isInteger(n)||n<1||n>30)))issue('error','Custom card values must be one or two distinct integers from 1–30, or rank matching only.',['customizeCardValues','cardValueOverrides']);
     }
     if(r.customizeCardPoints){
-      const keys=new Set(allCards(r).map(cardKey)),points=r.cardPointOverrides;
+      const keys=new Set(allCards(r).map(cardKey).concat('Joker')),points=r.cardPointOverrides;
       if(!points||typeof points!=='object'||Array.isArray(points)||Object.entries(points).some(([key,value])=>!keys.has(key)||!Number.isInteger(value)||value< -100||value>100))issue('error','Custom card points must be whole numbers from −100 to 100 for valid cards.',['customizeCardPoints','cardPointOverrides']);
     }
     if(deck.length<players||count<players)issue('error','The deck must leave at least one hand card per player after the starting table.',[...deckKeys,'playerCount','initialTableSize']);
@@ -2970,7 +2979,7 @@
       if(!r.matchDeals&&r.residueOwner==='lastCapture')issue('error',message+' A target-score match cannot finish.',['directCapture','additiveCapture','captureRule','captureTotal','cardPowers','builds','additiveBuilding','subtractiveBuilds','multipleBuilds','singleCardBuild','matchDeals','residueOwner',...deckKeys,...valueKeys]);
       else issue('warning',message+' Check the residue and match-length rules.',['directCapture','additiveCapture','captureRule','captureTotal','cardPowers','builds','additiveBuilding','subtractiveBuilds','multipleBuilds','singleCardBuild','matchDeals','residueOwner',...deckKeys,...valueKeys]);
     }
-    if(r.deckMode==='custom'||r.deckMode==='40'){
+    if(r.deckCounts!=null||r.deckMode==='custom'||r.deckMode==='40'){
       const spec=scoreSpec(r),missing=[];
       if(!r.customizeCardPoints){
         if(spec.bigPoints&&!deck.some(c=>c.id===spec.big))missing.push(bonusLabel(spec.big));
@@ -3014,13 +3023,14 @@
     if(r.dealSchedule==='zwicker'&&(r.playerCount!==4||deck.length!==55||r.initialTableSize!==3||r.dealMode!=='batch'||r.handSize!==4))issue('error','The Zwicker deal schedule needs four players, 55 cards, three table cards and batch hands starting at four.',['dealSchedule','playerCount','packCount','jokerSet','deckMode','initialTableSize','handSize','dealMode']);
     if(r.dealSchedule==='krypkasino'&&(deck.length!==104||r.dealMode!=='batch'||r.handSize!==({2:6,3:5,4:5,5:4,6:5})[r.playerCount]||r.initialTableSize!==({2:4,3:5,4:4,5:4,6:2})[r.playerCount]))issue('error','The Krypkasino schedule requires 104 cards, batch dealing and its player-count-specific opening hand/table sizes.',['dealSchedule','packCount','deckMode','dealMode','playerCount','handSize','initialTableSize']);
     if(r.reverseObjective&&!r.matchDeals)issue('error','Lowest-score games need a fixed number of deals.',['reverseObjective','matchDeals']);
-    if(r.identicalCaptureBonus!=='none'&&r.packCount!==2)issue('error','Identical-card bonuses require two physical copies of each printed card.',['identicalCaptureBonus','packCount']);
+    const hasIdenticalCards=new Set(deck.map(cardKey)).size<deck.length;
+    if(r.identicalCaptureBonus!=='none'&&!hasIdenticalCards)issue('error','Identical-card bonuses require at least one pair of identical printed cards.',['identicalCaptureBonus',...(r.deckCounts!=null?deckKeys:['packCount',...deckKeys])]);
     if(r.identicalCaptureBonus==='playedValue'&&deck.some(c=>!cardValues(c,r).length))issue('error','Played-value identical-card bonuses need numerical values for every card.',['identicalCaptureBonus',...valueKeys,...deckKeys]);
     if(r.multiHandCapture&&r.identicalCaptureBonus!=='none')issue('error','Identical-card bonuses require a single played hand card.',['multiHandCapture','identicalCaptureBonus']);
     if(r.mutableBuilds&&(r.raiseWithTableCards||r.colorArithmetic||r.negativeBuilds||r.mergeSameValue||r.absorbMatching||r.seepRules))issue('error','Mutable Zwicker piles do not combine with coloured arithmetic, signed negative builds, mandatory merging, absorption or Seep houses.',['mutableBuilds','raiseWithTableCards','colorArithmetic','negativeBuilds','mergeSameValue','absorbMatching','seepRules']);
     if(r.buildForPartner&&!r.mutableBuilds&&r.africanRules!=='swazi')issue('error','Public partner building requires mutable Zwicker piles or Swazi building.',['buildForPartner','mutableBuilds','africanRules']);
     if(r.sweepSetupReward&&(r.sweepCancel||r.sweepScoreLimit))issue('error','Sweep setter credits require uncancelled, uncapped sweep scores.',['sweepSetupReward','sweepCancel','sweepScoreLimit']);
-    if(r.doubleIdenticalSweep&&r.packCount!==2)issue('error','Double identical sweeps require two packs.',['doubleIdenticalSweep','packCount']);
+    if(r.doubleIdenticalSweep&&!hasIdenticalCards)issue('error','Double identical sweeps require at least one pair of identical printed cards.',['doubleIdenticalSweep',...(r.deckCounts!=null?deckKeys:['packCount',...deckKeys])]);
 
     if(r.actionsPerTurn==='multiple'&&r.handCardsPerTurn!=='one')issue('error','Multi-action turns spend exactly one hand card.',['actionsPerTurn','handCardsPerTurn']);
     if(r.pileAccess!=='none'&&r.africanRules==='none')issue('unavailable','Exposed-top pile access requires a Swazi or South African pile rule.',['pileAccess','africanRules']);
@@ -3062,13 +3072,24 @@
     return {rules:r,errors,warnings,unavailable,issues,playable:!errors.length&&!unavailable.length};
   }
   function allCards(rules=DEFAULT_RULES){
-    const ordinary=SUITS.flatMap(suit=>Array.from({length:13},(_,i)=>({id:suit+(i+1),suit,rank:i+1})))
-      .concat(rules.jokerSet==='zwicker'?[15,20,25].map((value,i)=>({id:'X'+(i+1),suit:'X',rank:14,jokerKind:['small','middle','large'][i],jokerCaptureValue:value,jokerPoints:5+i})):[{id:'X1',suit:'X',rank:14},{id:'X2',suit:'X',rank:14}]);
-    return ordinary;
+    const ordinary=SUITS.flatMap(suit=>Array.from({length:13},(_,i)=>({id:suit+(i+1),suit,rank:i+1})));
+    const jokers=[[null,'black'],[null,'red'],['S','black'],['H','red'],['C','black'],['D','red']].map(([jokerSuit,jokerColor],i)=>({
+      id:'X'+(i+1),suit:'X',rank:14,jokerSuit,jokerColor,
+      ...(rules.jokerSet==='zwicker'&&i<3?{jokerKind:['small','middle','large'][i],jokerCaptureValue:[15,20,25][i],jokerPoints:5+i}:{})
+    }));
+    return ordinary.concat(jokers);
   }
-  function cardKey(card){return card.suit==='X'&&!card.jokerKind?'Joker':card.baseId||(card.id?card.id.split('@')[0]:card.suit+card.rank);}
+  function cardKey(card){return card.baseId||(card.id?card.id.split('@')[0]:card.suit==='X'?'Joker':card.suit+card.rank);}
+  function cardOverrideKey(card,map){
+    if(!map)return null;
+    const key=cardKey(card);
+    return Object.hasOwn(map,key)?key:card.suit==='X'&&Object.hasOwn(map,'Joker')?'Joker':null;
+  }
   function cardName(card) {
-    if(card.suit==='X')return card.jokerKind?card.jokerKind[0].toUpperCase()+card.jokerKind.slice(1)+' Joker ('+card.jokerCaptureValue+')':'Joker';
+    if(card.suit==='X'){
+      const name=({X1:'Black',X2:'Red',X3:'Spade',X4:'Heart',X5:'Club',X6:'Diamond'})[cardKey(card)];
+      return (name?name+' Joker':'Joker')+(card.jokerKind?' ('+card.jokerCaptureValue+')':'');
+    }
     return String(({1:'A',11:'J',12:'Q',13:'K'})[card.rank]||card.rank)+({S:'♠',H:'♥',D:'♦',C:'♣'})[card.suit];
   }
   function standardCardValues(card,rules,context='hand'){
@@ -3102,16 +3123,16 @@
     return result;
   }
   function cardPoints(card,rules){
-    const key=cardKey(card),map=rules.cardPointOverrides;
-    if(rules.customizeCardPoints&&map&&Object.hasOwn(map,key))return map[key];
+    const map=rules.cardPointOverrides,key=cardOverrideKey(card,map);
+    if(rules.customizeCardPoints&&key!==null)return map[key];
     if(CAPTURE_SCORE_PROFILES.includes(rules.scoreProfile))return familyCardPoints(card,rules);
     return rules.scoreProfile==='seep'?seepCardPoints(card,rules):specialPoints(card,scoreSpec(rules));
   }
   function cardValues(card,rules,context='hand'){
     if(Array.isArray(card.combinedValues))return card.combinedValues;
     if(Number.isInteger(card.declaredValue))return [card.declaredValue];
-    const key=cardKey(card),map=rules.cardValueOverrides;
-    if(rules.customizeCardValues&&map&&Object.hasOwn(map,key)){
+    const map=rules.cardValueOverrides,key=cardOverrideKey(card,map);
+    if(rules.customizeCardValues&&key!==null){
       const vals=map[key];
       return Array.isArray(vals)?vals.filter(v=>Number.isInteger(v)&&v>=1&&v<=30):[];
     }
@@ -3120,7 +3141,7 @@
   function tableCardValues(card,rules){return cardValues(card,rules,'table');}
   function cardValue(card,rules,context='hand'){return cardValues(card,rules,context)[0]??null;}
   function maxBuildValue(rules){
-    if(!rules.customizeCardValues&&(!rules.contextualValues||rules.contextualValues==='none')&&rules.jokerSet!=='zwicker'&&(rules.deckMode==='52'||rules.deckMode===undefined&&rules.deckSize!==40)&&!rules.jokerCount)
+    if(rules.deckCounts==null&&!rules.customizeCardValues&&(!rules.contextualValues||rules.contextualValues==='none')&&rules.jokerSet!=='zwicker'&&(rules.deckMode==='52'||rules.deckMode===undefined&&rules.deckSize!==40)&&!rules.jokerCount)
       return Math.max(rules.royalBigLittle?16:0,rules.royalAces?14:Number(rules.aceValue)||1,rules.royal?(rules.faceValues==='extended'?14:rules.faceValues==='italian'?10:13):10);
     return Math.max(0,...availableValues(rules));
   }
@@ -3176,18 +3197,29 @@
     };
     return choose(0,0);
   }
-  function makeDeck(rules=DEFAULT_RULES){
-    const mode=rules.deckMode,cards=allCards(rules);
+  // Explicit printed-card quantities override the legacy whole-pack selectors.
+  // Invalid quantities stay in the rules for validation; helpers use zero so
+  // previewing an invalid draft cannot create unbounded or malformed decks.
+  function deckComposition(rules=DEFAULT_RULES,cards=allCards(rules)){
+    const mode=rules.deckMode;
+    if(rules.deckCounts!=null){
+      const input=typeof rules.deckCounts==='object'&&!Array.isArray(rules.deckCounts)?rules.deckCounts:{};
+      return Object.fromEntries(cards.map(c=>[c.id,Object.hasOwn(input,c.id)&&Number.isInteger(input[c.id])&&input[c.id]>=0&&input[c.id]<=2?input[c.id]:0]));
+    }
     const ordinary=cards.filter(c=>c.suit!=='X');
     let base;
     if(mode==='40')base=ordinary.filter(c=>c.rank<=10);
     else if(mode==='52')base=ordinary;
-    else if(mode==='54')base=cards;
+    else if(mode==='54')base=cards.filter(c=>c.suit!=='X'||c.id==='X1'||c.id==='X2');
     else if(mode==='custom'){const ids=new Set(Array.isArray(rules.deckCards)?rules.deckCards:[]);base=cards.filter(c=>ids.has(c.id));}
-    else base=cards.filter(c=>c.suit==='X'?Number(c.id.slice(1))<=(rules.jokerCount||0):rules.deckSize!==40||c.rank<8||c.rank>10);
-    if(rules.jokerSet==='zwicker'&&mode!=='custom')base=[...base.filter(c=>c.suit!=='X'),...cards.filter(c=>c.suit==='X')];
-    const copies=rules.packCount===2?2:1;
-    return Array.from({length:copies},(_,copy)=>base.map(c=>copy?{...c,id:c.id+'@'+(copy+1),baseId:c.id,copy:copy+1}:{...c})).flat();
+    else base=cards.filter(c=>c.suit==='X'?Number(c.id.slice(1))<=Math.min(rules.jokerSet==='zwicker'?3:2,rules.jokerCount||0):rules.deckSize!==40||c.rank<8||c.rank>10);
+    if(rules.jokerSet==='zwicker'&&mode!=='custom')base=[...base.filter(c=>c.suit!=='X'),...cards.filter(c=>c.suit==='X'&&Number(c.id.slice(1))<=3)];
+    const selected=new Set(base.map(c=>c.id)),copies=rules.packCount===2?2:1;
+    return Object.fromEntries(cards.map(c=>[c.id,selected.has(c.id)?copies:0]));
+  }
+  function makeDeck(rules=DEFAULT_RULES){
+    const cards=allCards(rules),counts=deckComposition(rules,cards);
+    return [0,1].flatMap(copy=>cards.filter(c=>counts[c.id]>copy).map(c=>copy?{...c,id:c.id+'@2',baseId:c.id,copy:2}:{...c}));
   }
   function shuffle(array, random = Math.random) {
     const deck = [...array];
@@ -3812,7 +3844,11 @@
   // can additionally record its signed result for display and history.
   // Once declared, its announced magnitude is used for matching, building,
   // reservations and further modifications.
-  function redSuit(card){return card.suit==='H'||card.suit==='D';}
+  function redSuit(card){
+    if(card.suit!=='X')return card.suit==='H'||card.suit==='D';
+    if(card.jokerColor==='red'||card.jokerColor==='black')return card.jokerColor==='red';
+    return ['X2','X4','X6'].includes(cardKey(card));
+  }
   function constructionValues(card,rules,context='hand'){
     const sign=rules.colorArithmetic&&redSuit(card)?-1:1;
     return cardValues(card,rules,context).map(v=>v*sign);
@@ -5042,7 +5078,9 @@
   function specialPoints(card,s){
     if(s.eachCard)return s.eachCard;
     if(s.redCardPoints)return redSuit(card)?card.rank===1||card.rank>=10?2:1:0;
-    const key=cardKey(card);
+    // Distinct printed joker identities do not assign the old Zwicker scoring
+    // roles unless the card actually belongs to that joker set.
+    const key=card.suit==='X'&&!card.jokerKind?'Joker':cardKey(card);
     return (key===s.big?s.bigPoints:0)+(key===s.little?s.littlePoints:0)+(card.rank===1?s.ace:card.rank>=11&&card.rank<=13?s.face:card.rank===10&&key!==s.big?s.tens:0)+(card.rank===11?s.jack||0:0)+(s.extra?.[key]||0)+(s.perSpade&&card.suit==='S'?1+(card.rank===11?s.spadeJackBonus:0):0);
   }
   function scoreSequences(pile,rules){
@@ -6035,7 +6073,7 @@
     }
     return {tested:count,completed,zeroScore,failures,validation};
   }
-  return { CAPTURE_RULE_OPTIONS, familyActions, familyStatus, captureFamilyEnabled, SUITS, BUILDING_RULE_OPTIONS, exposedPileTops, tableCardValues, buildingFamilyActions, buildingFamilyStatus, DEFAULT_RULES, PRESETS, PRESET_CATALOG, DIFFICULTY_INFO, scoreCategories, scoreHelp, allCards, cardKey, initialCardValues, standardCardValues, initialCardPoints, cardPoints, captureBonusPoints, scoreSequences, availableValues, buildTargets, ruleActivity, activeRules, teamModesFor, seatAssignments, sideFor, scoringSides, sameSide, rulesFor, normalizeRules, validateRules, checkInvariants, simulateRules, cardValues, makeDeck, makeState, newMatch,
+  return { CAPTURE_RULE_OPTIONS, familyActions, familyStatus, captureFamilyEnabled, SUITS, BUILDING_RULE_OPTIONS, exposedPileTops, tableCardValues, buildingFamilyActions, buildingFamilyStatus, DEFAULT_RULES, PRESETS, PRESET_CATALOG, DIFFICULTY_INFO, scoreCategories, scoreHelp, allCards, deckComposition, cardKey, initialCardValues, standardCardValues, initialCardPoints, cardPoints, captureBonusPoints, scoreSequences, availableValues, buildTargets, ruleActivity, activeRules, teamModesFor, seatAssignments, sideFor, scoringSides, sameSide, rulesFor, normalizeRules, validateRules, checkInvariants, simulateRules, cardValues, makeDeck, makeState, newMatch,
     buildOwners,seepCardPoints,legalSeepBids,seatAfter,
     PROFILE_RULE_OPTIONS,PROFILE_SOURCES,profileActions,profileStatus,handDeclarationOptions,lockedClaimPoints,
     cardName, cardValue, cardsInElement, findPartition, validateAction, claimStatus,

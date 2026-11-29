@@ -14,7 +14,7 @@
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.12.1';
+  const APP_VERSION = '0.12.2';
   let availableUpdate = null;
   let updateReloading = false;
   let checkingForUpdate = false;
@@ -1056,18 +1056,29 @@
   }
   function me() { return game.players[0]; }
   function opponent() { return game.players[1]; }
-  function isRed(card) { return card.suit === 'D' || card.suit === 'H'; }
-  function prettySuit(card) { return { S: '♠', H: '♥', D: '♦', C: '♣', X:'✦' }[card.suit]; }
-  function prettyRank(card) { return card.suit==='X'?'Joker':(({1:'A',11:'J',12:'Q',13:'K'})[card.rank]||card.rank); }
+  function isRed(card) {
+    if(card.suit!=='X')return card.suit==='D'||card.suit==='H';
+    if(card.jokerColor==='red'||card.jokerColor==='black')return card.jokerColor==='red';
+    return ['♥','♦'].includes(prettySuit(card))||(card.baseId||String(card.id).split('@')[0])==='X2';
+  }
+  function prettySuit(card) {
+    const suit=card.suit==='X'?(Object.hasOwn(card,'jokerSuit')?card.jokerSuit:{X3:'S',X4:'H',X5:'C',X6:'D'}[card.baseId||String(card.id).split('@')[0]]):card.suit;
+    return {S:'♠',H:'♥',D:'♦',C:'♣'}[suit]||'';
+  }
+  function prettyRank(card) { return card.suit==='X'?'★':(({1:'A',11:'J',12:'Q',13:'K'})[card.rank]||card.rank); }
   function suitClass(card) { return isRed(card) ? 'red' : 'black'; }
-  function renderCard(card, small = false, selected = false, context='table') {
-    const activeRules=typeof game!=='undefined'&&game?.rules;
+  function jokerEmblem() {
+    return '<svg class="joker-emblem" viewBox="0 0 100 74" aria-hidden="true" focusable="false" fill="currentColor"><path d="M27 67C27 52 23 42 14 37C28 29 37 28 42 41C38 26 46 17 61 12C56 25 56 33 62 42C70 31 78 28 86 32C74 44 73 56 77 67Z"/><circle cx="9" cy="36" r="6"/><circle cx="64" cy="10" r="6"/><circle cx="91" cy="32" r="6"/></svg>';
+  }
+  function renderCard(card, small = false, selected = false, context='table', rulesOverride) {
+    const activeRules=rulesOverride??(typeof game!=='undefined'&&game?.rules);
     const values=activeRules?E.cardValues(card,activeRules,context):[];
     const nonstandard=values.length>1||values.length===1&&values[0]!==card.rank;
     const valueText=activeRules&&(activeRules.customizeCardValues||(activeRules.contextualValues&&activeRules.contextualValues!=='none')||card.suit==='X'||card.declaredValue!==undefined||nonstandard)?(values.join(' / ')||'Rank'):card.suit==='X'?'15':'';
-    return `<span class="playing-card ${suitClass(card)} ${small ? 'mini' : ''} ${selected?'card-selected':''} ${card.rank === 10 ? 'ten-card' : ''} rank-${String(prettyRank(card)).toLowerCase()}" data-card-id="${card.id}" aria-label="${escapeHtml(E.cardName(card)+(valueText?'; capture value '+valueText:''))}">
-      <span class="card-corner"><b>${prettyRank(card)}</b><small>${prettySuit(card)}</small></span>
-      <span class="card-big">${card.suit==='X'?'✦':prettyRank(card)}</span>${valueText?`<span class="card-assigned-values">${escapeHtml(valueText)}</span>`:''}</span>`;
+    const suit=prettySuit(card),rankClass=card.suit==='X'?'joker':String(prettyRank(card)).toLowerCase();
+    return `<span class="playing-card ${suitClass(card)} ${small ? 'mini' : ''} ${selected?'card-selected':''} ${card.rank === 10 ? 'ten-card' : ''} rank-${rankClass}" data-card-id="${card.id}" aria-label="${escapeHtml(E.cardName(card)+(valueText?'; capture value '+valueText:''))}">
+      <span class="card-corner"><b>${prettyRank(card)}</b>${suit?`<small>${suit}</small>`:''}</span>
+      <span class="card-big">${card.suit==='X'?jokerEmblem():prettyRank(card)}</span>${valueText?`<span class="card-assigned-values">${escapeHtml(valueText)}</span>`:''}</span>`;
   }
   function renderBack() { return '<span class="card-back" aria-hidden="true"><span class="back-pattern"></span></span>'; }
   // Builds are numerical targets, even when a Royal rank (A/J/Q/K) supplies
@@ -1914,7 +1925,7 @@
     const scrollArea = app && app.querySelector && app.querySelector('.variations-content');
     if (scrollArea) {
       const tabs=scrollArea.querySelector('.rules-tabs');
-      if(tabs)scrollArea.style.setProperty('--rules-panel-min-height',Math.max(0,scrollArea.clientHeight-tabs.getBoundingClientRect().height-24)+'px');
+      if(tabs)scrollArea.style.setProperty('--rules-panel-min-height',Math.max(0,scrollArea.clientHeight-24)+'px');
       scrollArea.scrollTop = Math.min(variationsScrollTop, Math.max(0, scrollArea.scrollHeight - scrollArea.clientHeight));
     }
   }
@@ -2145,13 +2156,14 @@
   let menuSection='general';
   let rulesTabScroll=new Map(),matchLengthChoices={deals:1,rounds:1},nonBiddingDeal='batch';
   const RULE_TABS=[
-    ['players','Player Setup'],['deal','Deck & dealing'],['bidding','Bidding'],['values','Card values'],
+    ['players','Player Setup'],['deck','Deck'],['deal','Dealing'],['bidding','Bidding'],['values','Card values'],
     ['capture','Capturing'],['build','Building'],['turn','Turn order'],
     ['score','Scoring'],['lab','Rules lab'],['troubleshooting','Troubleshooting']
   ];
   const RULE_TAB_FIELDS={
     players:['playerCount','teamMode'],
-    deal:['deckMode','deckCards','initialTableSize','dealMode','handSize','remainderMode','initialTableRule','openingCapture'],
+    deck:['deckPreset','deckCounts'],
+    deal:['initialTableSize','dealMode','handSize','remainderMode','initialTableRule','openingCapture'],
     bidding:['biddingMode','seepVariant'],
     values:['faceMode','aceMode','royalBigLittle','jokerValue','customizeCardValues','cardValueOverrides'],
     capture:['captureRule','captureTotal','cardPowers','directCapture','additiveCapture','additiveBuilds','forcedCapture','directPriority','captureGroups','captureExtent','multiHandCapture','rankCapturePolicy','pileAccess'],
@@ -2162,7 +2174,9 @@
   const RULE_FIELD_ALIASES={
     royal:['faceMode'],faceValues:['faceMode'],aceValue:['aceMode'],royalAces:['aceMode'],
     scoreProfile:['scoreMode'],spadeScoring:['scoreMode'],buildAnything:['buildObligation'],
-    buildLimit:['independentBuilds'],pirateBuilds:['independentBuilds'],deckSize:['deckMode'],jokerCount:['deckMode'],drawMode:['dealMode'],
+    buildLimit:['independentBuilds'],pirateBuilds:['independentBuilds'],drawMode:['dealMode'],
+    deckSize:['deckPreset','deckCounts'],deckMode:['deckPreset','deckCounts'],deckCards:['deckPreset','deckCounts'],
+    packCount:['deckPreset','deckCounts'],jokerSet:['deckPreset','deckCounts'],jokerCount:['deckPreset','deckCounts'],
     presetBlocker:['preset'],seepRules:['biddingMode','preset'],
     handCardsPerTurn:['multiHandCapture'],rankCaptureCount:['rankCapturePolicy'],allMatchingFaces:['rankCapturePolicy'],
     matchDeals:['matchLengthMode','matchLengthCount'],dealsPerPlayer:['matchLengthMode','matchLengthCount']
@@ -2172,7 +2186,7 @@
   const EXTRA_RULE_OPTIONS=[...(E.CAPTURE_RULE_OPTIONS||[]),...(E.BUILDING_RULE_OPTIONS||[]),...(E.PROFILE_RULE_OPTIONS||[])]
     .filter((option,index,all)=>option&&Object.hasOwn(E.DEFAULT_RULES,option.key)&&all.findIndex(other=>other.key===option.key)===index)
     .map(option=>option.key==='seepVariant'?{...option,tab:'bidding'}:option.key==='claimRule'?{...option,options:option.options.filter(([key])=>key!=='hungarian')}:option);
-  const CONSOLIDATED_RULE_OPTIONS=new Set(['handCardsPerTurn','rankCaptureCount','allMatchingFaces','dealsPerPlayer']);
+  const CONSOLIDATED_RULE_OPTIONS=new Set(['handCardsPerTurn','rankCaptureCount','allMatchingFaces','dealsPerPlayer','packCount','jokerSet']);
   for(const option of EXTRA_RULE_OPTIONS){
     if(CONSOLIDATED_RULE_OPTIONS.has(option.key))continue;
     const fields=RULE_TAB_FIELDS[option.tab];
@@ -2180,6 +2194,16 @@
   }
   let rulesValidation=null,rulesFieldIssues=new Map(),rulesTabIssues=new Map();
   let valueCardKey='S1',pointCardKey='S1',valuePickerOpen=false,deckChecklistScroll=0;
+  let deckEditorCounts=null;
+  const DECK_PRESETS=[
+    ['52','52 · Standard pack','One of every standard card, A through K in all four suits.'],
+    ['54','54 · Black + red jokers','A standard pack plus one black joker and one red joker.'],
+    ['40-numbers','40 · A–10','A through 10 in every suit; no court cards or jokers.'],
+    ['40-courts','40 · A–7, J, Q, K','A through 7 plus J, Q and K in every suit; no jokers.'],
+    ['55','55 · Three jokers','A standard pack plus black, red and spade jokers. Card values remain separately configurable.'],
+    ['104','104 · Double pack','Two of every standard card; no jokers.'],
+    ['108','108 · Double + jokers','Two of every standard card, two black jokers and two red jokers.']
+  ];
   const SCORE_MODES=[['cassino','Classic Cassino'],['spade','Spade Cassino'],['wippen','Wippen'],['diloti','Diloti'],['kontsina','Kontsina'],['tablic','Tablić / Tabinet'],['scopa','Scopa'],['northeast','Connecticut / New York'],['swedish','Swedish Kasino'],['overspader','Överspader'],['hurrikan','Hurrikan'],['escoba','Escoba'],['basra','Basra'],['pasur','Pâsur'],['cicera','Cicera'],['seep','Seep'],['skwitz','Skwitz · confirmed card points']];
   for(const pair of EXTRA_RULE_OPTIONS.filter(option=>option.key==='scoreProfile').flatMap(option=>option.options||[])){
     if(!SCORE_MODES.some(([key])=>key===pair[0]))SCORE_MODES.push(pair);
@@ -2253,7 +2277,7 @@
     ],
     [
       "54",
-      "Standard 52 cards plus two visually identical jokers."
+      "Standard 52 cards plus one black joker and one red joker."
     ],
     [
       "Custom",
@@ -2355,13 +2379,13 @@
     ],
     [
       "On",
-      "Use individual card assignments instead; the standard settings are greyed out. Both identical jokers share one assignment."
+      "Use individual card assignments instead; the standard settings are greyed out. Each joker identity has its own assignment; two copies of the same card share its values."
     ]
   ],
   "customValues": [
     [
       "Card",
-      "Choose any included card in the four-suit rank grid. Excluded cards are greyed out. The single Joker row represents both identical copies."
+      "Choose any included card in the four-suit rank grid. Excluded cards are greyed out. The black, red and four suited jokers each have their own choice."
     ],
     [
       "Primary 1–30",
@@ -2666,7 +2690,8 @@
   ]
 };
   function helpFor(key,options=[],rules=draft){
-    if(key==='biddingMode')return [['No bidding','Use the ordinary dealing method selected in Deck & dealing.'],['Seep opening bid','The bidder receives four cards and bids 9–13 using a value in that hand. Four concealed table cards are then revealed. The bidder must build at the bid value or play a card of that value. This protocol requires the documented Seep deal, house and scoring rules; select a Seep game variation to load a complete profile.']];
+    if(key==='deckPreset')return DECK_PRESETS.map(([,label,description])=>[label,description]).concat([['Custom composition','Open Customize deck to choose zero, one or two of each card.']]);
+    if(key==='biddingMode')return [['No bidding','Use the ordinary dealing method selected in Dealing.'],['Seep opening bid','The bidder receives four cards and bids 9–13 using a value in that hand. Four concealed table cards are then revealed. The bidder must build at the bid value or play a card of that value. This protocol requires the documented Seep deal, house and scoring rules; select a Seep game variation to load a complete profile.']];
     if(key==='rankCapturePolicy')return [['One matching card','A rank-only face card captures one matching face card.'],['Odd number of matching cards','Capture one, three or another odd number of matching rank-only face cards.'],['Any number of matching cards','One or more matching rank-only face cards can be captured together. Direct-match priority and the capture-extent rules still apply.']];
     if(key==='matchLengthMode'||key==='matchLengthCount')return [['Target score','Continue until the active victory rules award the match.'],['Total deals','Play a fixed number of deals, regardless of the player count.'],['Deals per player','Give each player the selected number of deals as dealer. The total changes with the number of players. Only one match-length rule applies at a time.']];
     const mechanic=EXTRA_RULE_OPTIONS.find(option=>option.key===key);
@@ -2680,7 +2705,7 @@
     if(key==='teamMode')return playerTeamHelp(rules.playerCount);
     if(OPTION_HELP[key])return OPTION_HELP[key];
     if(key==='handSize')return [['1 to '+handMaximum(),'Drag the stepped slider or type a whole number into the value box. Maximum = deck size divided by player count, rounded down. Starting table cards can impose a tighter legal limit; the compatibility check catches that.'],['All cards at start','The slider has no effect in this dealing mode.']];
-    if(key==='jokerValue')return options.map(n=>[String(n),'Both identical jokers have numerical capture and build value '+n+'.']);
+    if(key==='jokerValue')return options.map(n=>[String(n),'The default numerical capture and build value for jokers is '+n+'. Individual card assignments and special variant values take precedence.']);
     if(key==='initialTableSize')return options.map(([n,label])=>[label,n===0?'The table starts empty.':'Place '+n+' table cards on the table before the first turn.']);
     if(key==='sweepPoints'&&(rules.seepRules&&rules.seepVariant==='thirty'||(rules.sweepValue||'fixed')!=='fixed'))return [['Variable sweep score','This profile calculates each eligible sweep from its cards. The fixed point value below does not determine that award.']];
     if(key==='sweepPoints')return options.map(n=>[String(n),n===0?'Sweeps earn no points.':'Each eligible sweep earns '+n+' point'+(n===1?'':'s')+'.']);
@@ -2731,6 +2756,7 @@
       ruleIssueNote(key)+ruleExplanation(key)+'</div>';
   }
   function ruleValue(key){
+    if(key==='deckPreset')return selectedDeckPreset();
     if(key==='biddingMode')return draft.seepRules||draft.dealMode==='bid'?'seep':'none';
     if(key==='rankCapturePolicy')return draft.allMatchingFaces?'any':draft.rankCaptureCount||'one';
     if(key==='matchLengthMode')return draft.dealsPerPlayer?'rounds':draft.matchDeals?'deals':'score';
@@ -2889,18 +2915,44 @@
   const rankOrder=Array.from({length:13},(_,i)=>i+1),suitOrder=['S','H','C','D'];
   const suitGlyph={S:'♠',H:'♥',C:'♣',D:'♦'};
   function rankLabel(rank){return ({1:'A',11:'J',12:'Q',13:'K'})[rank]||String(rank);}
-  function deckCardCheckbox(id,label,red,selected){
-    return '<label class="deck-check-card'+(red?' red-card':'')+'"><input type="checkbox" data-setting="deckCard" data-card-id="'+id+'" '+(selected.has(id)?'checked ':'')+(draft.presetBlocker?'disabled ':'')+'aria-label="Include '+escapeHtml(label)+'"><span>'+escapeHtml(label)+'</span></label>';
+  function deckPresetCounts(key){
+    if(!DECK_PRESETS.some(([id])=>id===key))return null;
+    const copies=['104','108'].includes(key)?2:1;
+    return Object.fromEntries(E.allCards(draft).map(card=>{
+      const included=card.suit==='X'?((key==='54'||key==='108')?['X1','X2'].includes(card.id):key==='55'?['X1','X2','X3'].includes(card.id):false):
+        key==='40-numbers'?card.rank<=10:key==='40-courts'?card.rank<=7||card.rank>=11:true;
+      return [card.id,included?copies:0];
+    }));
   }
-  function renderDeckChecklist(){
-    if(draft.deckMode!=='custom')return '';
-    const deck=E.makeDeck(draft),available=E.allCards(draft),selected=new Set(deck.map(c=>c.baseId||c.id)),disabled=draft.presetBlocker?'disabled':'';
-    const jokers=available.filter(card=>card.suit==='X');
-    return '<div '+ruleRowAttributes('deckCards','deck-checklist')+'><div class="deck-checklist-head"><b class="rules-label">'+ruleLabel('deckCards',selected.size+' / '+available.length+' faces'+(draft.packCount>1?' · '+deck.length+' physical cards':''))+'</b><button type="button" class="rules-reset" data-action="deck-all" '+disabled+'>Select all</button><button type="button" class="rules-reset" data-action="deck-none" '+disabled+'>Deselect all</button></div>'+
-      '<div class="deck-checklist-scroll" role="group" aria-label="Cards included in the deck"><div class="deck-grid">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'">'+suitGlyph[s]+'</b>').join('')+
-      rankOrder.flatMap(rank=>suitOrder.map(s=>deckCardCheckbox(s+rank,rankLabel(rank)+suitGlyph[s],s==='H'||s==='D',selected))).join('')+
-      '<div class="deck-joker-row">'+jokers.map((card,index)=>deckCardCheckbox(card.id,draft.jokerSet==='zwicker'?E.cardName(card):'Joker (copy '+(index+1)+')',false,selected)).join('')+'</div></div></div>'+
-      '<p class="rules-description">'+(draft.jokerSet==='zwicker'?'Each Zwicker joker has its own value and scoring identity.':'Ordinary jokers look identical during play; either physical copy can be included.')+(draft.packCount>1?' Every selected face is included in both packs.':'')+'</p>'+ruleIssueNote('deckCards')+'</div>';
+  function selectedDeckPreset(rules=draft){
+    const counts=E.deckComposition(rules);
+    return DECK_PRESETS.find(([key])=>{const preset=deckPresetCounts(key);return Object.keys(counts).every(id=>counts[id]===preset[id]);})?.[0]||'custom';
+  }
+  function deckCompositionSummary(rules=draft){
+    const counts=Object.values(E.deckComposition(rules));
+    const total=counts.reduce((sum,n)=>sum+n,0),faces=counts.filter(n=>n>0).length;
+    return total+' cards · '+faces+' distinct cards';
+  }
+  function renderDeckControls(){
+    return '<div class="rules-group deck-options">'+ruleSelect('deckPreset','Deck presets',DECK_PRESETS.map(([key,label])=>[key,label]).concat([['custom','Custom composition']]))+
+      '<div '+ruleRowAttributes('deckCounts','customize-deck-setting')+'><button type="button" class="customize-deck-button" data-action="customize-deck" aria-haspopup="dialog" '+(draft.presetBlocker?'disabled ':'')+ruleControlAttributes('deckCounts')+'><span><b class="rules-label">'+ruleLabel('deckCounts','Customize deck')+'</b><small>'+escapeHtml(deckCompositionSummary())+'</small></span><span aria-hidden="true">›</span></button>'+ruleIssueNote('deckCounts')+'</div></div>';
+  }
+  function deckCountCell(card,wide=false){
+    const count=deckEditorCounts[card.id]||0,joker=card.suit==='X',red=isRed(card);
+    const label=joker?E.cardName(card):rankLabel(card.rank)+suitGlyph[card.suit];
+    const index=joker?'★'+prettySuit(card):rankLabel(card.rank)+suitGlyph[card.suit];
+    return '<button type="button" class="deck-count-cell'+(red?' red-card':'')+(count===0?' is-excluded':'')+(wide?' deck-count-wide':'')+(joker?' deck-count-joker':'')+'" data-action="deck-count" data-id="'+card.id+'" data-count="'+count+'" aria-label="'+escapeHtml(label)+': '+count+' '+(count===1?'copy':'copies')+'. Tap for '+((count+1)%3)+'" aria-pressed="'+(count>0)+'"><span class="deck-cell-face" aria-hidden="true">'+index+'</span>'+
+      (joker?'<span class="deck-cell-jester" aria-hidden="true">'+jokerEmblem()+'</span>':'')+'<span class="deck-cell-count" aria-hidden="true">'+count+'×</span></button>';
+  }
+  function renderDeckCustomizer(){
+    const cards=E.allCards(draft),byId=Object.fromEntries(cards.map(card=>[card.id,card]));
+    const counts=cards.map(card=>deckEditorCounts[card.id]||0),total=counts.reduce((sum,n)=>sum+n,0);
+    const uniform=counts.every(n=>n===counts[0])?counts[0]:null,next=uniform===null?0:(uniform+1)%3;
+    return '<div class="dialog-head deck-customizer-head"><div><p class="rules-eyebrow">DECK COMPOSITION</p><h2 id="deck-customizer-title">Customize deck</h2></div><button type="button" data-action="deck-editor-cancel" class="icon-close" aria-label="Close deck customization">×</button></div>'+
+      '<div class="dialog-content deck-customizer-content"><div class="deck-customizer-toolbar"><p>Tap a card to cycle<br><b>0× → 1× → 2×</b></p><button type="button" class="deck-bulk-button" data-action="deck-count-all" aria-label="All cards: '+(uniform===null?'mixed quantities':uniform+' copies')+'. Set every card to '+next+' copies"><span>All cards</span><b>'+(uniform===null?'Mixed':uniform+'×')+'</b><small>Tap for '+next+'×</small></button></div>'+
+      '<div class="deck-count-grid" role="group" aria-label="Copies of each card">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'" aria-label="'+({S:'Spades',H:'Hearts',C:'Clubs',D:'Diamonds'})[s]+'">'+suitGlyph[s]+'</b>').join('')+
+      rankOrder.flatMap(rank=>suitOrder.map(s=>deckCountCell(byId[s+rank]))).join('')+['X1','X2'].map(id=>deckCountCell(byId[id],true)).join('')+['X3','X4','X5','X6'].map(id=>deckCountCell(byId[id])).join('')+'</div></div>'+
+      '<div class="deck-customizer-footer"><p role="status" aria-live="polite"><b>'+total+' cards</b><span>'+counts.filter(n=>n>0).length+' distinct cards</span></p><div class="dialog-actions"><button type="button" class="action-btn" data-action="deck-editor-cancel">Cancel</button><button type="button" class="action-btn primary" data-action="deck-editor-apply">Apply deck</button></div></div>';
   }
   function currentValueCard(){
     const deck=E.makeDeck(draft);
@@ -2913,7 +2965,7 @@
     const cell=(key,label,red)=>'<button type="button" class="value-card-choice'+(red?' red-card':'')+(current===key?' selected':'')+'" data-action="value-card" data-value="'+key+'" aria-pressed="'+(current===key)+'" '+(included.has(key)&&!draft.presetBlocker?'':'disabled')+'>'+label+'</button>';
     return '<div class="value-picker-scroll"><div class="value-card-grid" role="group" aria-label="Select a card for value assignment">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'">'+suitGlyph[s]+'</b>').join('')+
       rankOrder.flatMap(rank=>suitOrder.map(s=>cell(s+rank,rankLabel(rank)+suitGlyph[s],s==='H'||s==='D'))).join('')+
-      '<div class="value-joker-row">'+E.allCards(draft).filter((card,index,all)=>card.suit==='X'&&all.findIndex(other=>E.cardKey(other)===E.cardKey(card))===index).map(joker=>cell(E.cardKey(joker),escapeHtml(E.cardName(joker)),false)).join('')+'</div></div></div>';
+      '<div class="value-joker-row">'+E.allCards(draft).filter(card=>card.suit==='X').map(joker=>cell(E.cardKey(joker),escapeHtml(E.cardName(joker)),isRed(joker))).join('')+'</div></div></div>';
   }
   function renderValueEditor(){
     if(!draft.customizeCardValues)return '';
@@ -3079,7 +3131,8 @@
     const variableSweeps=draft.seepRules&&draft.seepVariant==='thirty'||(draft.sweepValue||'fixed')!=='fixed';
     const hasSums=draft.additiveCapture,sweepActive=draft.seepRules||variableSweeps||draft.sweepPoints>0;
     const bidding=ruleValue('biddingMode')!=='none';
-    const deckContent='<div class="rules-group">'+ruleSelect('deckMode','Deck size',[['40','40 (A–10)'],['52','52'],['54','54'],['custom','Custom']])+renderDeckChecklist()+ruleSelect('initialTableSize','Starting table',[0,1,2,3,4,5,6,7,8,10,12,13].map(n=>[n,n+' cards']))+
+    const deckContent=renderDeckControls();
+    const dealingContent='<div class="rules-group">'+ruleSelect('initialTableSize','Starting table',[0,1,2,3,4,5,6,7,8,10,12,13].map(n=>[n,n+' cards']))+
       ruleSelect('dealMode','Dealing method',bidding?[['bid','Seep opening bid']]:[['batch','Repeated batches'],['draw','Draw replacement'],['full','All cards at start']],bidding,bidding?'Controlled by the Bidding tab':'')+handSetting()+
       ruleSelect('remainderMode','Final deal',[['equal','Smaller equal hands'],['uneven','Unequal hands'],...(draft.dealMode==='batch'?[['strict','Full batches only'],['table','Remainder onto table']]:[])],draft.dealMode==='draw',draft.dealMode==='draw'?'Not used in draw mode':'')+
       ruleSelect('initialTableRule','Starting table restrictions',[['any','None'],['distinct-nonpoints','Distinct non-point cards'],['no-three-faces','No 3 equal face cards'],['no-three-kings','No 3 kings'],['basra','Basra · no J or 7♦'],['pasur','Pâsur · no J'],['pisti','Pişti concealed opening'],['xeri','Xeri top-card restriction'],['chineseTen','Chinese Ten opening triples'],['mainMerah','Main Merah opening triples'],['shllaat','Shlla’at opening'],['gharat','Ghârat concealed opening'],['ronda','Ronda opening'],['distinct','Distinct opening ranks']],!draft.initialTableSize)+
@@ -3132,7 +3185,8 @@
     const captureSummary=captureSummaryLabel();
     return '<div class="all-rules-heading"><h3>RULES</h3><button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button></div><div class="rules-tabbed">'+renderRuleTabs()+
       rulesPanel('players','Player Setup',playerSetupSummary(),playerSetupContent())+
-      rulesPanel('deal','Deck & dealing',draft.deckSize+' cards · '+dealLabel()+' · '+draft.initialTableSize+' on table',deckContent)+
+      rulesPanel('deck','Deck',deckCompositionSummary(),deckContent)+
+      rulesPanel('deal','Dealing',dealLabel()+' · '+draft.initialTableSize+' on table',dealingContent)+
       rulesPanel('bidding','Bidding',bidding?'Seep opening · '+(draft.seepVariant==='thirty'?'30':'100')+'-point tradition':'No opening bid',biddingContent)+
       rulesPanel('values','Card values',draft.customizeCardValues?'Individual card values':faceLabel()+' · Ace '+(ruleValue('aceMode')===1?'1':'1 or '+ruleValue('aceMode')),valuesContent)+
       rulesPanel('capture','Capturing',captureSummary,captureContent)+
@@ -3167,6 +3221,7 @@
   }
   function renderSettings(){
     if(!draft)draft=E.normalizeRules(game.rules);
+    if(deckEditorCounts)return renderDeckCustomizer();
     refreshRulesValidation();
     return '<div class="dialog-head rules-header"><div><p class="rules-eyebrow">'+escapeHtml(playerHeader())+'</p><h2>'+(settingsOrigin==='newgame'?'New Game':'Game Setup')+'</h2></div><button type="button" data-action="close" class="icon-close" aria-label="Close">×</button></div>'+
       '<div class="dialog-content variations-content unified-setup rules-content">'+renderPresetPicker()+renderDifficulty()+renderAllRules()+'</div>'+rulesFooter();
@@ -3551,6 +3606,7 @@
   }
   // All setup entry points share a single draft and scrollable dialog.
   function openSettings(origin = screen) {
+    deckEditorCounts=null;
     variationsScrollTop = 0; detailSetting = ''; settingsOrigin = origin; rulesSection=''; rulesIssuesOpen=false; labResult=null; difficultyInfoOpen=false; valueCardKey='S1';valuePickerOpen=false;deckChecklistScroll=0;
     savedVariantSource=null;clearVariantEditor();
     const difficulty = game.rules.difficulty || 'thoughtful';
@@ -3582,7 +3638,7 @@
     if (!Object.hasOwn(E.PRESETS,key) && key !== 'custom'&&!saved) return;
     if (key === draftPreset) return;
     savedVariantSource=saved?.id||null;clearVariantEditor();
-    labResult=null; rulesIssuesOpen=false;valuePickerOpen=false;deckChecklistScroll=0;
+    labResult=null; rulesIssuesOpen=false;valuePickerOpen=false;deckChecklistScroll=0;deckEditorCounts=null;
     const difficulty = draft.difficulty;
     if (draftPreset === 'custom') customDraft = {...draft};
     if (key === 'custom') {
@@ -3607,10 +3663,37 @@
     draft=E.normalizeRules(draft);
     draft.handSize=Math.max(1,Math.min(draft.handSize,handMaximum()||1));
   }
+  function applyDeckCounts(counts){
+    if(!draft||draft.presetBlocker)return;
+    draft.deckCounts=Object.fromEntries(E.allCards(draft).map(card=>[card.id,counts[card.id]||0]));
+    draft.deckMode='custom';draft.deckCards=Object.keys(draft.deckCounts).filter(id=>draft.deckCounts[id]>0);
+    fitHandSize();valuePickerOpen=false;commitDraftEdit();
+  }
+  function openDeckCustomizer(){
+    if(!draft||draft.presetBlocker)return;
+    rememberVariationsScroll();deckEditorCounts=E.deckComposition(draft);render('overlay');
+    const area=app.querySelector('.deck-customizer-content');if(area)area.scrollTop=0;
+    app.querySelector('[data-action="deck-count-all"]')?.focus({preventScroll:true});
+  }
+  function closeDeckCustomizer(apply=false){
+    if(!deckEditorCounts)return;
+    const counts=deckEditorCounts;deckEditorCounts=null;
+    if(apply)applyDeckCounts(counts);else render('overlay');
+    app.querySelector('[data-action="customize-deck"]')?.focus({preventScroll:true});
+  }
+  function cycleDeckCard(id){
+    if(!deckEditorCounts||!Object.hasOwn(deckEditorCounts,id))return;
+    deckEditorCounts={...deckEditorCounts,[id]:(deckEditorCounts[id]+1)%3};render('overlay');
+  }
+  function cycleAllDeckCards(){
+    if(!deckEditorCounts)return;
+    const values=Object.values(deckEditorCounts),uniform=values.every(n=>n===values[0])?values[0]:null;
+    const next=uniform===null?0:(uniform+1)%3;
+    deckEditorCounts=Object.fromEntries(Object.keys(deckEditorCounts).map(id=>[id,next]));render('overlay');
+  }
   function updateDeckCards(ids){
     if(!draft||draft.presetBlocker||draft.deckMode!=='custom')return;
-    const wanted=new Set(ids);draft.deckCards=E.allCards(draft).filter(c=>wanted.has(c.id)).map(c=>c.id);
-    fitHandSize();commitDraftEdit();
+    const wanted=new Set(ids);applyDeckCounts(Object.fromEntries(E.allCards(draft).map(c=>[c.id,wanted.has(c.id)?1:0])));
   }
   function updateOneDeckCard(id,checked){
     if(!E.allCards(draft).some(c=>c.id===id)||draft.deckMode!=='custom')return;
@@ -3649,6 +3732,11 @@
   }
   function updateDraftSetting(prop,value,inPlace=false){
     if(!draft||draft.presetBlocker)return;
+    if(prop==='deckPreset'){
+      if(value==='custom')return openDeckCustomizer();
+      const counts=deckPresetCounts(value);if(!counts||selectedDeckPreset()===value)return;
+      applyDeckCounts(counts);return;
+    }
     if(prop==='biddingMode'){
       if(!['none','seep'].includes(value)||value===ruleValue(prop))return;
       if(value==='seep'){
@@ -3703,7 +3791,7 @@
     if(prop==='deckMode'){
       if(!['40','52','54','custom'].includes(value)||draft.deckMode===value)return;
       if(value==='custom'&&!Array.isArray(draft.deckCards))draft.deckCards=[...new Set(E.makeDeck(draft).map(c=>c.baseId||c.id))];
-      draft.deckMode=value;fitHandSize();valuePickerOpen=false;commitDraftEdit();return;
+      draft.deckCounts=null;draft.deckMode=value;fitHandSize();valuePickerOpen=false;commitDraftEdit();return;
     }
     if(prop==='deckSize'){
       // Legacy compatibility for programmatic callers of the old editor.
@@ -3780,7 +3868,7 @@
     if(picker)picker.value='custom';
     const desc=app.querySelector('.preset-description');if(desc)desc.textContent='Your own combination of fishing-game mechanics.';
     const summary=app.querySelector('#rules-area-deal .rules-page-heading small');
-    if(summary)summary.textContent=draft.deckSize+' cards · '+dealLabel()+' · '+draft.initialTableSize+' on table';
+    if(summary)summary.textContent=dealLabel()+' · '+draft.initialTableSize+' on table';
     const buildSummary=app.querySelector('#rules-area-build .rules-page-heading small');if(buildSummary)buildSummary.textContent=buildLabel();
     const captureSummary=app.querySelector('#rules-area-capture .rules-page-heading small');if(captureSummary)captureSummary.textContent=captureSummaryLabel();
     const scoreSummary=app.querySelector('#rules-area-score .rules-page-heading small');
@@ -3834,13 +3922,12 @@
     const area=app.querySelector('.variations-content'),tabbed=app.querySelector('.rules-tabbed');
     const oldTop=area?.scrollTop||0,anchor=area&&tabbed?oldTop+tabbed.getBoundingClientRect().top-area.getBoundingClientRect().top:0;
     if(area)rulesTabScroll.set(previous,Math.max(0,oldTop-anchor));
-    const pinned=oldTop>anchor;
     rulesSection=key;detailSetting='';
     if(review)rulesIssuesOpen=false;
     render('overlay');
     const nextArea=app.querySelector('.variations-content');
     if(nextArea){
-      nextArea.scrollTop=review?Math.max(0,anchor):pinned?Math.max(0,anchor)+(rulesTabScroll.get(key)||0):oldTop;
+      nextArea.scrollTop=review?Math.max(0,anchor):oldTop;
       variationsScrollTop=nextArea.scrollTop;
     }
     app.querySelector('#rules-tab-'+key)?.focus({preventScroll:true});
@@ -3982,6 +4069,14 @@
     if (action === 'confirm-exit') { exitGameToMenu(); return; }
     if (action === 'resume-game') { screen='game'; modal=''; sound('tap'); if(game.turn!==0 && game.phase==='playing') botTurn(); else {if(game.phase!=='playing')modal='round';render();} return; }
     if (action === 'setup-new-game') { sound('tap'); return openSettings('newgame'); }
+    if(modal==='settings'&&action==='customize-deck')return openDeckCustomizer();
+    if(modal==='settings'&&deckEditorCounts){
+      if(action==='deck-editor-cancel'||action==='close')return closeDeckCustomizer();
+      if(action==='deck-editor-apply')return closeDeckCustomizer(true);
+      if(action==='deck-count')return cycleDeckCard(node.dataset.id);
+      if(action==='deck-count-all')return cycleAllDeckCards();
+      return;
+    }
     if(modal==='settings'&&action==='save-variant-as')return beginVariantEditor('new');
     if(modal==='settings'&&action==='update-saved-variant')return beginVariantEditor('update');
     if(modal==='settings'&&action==='cancel-variant-save'){clearVariantEditor();render('overlay');return;}
@@ -4128,6 +4223,7 @@
       if(next!==null){ev.preventDefault();selectRulesTab(keys[next]);return;}
     }
     if (ev.key === 'Escape' && modal) {
+      if(modal==='settings'&&deckEditorCounts){ev.preventDefault();return closeDeckCustomizer();}
       if(modal==='soundboard')return closeSoundboard();
       if (modal === 'exit-confirm') { cancelExit(); return; }
       modal = ''; render('overlay'); applyPendingUpdate(); if(screen==='game'&&!busy&&game.phase==='playing'&&game.turn!==0){toast='';botTurn();} return;

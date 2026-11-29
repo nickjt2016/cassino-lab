@@ -29,7 +29,7 @@ test('Card-point defaults retain published profile totals and do not alter captu
   const expected={classic:7,spade:21,scopa:1,cicera:3};
   for(const [preset,total] of Object.entries(expected)){
     const rules=E.rulesFor(preset),points=E.initialCardPoints(rules);
-    assert.equal(Object.keys(points).length,53);
+    assert.equal(Object.keys(points).length,58);
     assert.equal(E.makeDeck(rules).reduce((sum,c)=>sum+points[E.cardKey(c)],0),total,preset);
     const customized=E.rulesFor(preset,{customizeCardPoints:true});
     assert.deepEqual(customized.cardPointOverrides,points);

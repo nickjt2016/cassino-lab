@@ -218,7 +218,7 @@ test('Secured claims preserve earned suit thresholds and reject provisional Prim
  const p=position('scopa',{rules:{claimRule:'cassino',winningScore:2},hands:[['S3'],['H3']],piles:[['S7','H7','D7','C7'],[]]});assert.equal(E.lockedClaimPoints(p)[0].prime,1);assert.equal(E.claimStatus(p,0).ok,true);
 });
 test('Zwicker help and category labels distinguish all three scoring jokers',()=>{
- const rules=E.rulesFor('zwicker'),help=JSON.stringify(E.scoreHelp(rules)),categories=JSON.stringify(E.scoreCategories(rules));for(const title of ['Small Joker (15)','Middle Joker (20)','Large Joker (25)']){assert.ok(help.includes(title));assert.ok(categories.includes(title));}
+ const rules=E.rulesFor('zwicker'),help=JSON.stringify(E.scoreHelp(rules)),categories=JSON.stringify(E.scoreCategories(rules));for(const title of ['Black Joker (15)','Red Joker (20)','Spade Joker (25)']){assert.ok(help.includes(title));assert.ok(categories.includes(title));}
 });
 test('Setup activation preserves every playable preset including Seep Thirty dynamic final-sweep exclusions',()=>{
  const rows=E.PRESET_CATALOG.filter(row=>row.status==='playable');for(const row of rows){const active=E.activeRules(E.rulesFor(row.id)),validation=E.validateRules(active);assert.equal(validation.playable,true,row.id+': '+validation.errors.join(' '));}

@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const E=require('../src/engine.js'),source=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
 const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)+from.length));
-const tabKeys=['players','deal','bidding','values','capture','build','turn','score','lab','troubleshooting'];
+const tabKeys=['players','deck','deal','bidding','values','capture','build','turn','score','lab','troubleshooting'];
 function harness(){
   const markup=section('  const SETTING_INFO = {','  function renderMenu()');
   const state=section('  function openSettings(',"  app.addEventListener('change'");
@@ -62,8 +62,8 @@ test('Each category displays one linked active panel and switching preserves edi
 
 test('Italian face values flag the actual value and deck controls on both tabs and clear on repair',()=>{
   const h=harness();h.set('faceMode','italian');let html=h.html();
-  assertTabsWarn(html,['deal','values']);
-  for(const key of ['faceMode','customizeCardValues','deckMode'])assertFieldWarning(html,key);
+  assertTabsWarn(html,['deck','values']);
+  for(const key of ['faceMode','customizeCardValues','deckPreset','deckCounts'])assertFieldWarning(html,key);
   assert.equal(blocked(html),true);assert.match(row(html,'faceMode'),/Italian face values require removing 8/);
   h.set('faceMode','royal');html=h.html();assertTabsWarn(html,[]);assert.equal(blocked(html),false);
   assert.doesNotMatch(row(html,'faceMode'),/aria-invalid|rule-conflict-icon|rule-conflict-message/);
@@ -80,10 +80,10 @@ test('Complementary captures flag Capturing and Building even while another pane
   h.set('builds',false);html=h.html();assertTabsWarn(html,[]);assert.equal(blocked(html),false);
 });
 
-test('Starting-hand conflicts mark Player Setup and Deck & dealing, then clear when enough cards remain',()=>{
+test('Starting-hand conflicts mark Player Setup, Deck and Dealing, then clear when enough cards remain',()=>{
   const h=harness();h.set('handSize',26);let html=h.html();
-  assertTabsWarn(html,['players','deal']);assert.equal(blocked(html),true);
-  for(const key of ['playerCount','deckMode','handSize','initialTableSize','dealMode'])assertFieldWarning(html,key);
+  assertTabsWarn(html,['players','deck','deal']);assert.equal(blocked(html),true);
+  for(const key of ['playerCount','deckPreset','deckCounts','handSize','initialTableSize','dealMode'])assertFieldWarning(html,key);
   assert.match(row(html,'handSize'),/Not enough cards for all starting hands/);
   h.set('handSize',24);html=h.html();assertTabsWarn(html,[]);assert.equal(blocked(html),false);
 });
@@ -113,13 +113,15 @@ test('Seep conflicts mark aliased ace and independent-build controls, plus the b
 
 test('Tabs do not duplicate rule controls or DOM IDs, including custom editors',()=>{
   const h=harness();h.set('customizeCardValues',true);h.set('customizeCardPoints',true);h.set('buildRange','custom');
-  for(const key of ['players','values','score','build']){
+  for(const key of ['players','deck','deal','values','score','build']){
     h.tab(key);const html=h.html();
     const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(match=>match[1]);
     assert.equal(ids.length,new Set(ids).size,'IDs remain unique on '+key);
-    for(const setting of ['preset','playerCount','handSize','initialTableSize','deckMode','faceMode','aceMode','captureRule','directCapture','builds','buildObligation','scoreMode','winningScore','customizeCardValues','customizeCardPoints']){
+    for(const setting of ['preset','playerCount','handSize','initialTableSize','deckPreset','faceMode','aceMode','captureRule','directCapture','builds','buildObligation','scoreMode','winningScore','customizeCardValues','customizeCardPoints']){
       assert.equal((html.match(new RegExp('data-setting="'+setting+'"','g'))||[]).length,1,setting+' rendered once');
     }
+    assert.equal((html.match(/data-action="customize-deck"/g)||[]).length,1,'One custom composition entry point');
+    assert.doesNotMatch(html,/data-setting="(?:deckMode|deckCards|deckSize|packCount|jokerSet|jokerCount)"/,'Legacy deck fields do not introduce competing controls');
   }
 });
 
@@ -136,7 +138,7 @@ test('Combined-hand and exposed-pile conflicts highlight both new options and th
 
 test('Every new mechanic has a real control in its declared category, and named unusual values remain selected',()=>{
   const h=harness();h.set('matchLengthMode','rounds');const html=h.html();
-  const consolidated={rankCaptureCount:['capture','rankCapturePolicy'],allMatchingFaces:['capture','rankCapturePolicy'],handCardsPerTurn:['capture','multiHandCapture'],dealsPerPlayer:['score','matchLengthCount'],seepVariant:['bidding','seepVariant']};
+  const consolidated={rankCaptureCount:['capture','rankCapturePolicy'],allMatchingFaces:['capture','rankCapturePolicy'],handCardsPerTurn:['capture','multiHandCapture'],dealsPerPlayer:['score','matchLengthCount'],seepVariant:['bidding','seepVariant'],packCount:['deck','deckPreset'],jokerSet:['deck','deckPreset']};
   for(const option of [...(E.BUILDING_RULE_OPTIONS||[]),...(E.CAPTURE_RULE_OPTIONS||[]),...(E.PROFILE_RULE_OPTIONS||[])]){
     if(option.key==='scoreProfile')continue;
     const [category,key]=consolidated[option.key]||[option.tab,option.key];
@@ -145,8 +147,12 @@ test('Every new mechanic has a real control in its declared category, and named 
   }
   h.choose('zwicker');let chosen=h.html();
   assert.match(row(chosen,'faceMode'),/<option value="zwicker" selected/);
-  assert.match(row(chosen,'jokerSet'),/<option value="zwicker" selected/);
+  assert.match(row(chosen,'deckPreset'),/<option value="55" selected/);
+  assert.equal(h.rules().jokerSet,'zwicker','The named joker values remain part of the preset rules');
+  assert.equal(E.makeDeck(h.rules()).length,55);
   h.choose('mulle');chosen=h.html();
+  assert.match(row(chosen,'deckPreset'),/<option value="104" selected/);
+  assert.equal(E.makeDeck(h.rules()).length,104);
   assert.match(row(chosen,'initialTableSize'),/<option value="5" selected/);
 });
 

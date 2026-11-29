@@ -6,7 +6,17 @@ A single-player browser card game based on classic **Cassino**, designed as the 
 
 Once GitHub Pages is enabled, open **https://nickjt2016.github.io/cassino-lab/** on Android, desktop, or another modern browser. This is a hosted browser app: updates to `index.html` will be published at the same URL.
 
-Current release: **v0.12.1**. Choose from 83 playable, source-specific fishing-game profiles against CPUs, or configure the shared mechanics in Custom rules. The editor has ten category tabs, red conflict markers, remembered last-played variations, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu.
+Current release: **v0.12.2**. Choose from 83 playable, source-specific fishing-game profiles against CPUs, or configure the shared mechanics in Custom rules. The editor has eleven scrolling category tabs, a card-by-card deck editor, red conflict markers, remembered last-played variations, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu.
+
+## v0.12.2 — deck presets and individual card quantities
+
+**Deck** and **Dealing** are separate setup tabs. Category tabs scroll with the menu. **Deck presets** replaces the competing deck-size, pack-copy and joker-identity controls. Its seven compositions cover standard 52/54-card packs, both 40-card packs, the three-joker 55-card pack, and doubled 104/108-card packs. Selecting a composition preserves the other gameplay and scoring settings.
+
+**Customize deck** opens a separate window initialized from the selected composition. Every one of the 52 standard cards and six joker identities can have zero, one or two copies. The four suit columns run A–K; Black and Red Joker span two columns each below them, followed by the four suited jokers. Tapping a card cycles its count, and the top bulk control sets all cards to zero, one or two copies. Excluded cards are grey. Cancel discards staged edits; Apply deck retains the parent tab and scroll position. Saved variants and resumed games preserve mixed copy counts.
+
+Jokers use a five-point star corner index and a solid jester-hat emblem based on the supplied reference. Black and Red Joker have no suit; the four suited jokers include their suit and matching ink color. Color-based arithmetic and scoring follow that ink color. Each identity can receive its own card-value and scoring-point assignments. Existing shared-Joker assignments continue to load, and Zwicker retains its established joker values and scoring.
+
+Release verification: **592 automated tests passed**, plus **19 browser checks at each of five viewport sizes** (320×568, 360×640, 390×844, 844×390 and 1280×800). Checks cover the exact 58-cell layout, all preset compositions, per-card and bulk cycles, focus and scroll stability, staged edits, saved variants, validation and card conservation. An exact compatibility fingerprint verifies all 83 existing playable presets' ordered decks, values, points and seeded openings.
 
 ## v0.12.1 — stable menus and clearer rule controls
 
