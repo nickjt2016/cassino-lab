@@ -6,7 +6,21 @@ A single-player browser card game based on classic **Cassino**, designed as the 
 
 Once GitHub Pages is enabled, open **https://nickjt2016.github.io/cassino-lab/** on Android, desktop, or another modern browser. This is a hosted browser app: updates to `index.html` will be published at the same URL.
 
-Current release: **v0.12.2**. Choose from 83 playable, source-specific fishing-game profiles against CPUs, or configure the shared mechanics in Custom rules. The editor has eleven scrolling category tabs, a card-by-card deck editor, red conflict markers, remembered last-played variations, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu.
+Current release: **v0.13.0**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
+
+## v0.13.0 — searchable presets and opening sequences
+
+**Game preset** is one alphabetical, type-to-search list. Its player-count filter matches any checked count from 2 through 6 without changing the game settings. Labels show the counts supported by that exact ruleset, including nonconsecutive counts. Selecting a preset loads its minimum supported player count; Player Setup offers its other eligible counts. Rules that change with player count or team arrangement have separate entries. Saved variants appear in the same list. Difficulty now lives in Player Setup.
+
+**Dealing** separates the **Opening sequence** from **Hand replenishment during play**. Opening steps can deal cards, take an opening bid, reveal table cards, allow one opening turn, and begin normal play. Steps can be edited, reordered and deleted; Begin normal play remains last. A deal can use fixed player/table quantities, fix the table and split the remaining stock, fix hands and put the rest on the table, or split the available stock among selected players. Indivisible shares can stay in stock, go to the table, or give players unequal hands. Later fixed deals can add cards or complete a cumulative opening allotment, counting cards already played.
+
+Each deal also controls recipients, table visibility, specified card identities, and card requirements. Requirements can replace cards, transfer them to a player, set them aside, or restart the opening. The engine checks actual card conservation and recomputes allocations at every step. Seep's bid and single opening turn execute through the sequence model when customized. Basra, Pâsur, Žandari and fixed-diamond openings also have editable decompositions. Specialized openings involving choices, declarations, stock disclosure or other additional actions retain their established procedures and explain them in the editor.
+
+Replenishment independently chooses empty-hand batches, refilling after each player's turn, or no further dealing, with its own quantity and final-batch policy. Existing named schedules and special turn protocols remain available. Editing a refill does not rewrite the initial deal. The seven deck compositions are ordered **40, 40, 52, 54, 55, 104, 108** with explicit labels for ranks, jokers and doubled packs.
+
+Opening sequences and refill settings survive saved variants, resume and undo. Concealed cards remain hidden from other players and CPU sampling. A conditional opening that cannot be completed reports its reason while retaining the previous match and setup. See [opening and replenishment notes](docs/dealing-sequences.md) and [preset eligibility decisions](docs/preset-player-variants.md).
+
+Release verification: **636 automated tests passed**, with zero failures or skips, plus **23 browser checks at each of three viewport sizes** (320×568, 390×844 and 1280×800). The browser checks cover search and keyboard focus, independent count filters, sequence editing, allocation controls, saved variants, card compositions and layout. Engine regressions cover all existing playable profiles, count-specific catalog rules, opening conservation, concealed information, bids, cumulative allotments, declaration constraints and independent refill schedules.
 
 ## v0.12.2 — deck presets and individual card quantities
 

@@ -1,9 +1,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+globalThis.FishingPresetOptions=require('../src/preset-options.js');
 const E=require('../src/engine.js'),app=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
 function harness(){
  const markup=app.slice(app.indexOf('  const SETTING_INFO = {'),app.indexOf('  function renderMenu()'));
  const state=app.slice(app.indexOf('  function openSettings('),app.indexOf("  app.addEventListener('change'"));
- return new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,set:updateDraftSetting,cycle:cycleTeamMode,choose:selectVariation,html:renderSettings,rules:()=>({...draft}),effective:effectiveDraftRules,teams:playerTeamOptions,diagram:seatingDiagram,maximum:handMaximum,help:key=>{detailSetting=key;},summary:playerSetupSummary};")(E);
+ return new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,set:updateDraftSetting,cycle:cycleTeamMode,choose:selectVariation,html:renderSettings,rules:()=>({...draft}),effective:effectiveDraftRules,teams:playerTeamOptions,diagram:seatingDiagram,maximum:handMaximum,help:key=>{detailSetting=key;},summary:playerSetupSummary};")(E);
 }
 test('Team options follow the exact requested player counts',()=>{
  assert.deepEqual(E.teamModesFor(2),['freeForAll']);
@@ -19,15 +20,16 @@ test('Team assignment alternates seats and always puts human on team zero',()=>{
  assert.deepEqual(E.seatAssignments(3,'freeForAll').map(s=>s.team),[null,null,null]);
  for(let n=2;n<=6;n++)for(const mode of E.teamModesFor(n))assert.equal(E.seatAssignments(n,mode).filter(s=>s.human)[0].seat,0);
 });
-test('Setup appears before dealing; seats, cycle button and hand limit follow the selected count',()=>{
+test('Player Setup exposes eligible counts; Custom seats and team choices follow every count',()=>{
  const h=harness();h.open('newgame');
  let html=h.html();assert.ok(html.indexOf('id="rules-area-players"')<html.indexOf('id="rules-area-deal"'));
- assert.match(html,/data-setting="playerCount" min="2" max="6" step="1" value="2"/);
+ const eligible=html.match(/<select[^>]*data-setting="playerCount"[^>]*>([\s\S]*?)<\/select>/)[1];
+ assert.deepEqual([...eligible.matchAll(/value="(\d)"/g)].map(m=>Number(m[1])),[2,3,4]);h.choose('custom');
  for(let n=2;n<=6;n++){
    h.set('playerCount',n);html=h.html();
    assert.equal((html.match(/data-seat="/g)||[]).length,n);
    assert.match(html,/data-seat="0" data-team="none" data-seat-x="160\.00" data-seat-y="190\.00"/);
-   assert.match(html,new RegExp('data-setting="handSize" min="1" max="'+Math.floor(52/n)+'"'));
+   assert.equal(h.maximum(),Math.floor(52/n));
    const control=html.match(/<button[^>]*id="rule-teamMode"[\s\S]*?<\/button>/)[0];
    assert.match(control,/data-action="cycle-team-mode"/);
    assert.equal(/\bdisabled\b/.test(control),n!==4&&n!==6);
@@ -36,12 +38,12 @@ test('Setup appears before dealing; seats, cycle button and hand limit follow th
  }
  h.set('teamMode','pairs');html=h.html();assert.match(html,/data-seat="3" data-team="0"/);assert.doesNotMatch(html,/setup-seat-legend|>Team 3</);
  h.set('teamMode','triples');html=h.html();assert.match(html,/data-seat="2" data-team="0"/);assert.doesNotMatch(html,/Team 3/);
- h.set('playerCount',5);assert.equal(h.rules().teamMode,'freeForAll');
+ h.set('playerCount',5);assert.equal(h.rules().teamMode,'triples');assert.equal(E.validateRules(h.effective()).playable,false);h.cycle();assert.equal(h.rules().teamMode,'freeForAll');
  h.set('playerCount',4);h.set('teamMode','pairs');h.set('playerCount',6);assert.equal(h.rules().teamMode,'pairs');
 });
-test('Player count clamps hand-size preferences and validator uses actual seats',()=>{
+test('Player-count changes preserve impossible preferences for explicit review and use actual seats',()=>{
  const h=harness();h.open('newgame');h.set('handSize',25);h.set('playerCount',6);
- assert.equal(h.maximum(),8);assert.equal(h.rules().handSize,8);
+ assert.equal(h.maximum(),8);assert.equal(h.rules().handSize,25);assert.equal(E.validateRules(h.effective()).playable,false);
  assert.equal(E.validateRules(E.rulesFor('classic',{playerCount:3,handSize:16})).errors.length,0);
  assert.ok(E.validateRules(E.rulesFor('classic',{playerCount:5,handSize:10})).errors.some(s=>/starting hands/.test(s)));
  assert.ok(E.validateRules(E.rulesFor('classic',{playerCount:5,teamMode:'pairs'})).errors.some(s=>/team arrangement/.test(s)));
@@ -60,10 +62,10 @@ test('Legacy partnerships migrate; every competitive arrangement is playable',()
  assert.match(h.html(),/<button[^>]*id="rule-teamMode"[^>]*disabled[^>]*><span>1 vs\. 1<\/span>/);
  h.set('playerCount',4);h.set('teamMode','pairs');assert.equal(h.rules().teamMode,'pairs');
  assert.doesNotMatch(h.html(),/data-action="apply-settings"[^>]*disabled/);
- h.set('playerCount',2);assert.equal(h.rules().teamMode,'freeForAll');
+ h.set('playerCount',2);assert.equal(h.rules().teamMode,'pairs');assert.equal(E.validateRules(h.effective()).playable,false);h.cycle();assert.equal(h.rules().teamMode,'freeForAll');
 });
-test('A slider input handler updates preview before the change commits the new draft',()=>{
- assert.match(app,/target\?\.dataset\?\.setting==='playerCount'/);
+test('Count selects commit their value while only legacy range inputs get transient previews',()=>{
+ assert.match(app,/target\?\.dataset\?\.setting==='playerCount'\s*&&\s*target.type==='range'/);
  assert.match(app,/diagram\.innerHTML=seatingDiagram\(preview\)/);
  assert.match(app,/if\(prop==='playerCount'\)/);
 });
@@ -120,7 +122,8 @@ test('Arrangement labels and information match the selected player count',()=>{
  }
  h.set('teamMode','pairs');assert.equal(h.summary(),'6 players · 2 vs. 2 vs. 2');
  h.set('playerCount',4);assert.equal(h.summary(),'4 players · 2 vs. 2');
- h.set('playerCount',2);assert.equal(h.summary(),'2 players · 1 vs. 1');
+ h.set('playerCount',2);assert.match(h.summary(),/Choose a team arrangement/);
+ const repair=h.html().match(/<button[^>]*id="rule-teamMode"[^>]*>/)[0];assert.doesNotMatch(repair,/disabled/);h.cycle();assert.equal(h.summary(),'2 players · 1 vs. 1');
 });
 
 test('Team cycle wraps, preserves color assignments, and is fixed for 2, 3 and 5 players',()=>{

@@ -8,7 +8,7 @@ test('Published HTML contains exactly the tested engine, UI and styles', () => {
   const styles = html.match(/<style>([\s\S]*?)<\/style>/)[1];
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
   assert.equal(styles, read('src/styles.css') + '\n' + read('src/compact.css') + '\n');
-  assert.deepEqual(scripts, [read('src/engine.js') + '\n', read('src/app.js') + '\n']);
+  assert.deepEqual(scripts, [read('src/engine.js') + '\n', read('src/preset-options.js') + '\n', read('src/app.js') + '\n']);
 });
 test('Release versions match', () => {
   const version = require('../package.json').version;

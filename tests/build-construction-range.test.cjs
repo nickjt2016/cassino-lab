@@ -1,10 +1,11 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+globalThis.FishingPresetOptions=require('../src/preset-options.js');
 const E=require('../src/engine.js'),app=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
 const card=id=>E.allCards().find(c=>c.id===id);
 function harness(){
  const markup=app.slice(app.indexOf('  const SETTING_INFO = {'),app.indexOf('  function renderMenu()'));
  const state=app.slice(app.indexOf('  function openSettings('),app.indexOf("  app.addEventListener('change'"));
- return new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,set:updateDraftSetting,html:renderSettings,info:k=>{detailSetting=k;},rules:()=>({...draft}),effective:effectiveDraftRules,deck:updateDeckCards};")(E);
+ return new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,set:updateDraftSetting,html:renderSettings,info:k=>{detailSetting=k;},rules:()=>({...draft}),effective:effectiveDraftRules,deck:updateDeckCards};")(E);
 }
 test('Construction switches share one group, remain visible and disable with the master switch',()=>{
  const h=harness();h.open('newgame');const labels=['Allow building','Allow additive building','Allow subtractive building','Allow multi builds','Allow single hand-card builds','Allowed build values'];

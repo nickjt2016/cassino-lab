@@ -1,4 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+globalThis.FishingPresetOptions=require('../src/preset-options.js');
 const E=require('../src/engine.js'),app=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
 const card=id=>E.allCards().find(c=>c.id===id);
 function fixture(o,hand,table){const s=E.newMatch(E.rulesFor('classic',o));s.turn=0;s.players[0].hand=hand.map(card);s.table=table.map(([id,c])=>({id,type:'loose',card:card(c)}));return s;}
@@ -35,7 +36,7 @@ test('Signed and color arithmetic complete seeded deals with conserved cards',()
 test('Scoring help shows only the active system, before sweep controls',()=>{
  const markup=app.slice(app.indexOf('  const SETTING_INFO = {'),app.indexOf('  function renderMenu()'));
  const state=app.slice(app.indexOf('  function openSettings('),app.indexOf("  app.addEventListener('change'"));
- const h=new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,set:updateDraftSetting,html:renderSettings,info:k=>{detailSetting=k;},effective:effectiveDraftRules};")(E);
+ const h=new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,set:updateDraftSetting,html:renderSettings,info:k=>{detailSetting=k;},effective:effectiveDraftRules};")(E);
  h.open('newgame');h.info('scoreMode');let html=h.html();
  assert.ok(html.indexOf('data-setting="scoreMode"')<html.indexOf('data-setting="sweepPoints"'));
  assert.match(html,/<p><b>Most cards<\/b> — 3 points<\/p>/);assert.doesNotMatch(html,/<p><b>Primiera<\/b>/);

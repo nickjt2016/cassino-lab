@@ -1,4 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+globalThis.FishingPresetOptions=require('../src/preset-options.js');
 const E=require('../src/engine.js'),app=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
 const card=id=>E.allCards().find(c=>c.id===id);
 function harness(){
@@ -29,10 +30,10 @@ test('Compatibility accounts for reserved table cards and custom deck restrictio
  assert.equal(E.validateRules(E.rulesFor('classic',{deckMode:'custom',deckCards:['S1','H1','D1','C1','S2','H2'],handSize:1,initialTableRule:'distinct-nonpoints'})).playable,false);
  assert.equal(E.validateRules(E.rulesFor('classic',{customizeCardValues:true,cardValueOverrides:{S1:[31]}})).playable,false);
 });
-test('Explicit deck composition, dynamic slider and independent joker values use the actual draft',()=>{
- const h=harness();h.open('newgame');assert.match(h.html(),/max="26" step="1"/);
- h.set('deckPreset','40-numbers');assert.match(h.html(),/max="20" step="1"/);
- h.set('deckPreset','54');assert.match(h.html(),/max="27" step="1"/);
+test('Explicit deck composition, direct deal quantities and independent joker values use the actual draft',()=>{
+ const h=harness();h.open('newgame');assert.match(h.html(),/data-field="hand"[^>]*type="number"[^>]*max="52"/);
+ h.set('deckPreset','40-numbers');assert.match(h.html(),/data-field="hand"[^>]*type="number"[^>]*max="40"/);
+ h.set('deckPreset','54');assert.match(h.html(),/data-field="hand"[^>]*type="number"[^>]*max="54"/);
  h.set('deckPreset','custom');assert.equal((h.html().match(/data-action="deck-count"/g)||[]).length,58);
  h.cycleAll();for(const id of ['S1','H1','D1','C1','S2','H2','D2','C2','X1','X2'])h.cycleCard(id);
  assert.equal(h.rules().deckSize,54,'Editing the composition does not change the draft until Apply');
@@ -56,8 +57,9 @@ test('Difficulty descriptions are info-only and multi-option help uses separate 
  const h=harness();h.open('newgame');
  assert.ok(!h.html().includes(E.DIFFICULTY_INFO[1][2]));h.difficultyInfo();
  for(const [,title,desc] of E.DIFFICULTY_INFO){assert.ok(h.html().includes(title));assert.ok(h.html().includes(desc));}
- h.info('remainderMode');assert.match(h.html(),/<p><b>Smaller equal hands<\/b>/);assert.match(h.html(),/<p><b>Unequal hands<\/b>/);assert.match(h.html(),/<p><b>Full batches only<\/b>/);
- h.info('initialTableRule');assert.match(h.html(),/<p><b>No 3 kings<\/b>/);
+ const final=h.html().match(/<select[^>]*data-setting="replenishmentField" data-field="final"[^>]*>([\s\S]*?)<\/select>/)[1];
+ assert.match(final,/>Smaller equal hands<\/option>/);assert.match(final,/>Unequal hands<\/option>/);assert.match(final,/>Full batches only<\/option>/);
+ h.choose('cirulla');h.info('initialTableRule');assert.match(h.html(),/<p><b>No 3 kings<\/b>/);
  h.info('independentBuilds');assert.match(h.html(),/Two separate 8-builds count as two/);
 });
 

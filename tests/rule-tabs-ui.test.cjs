@@ -1,7 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+globalThis.FishingPresetOptions=require('../src/preset-options.js');
 const E=require('../src/engine.js'),source=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
 const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)+from.length));
-const tabKeys=['players','deck','deal','bidding','values','capture','build','turn','score','lab','troubleshooting'];
+const tabKeys=['players','deck','deal','values','capture','build','turn','score','lab','troubleshooting'];
 function harness(){
   const markup=section('  const SETTING_INFO = {','  function renderMenu()');
   const state=section('  function openSettings(',"  app.addEventListener('change'");
@@ -83,8 +84,8 @@ test('Complementary captures flag Capturing and Building even while another pane
 test('Starting-hand conflicts mark Player Setup, Deck and Dealing, then clear when enough cards remain',()=>{
   const h=harness();h.set('handSize',26);let html=h.html();
   assertTabsWarn(html,['players','deck','deal']);assert.equal(blocked(html),true);
-  for(const key of ['playerCount','deckPreset','deckCounts','handSize','initialTableSize','dealMode'])assertFieldWarning(html,key);
-  assert.match(row(html,'handSize'),/Not enough cards for all starting hands/);
+  for(const key of ['playerCount','deckPreset','deckCounts','openingSequence','replenishment'])assertFieldWarning(html,key);
+  assert.match(row(html,'openingSequence'),/Not enough cards for all starting hands/);
   h.set('handSize',24);html=h.html();assertTabsWarn(html,[]);assert.equal(blocked(html),false);
 });
 
@@ -104,11 +105,11 @@ test('Advisory build obligations still warn in red but permit starting a game',(
   h.set('buildObligation',true);html=h.html();assertTabsWarn(html,[]);assert.equal(blocked(html),false);
 });
 
-test('Seep conflicts mark aliased ace and independent-build controls, plus the bidding control',()=>{
+test('Seep conflicts mark aliased ace and independent-build controls, plus the opening sequence',()=>{
   const h=harness();h.choose('seep');h.set('aceMode',14);h.set('independentBuilds','1');const html=h.html();
-  assertFieldWarning(html,'aceMode');assertFieldWarning(html,'independentBuilds');assertFieldWarning(html,'biddingMode');
+  assertFieldWarning(html,'aceMode');assertFieldWarning(html,'independentBuilds');assertFieldWarning(html,'openingSequence');
   assert.equal(blocked(html),true);
-  for(const key of ['values','build','bidding'])assert.ok(warnedTabs(html).includes(key));
+  for(const key of ['values','build','deal'])assert.ok(warnedTabs(html).includes(key));
 });
 
 test('Tabs do not duplicate rule controls or DOM IDs, including custom editors',()=>{
@@ -117,7 +118,7 @@ test('Tabs do not duplicate rule controls or DOM IDs, including custom editors',
     h.tab(key);const html=h.html();
     const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(match=>match[1]);
     assert.equal(ids.length,new Set(ids).size,'IDs remain unique on '+key);
-    for(const setting of ['preset','playerCount','handSize','initialTableSize','deckPreset','faceMode','aceMode','captureRule','directCapture','builds','buildObligation','scoreMode','winningScore','customizeCardValues','customizeCardPoints']){
+    for(const setting of ['preset','playerCount','deckPreset','faceMode','aceMode','captureRule','directCapture','builds','buildObligation','scoreMode','winningScore','customizeCardValues','customizeCardPoints']){
       assert.equal((html.match(new RegExp('data-setting="'+setting+'"','g'))||[]).length,1,setting+' rendered once');
     }
     assert.equal((html.match(/data-action="customize-deck"/g)||[]).length,1,'One custom composition entry point');
@@ -138,9 +139,9 @@ test('Combined-hand and exposed-pile conflicts highlight both new options and th
 
 test('Every new mechanic has a real control in its declared category, and named unusual values remain selected',()=>{
   const h=harness();h.set('matchLengthMode','rounds');const html=h.html();
-  const consolidated={rankCaptureCount:['capture','rankCapturePolicy'],allMatchingFaces:['capture','rankCapturePolicy'],handCardsPerTurn:['capture','multiHandCapture'],dealsPerPlayer:['score','matchLengthCount'],seepVariant:['bidding','seepVariant'],packCount:['deck','deckPreset'],jokerSet:['deck','deckPreset']};
+  const consolidated={rankCaptureCount:['capture','rankCapturePolicy'],allMatchingFaces:['capture','rankCapturePolicy'],handCardsPerTurn:['capture','multiHandCapture'],dealsPerPlayer:['score','matchLengthCount'],seepVariant:['score','seepVariant'],packCount:['deck','deckPreset'],jokerSet:['deck','deckPreset']};
   for(const option of [...(E.BUILDING_RULE_OPTIONS||[]),...(E.CAPTURE_RULE_OPTIONS||[]),...(E.PROFILE_RULE_OPTIONS||[])]){
-    if(option.key==='scoreProfile')continue;
+    if(['scoreProfile','dealSchedule','profileOpening'].includes(option.key))continue;
     const [category,key]=consolidated[option.key]||[option.tab,option.key];
     const panel=element(html,'section','id','rules-area-'+category);
     assert.match(panel,new RegExp('data-setting="'+key+'"'),option.key+' is editable through '+key+' in '+category);
@@ -153,7 +154,8 @@ test('Every new mechanic has a real control in its declared category, and named 
   h.choose('mulle');chosen=h.html();
   assert.match(row(chosen,'deckPreset'),/<option value="104" selected/);
   assert.equal(E.makeDeck(h.rules()).length,104);
-  assert.match(row(chosen,'initialTableSize'),/<option value="5" selected/);
+  assert.match(row(chosen,'openingSequence'),/data-field="table"[^>]*value="5"/);
+  assert.match(row(html,'replenishment'),/data-field="schedule"/);
 });
 
 

@@ -1,4 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+globalThis.FishingPresetOptions=require('../src/preset-options.js');
 const E=require('../src/engine.js'),source=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
 function section(from,to){
   const start=source.indexOf(from),end=source.indexOf(to,start+from.length);
@@ -21,7 +22,7 @@ function harness(nodes=new Map()){
     return {open:openSettings,choose:selectVariation,set:updateDraftSetting,value:ruleValue,tab:selectRulesTab,
       html:renderSettings,menu:renderMenu,menuTab:key=>{modal='menu';selectMenuTab(key);},
       rules:()=>JSON.parse(JSON.stringify(draft)),effective:effectiveDraftRules,renders:()=>renderCount,
-      inject:values=>{Object.assign(draft,values);refreshRulesValidation();}};
+      openingAction:(action,data={})=>openingEditorAction(action,{dataset:data}),steps:()=>openingSteps(),inject:values=>{Object.assign(draft,values);refreshRulesValidation();}};
   `)(E,nodes);
   h.open('newgame');return h;
 }
@@ -41,42 +42,39 @@ const inputTag=(html,key)=>html.match(new RegExp('<input\\b[^>]*data-setting="'+
 const isDisabled=html=>/\bdisabled\b/.test(html.slice(0,html.indexOf('>')+1));
 const cpuCount=html=>(html.match(/data-action="toggle-cpu-playtest"/g)||[]).length;
 
-test('Bidding has one protocol selector and one Seep-tradition selector, separate from ordinary dealing',()=>{
-  const h=harness(),html=h.html(),bidding=panel(html,'bidding'),deal=panel(html,'deal');
-  assert.deepEqual(options(control(bidding,'biddingMode')),['none','seep']);
-  assert.deepEqual(options(control(deal,'dealMode')),['batch','draw','full']);
-  assert.equal(selected(control(bidding,'biddingMode')),'none');
-  assert.match(bidding,/data-setting="seepVariant"/);
-  assert.doesNotMatch(panel(html,'score'),/data-setting="seepVariant"/);
-  assert.equal((html.match(/data-setting="biddingMode"/g)||[]).length,1);
+test('Bidding belongs to sequence steps; Seep scoring tradition is exposed only under Scoring',()=>{
+  const h=harness(),html=h.html(),deal=panel(html,'deal'),score=panel(html,'score');
+  assert.doesNotMatch(html,/rules-area-bidding|data-setting="biddingMode"/);
+  assert.match(deal,/data-action="opening-add" data-value="bid"/);
+  assert.deepEqual(options(control(score,'seepVariant')),['hundred','thirty']);
   assert.equal((html.match(/data-setting="seepVariant"/g)||[]).length,1);
-  assert.equal(isDisabled(control(bidding,'seepVariant')),true,'Seep tradition is inactive without its bidding protocol');
+  assert.doesNotMatch(deal,/data-setting="seepVariant"/);
+  assert.match(panel(html,'players'),/data-action="setup-difficulty"/);
+  assert.doesNotMatch(html.replace(panel(html,'players'),''),/data-action="setup-difficulty"/);
 });
 
-test('Selected Seep bidding appears as a derived disabled dealing mode, with house limits still in Building',()=>{
-  const h=harness();h.choose('seep');let html=h.html();
-  assert.equal(selected(control(panel(html,'bidding'),'biddingMode')),'seep');
-  const dealing=control(panel(html,'deal'),'dealMode');
-  assert.equal(selected(dealing),'bid');assert.equal(isDisabled(dealing),true);
-  assert.equal(isDisabled(control(panel(html,'bidding'),'seepVariant')),false);
-  assert.match(panel(html,'build'),/data-setting="seepHouseLimit"/);
-  assert.doesNotMatch(panel(html,'bidding'),/data-setting="seepHouseLimit"/);
-  assert.equal(E.validateRules(h.effective()).playable,true);
-  h.set('biddingMode','none');html=h.html();
-  assert.equal(h.rules().seepRules,false);assert.notEqual(h.rules().dealMode,'bid');
-  assert.deepEqual(options(control(panel(html,'deal'),'dealMode')),['batch','draw','full']);
-  assert.equal(isDisabled(control(panel(html,'deal'),'dealMode')),false);
+test('Both Seep openings derive a bid/reveal/play chain while house limits stay in Building',()=>{
+  const h=harness();
+  for(const [id,count] of [['seep',4],['seepTwoPlayer',2]]){
+    h.choose(id);const html=h.html(),deal=panel(html,'deal');
+    assert.equal(h.rules().playerCount,count);
+    assert.deepEqual(h.steps().map(step=>step.kind),['deal','bid','reveal','play','deal','begin']);
+    assert.equal(h.steps()[0].visible,'down');assert.equal(h.steps()[4].basis,'total');
+    assert.match(deal,/data-field="min"/);assert.match(deal,/data-field="max"/);assert.match(deal,/data-field="held"/);
+    assert.match(panel(html,'score'),/data-setting="seepVariant"/);
+    assert.match(panel(html,'build'),/data-setting="seepHouseLimit"/);
+    assert.doesNotMatch(deal,/data-setting="seepHouseLimit"/);
+    assert.equal(E.validateRules(h.effective()).playable,true);
+  }
 });
 
-test('Enabling bidding preserves other custom rules and reports missing protocol requirements on its own tab',()=>{
-  const h=harness();h.set('winningScore',31);h.set('handSize',6);h.set('biddingMode','seep');
-  assert.equal(h.rules().seepRules,true);assert.equal(h.rules().dealMode,'bid');assert.equal(h.rules().drawMode,false);
-  assert.equal(h.rules().winningScore,31);assert.equal(h.rules().handSize,6);
-  const html=h.html();
-  assert.match(row(html,'biddingMode'),/has-rule-conflict/);
-  assert.match(element(html,'button','id','rules-tab-bidding'),/has-rule-conflict/);
-  assert.equal(E.validateRules(h.effective()).playable,false);
-  assert.equal(Object.hasOwn(h.rules(),'biddingMode'),false,'UI alias does not introduce a competing engine rule');
+test('Adding a generic Bid step preserves custom rules without enabling the Seep profile',()=>{
+  const h=harness();h.set('winningScore',31);h.set('handSize',6);h.openingAction('opening-add',{value:'bid'});
+  assert.equal(h.rules().seepRules,false);assert.equal(h.rules().winningScore,31);assert.equal(h.rules().handSize,6);
+  assert.deepEqual(h.steps().map(step=>step.kind),['deal','bid','begin']);
+  assert.equal(Object.hasOwn(h.rules(),'biddingMode'),false);
+  const html=h.html(),deal=panel(html,'deal');assert.match(deal,/data-field="min"/);assert.match(deal,/data-field="max"/);
+  assert.doesNotMatch(html,/data-setting="biddingMode"|rules-tab-bidding/);
 });
 
 test('Changing Seep traditions updates only their still-standard targets and sweep values',()=>{

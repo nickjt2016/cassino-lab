@@ -17,7 +17,7 @@
     playerCount: 2, teamMode:'freeForAll', turnDirection:1, deckSize: 52, deckMode:'legacy', deckCards:null, deckCounts:null, handSize: 4, initialTableSize: 4,
     customizeCardValues:false, cardValueOverrides:null,
     customizeCardPoints:false, cardPointOverrides:null,
-    dealMode: 'batch', remainderMode: 'equal', faceValues: 'standard', aceValue: 1,
+    dealMode: 'batch', remainderMode: 'equal', openingSequence:null, replenishment:null, faceValues: 'standard', aceValue: 1,
     jokerCount: 0, jokerValue: 15, directCapture: true, additiveCapture: true,
     captureRule:'match', captureTotal:15, cardPowers:'none', openingCapture:'none',
     captureGroups: 'unlimited', forcedCapture: 'optional', captureExtent: 'choice',
@@ -1938,6 +1938,8 @@
     if(r.buildRange==='custom'&&(r.buildMin==null||r.buildMax==null)){
       const values=availableValues(r);if(r.buildMin==null)r.buildMin=values[0]??null;if(r.buildMax==null)r.buildMax=values[values.length-1]??null;
     }
+    if(r.openingSequence!=null)r.openingSequence=normalizeOpeningSequence(r.openingSequence);
+    if(r.replenishment!=null)r.replenishment=normalizeReplenishment(r.replenishment);
     return r;
   }
   function availableValues(rules) {
@@ -2383,16 +2385,21 @@
   }
   function familyCompleteTurn(state,seat,captured){
     if(state.phase!=='playing')return;
+    if(completeOpeningTurn(state,seat))return;
     const r=state.rules;
     if(r.stockTurn&&!state.stockCard&&state.family.lastWasStock!==true&&state.stock.length){state.stockCard=state.stock.pop();if(state.knownStockBottom?.id===state.stockCard.id)state.knownStockBottom=null;state.family.stage='play';return;}
     state.family.lastWasStock=false;
-    if(r.dealMode==='draw'&&!r.drawBeforePlay&&state.stock.length&&state.players[seat].hand.length<r.handSize){const card=state.stock.pop();state.players[seat].hand.push(card);if(state.knownStockBottom?.id===card.id)state.knownStockBottom=null;}
+    if(useCustomReplenishment(state)){if(getReplenishment(r).when==='turn')replenishHands(state,seat);}
+    else if(r.dealMode==='draw'&&!r.drawBeforePlay&&state.stock.length&&state.players[seat].hand.length<r.handSize){const card=state.stock.pop();state.players[seat].hand.push(card);if(state.knownStockBottom?.id===card.id)state.knownStockBottom=null;}
     const repeat=r.repeatAfterCapture&&captured&&state.stock.length>0;
     state.turn=repeat?seat:seatAfter(r,seat);
     if(state.players.every(p=>!p.hand.length)){
       familyEndDeclarations(state);
       if(state.phase!=='playing')return;
-      if(state.stock.length&&!r.stockTurn)familyDealBatch(state);
+      if(state.stock.length&&!r.stockTurn&&(!useCustomReplenishment(state)||getReplenishment(r).when==='empty')){
+        if(useCustomReplenishment(state)){replenishHands(state);if(state.players.every(p=>!p.hand.length)){familyFinish(state);return;}}
+        else familyDealBatch(state);
+      }
       else {familyFinish(state);return;}
     }
     for(let i=0;i<state.players.length&&!state.players[state.turn].hand.length;i++)state.turn=seatAfter(r,state.turn);
@@ -2441,11 +2448,11 @@
       let cards;
       if(r.capturePileRule==='sequence'&&checked.sequenceOrder){cards=[];for(const item of checked.sequenceOrder.slice().reverse())cards.push(...(item.entry?cardsInElement(item.entry):familyTakePiles(state,[item.pile],'whole')));cards.push(card);}
       else cards=[...checked.selected.flatMap(cardsInElement),...familyTakePiles(state,checked.piles,r.capturePileRule),card];
-      if(r.initialTableRule==='pisti'&&state.hiddenTable.length){const hidden=state.hiddenTable.flatMap(cardsInElement);cards.unshift(...hidden);state.family.hiddenCapturedIds[seat].push(...hidden.map(c=>c.id));state.hiddenTable=[];}
+      if((r.initialTableRule==='pisti'||state.rules.openingSequence!=null&&r.tableMode==='stack'&&!checked.rankRun)&&state.hiddenTable.length){const hidden=state.hiddenTable.flatMap(cardsInElement);cards.unshift(...hidden);state.family.hiddenCapturedIds[seat].push(...hidden.map(c=>c.id));state.hiddenTable=[];}
       if(checked.rankRun&&state.table.length===0)while(state.hiddenTable.length){const reveal=state.hiddenTable.pop();if(reveal.card.rank===card.rank)cards.unshift(reveal.card);else {state.table.push(reveal);break;}}
       familyStoreCapture(state,seat,cards,card,checked.setRank);state.lastCapture=seat;
       if(r.sequenceResponse==='cau')familySettleDebts(state);
-      const final=!state.stock.length&&!state.stockCard&&state.players.every(p=>!p.hand.length);
+      const final=!hasPlayableStock(state)&&!state.stockCard&&state.players.every(p=>!p.hand.length);
       if(r.stackBonus!=='none'&&initialCount===1&&top.card.rank===card.rank&&!(r.stackBonus==='pisti'&&(state.moveNumber===0||final)))familyAddBonus(state,seat,card.rank===11?20:10);
       if(r.scoreProfile==='bellaDonnaThief'&&checked.selected.length){const fixxa=state.previousPlay?.kind==='trail'&&checked.selected.some(e=>e.card.id===state.previousPlay.cardId),stoppa=state.table.length===0;const bonus=Number(fixxa)+Number(stoppa);for(const won of cards)(state.family.cardBonuses??={})[won.id]=(state.family.cardBonuses?.[won.id]||0)+bonus;}
       familySequenceBonus(state,checked,seat,final);
@@ -2560,7 +2567,7 @@
     else cards.push(...familyTakePiles(state,response.piles,r.capturePileRule));
     cards.push(...response.cards);
     state.table=state.table.filter(e=>!response.targetIds.includes(e.id));state.players[seat].captured.push(...cards);state.lastCapture=seat;
-    const final=!state.stock.length&&state.players.every(p=>!p.hand.length),clear=state.table.length===0,depth=response.actors.length;
+    const final=!hasPlayableStock(state)&&state.players.every(p=>!p.hand.length),clear=state.table.length===0,depth=response.actors.length;
     state.family.response=null;state.family.stage='play';
     if(r.sequenceResponse==='cau'){
       familySettleDebts(state);
@@ -2842,10 +2849,11 @@
   }
   function sampleCapturePublicPosition(view,random=Math.random){
     const root=view.turn,n=view.players.length,r=view.rules,f=JSON.parse(JSON.stringify(view.family||{})),deck=makeDeck(r),byId=new Map(deck.map(c=>[c.id,c]));
-    const knownCards=[...(view.players[root].hand||[]),...view.players.flatMap(p=>p.captured),...view.table.flatMap(cardsInElement),...(view.stockCard?[view.stockCard]:[]),...(view.knownStockBottom?[view.knownStockBottom]:[]),...(f.response?.cards||[]),...(f.banks||[]).flat(),...(f.floorBank||[]),...(view.unclaimed||[])];
+    const knownCards=[...(view.players[root].hand||[]),...view.players.flatMap(p=>p.captured),...view.table.flatMap(cardsInElement),...(view.setAside||[]),...(view.stockCard?[view.stockCard]:[]),...(view.knownStockBottom?[view.knownStockBottom]:[]),...(f.response?.cards||[]),...(f.banks||[]).flat(),...(f.floorBank||[]),...(view.unclaimed||[])];
     const known=new Set(knownCards.map(c=>c.id)),pool=shuffle(deck.filter(c=>!known.has(c.id)),random),hands=Array.from({length:n},()=>[]);
     hands[root]=(view.players[root].hand||[]).slice();
-    function takeId(id,hand){if(known.has(id))return hand.some(c=>c.id===id);const index=pool.findIndex(c=>c.id===id);if(index<0)return false;hand.push(...pool.splice(index,1));return true;}
+    function takeId(id,hand){if(hand.some(c=>c.id===id))return true;if(known.has(id))return false;const index=pool.findIndex(c=>c.id===id);if(index<0)return false;hand.push(...pool.splice(index,1));return true;}
+    for(let seat=0;seat<n;seat++)if(seat!==root)for(const card of view.players[seat].exposedCards||[])if(!takeId(card.id,hands[seat]))return null;
     for(const [seatText,ids] of Object.entries(f.exposedHands||{})){const seat=Number(seatText);if(seat===root)continue;for(const id of ids)if(!takeId(id,hands[seat]))return null;}
     function reserveRank(seat,rank,needed){
       let need=needed-hands[seat].filter(c=>c.rank===rank).length;
@@ -2868,11 +2876,13 @@
       const hidden=pool.splice(0,count);players[seat].captured.unshift(...hidden);if(f.hiddenCapturedIds)f.hiddenCapturedIds[seat]=hidden.map(c=>c.id);
     }
     const hiddenCount=view.hiddenTableCount||0;if(pool.length<hiddenCount)return null;
-    const hiddenTable=pool.splice(0,hiddenCount).map((card,i)=>({id:'family-hidden-'+i,type:'loose',card}));
+    const hiddenTable=pool.splice(0,hiddenCount).map((card,i)=>({id:view.hiddenTableSlots?.[i]||'family-hidden-'+i,type:'loose',card}));
+    const hiddenAside=pool.splice(0,view.hiddenAsideCount||0);
     const stockBottom=view.knownStockBottom?[view.knownStockBottom]:[],stock=stockBottom.concat(pool.splice(0,Math.max(0,view.stockCount-stockBottom.length)));
     if(stock.length!==view.stockCount||pool.length)return null;
     const state={rules:r,players,table:view.table.map(e=>({...e})),stock,stockCard:view.stockCard||null,knownStockBottom:view.knownStockBottom||null,hiddenTable,family:f,unclaimed:(view.unclaimed||[]).slice(),turn:root,lastCapture:view.lastCapture,extraTurnFor:view.extraTurnFor,lastActor:view.lastActor,previousPlay:view.previousPlay?{...view.previousPlay}:null,scoreCarry:{cards:0,...view.scoreCarry},nextId:view.nextId,moveNumber:view.moveNumber,dealer:view.dealer,round:view.round,phase:view.phase,result:null,lastAction:'',log:[]};
-    familySampleDeclarations(state);return state;
+    state.setAside=[...(view.setAside||[]),...hiddenAside];state.hiddenAsideIds=hiddenAside.map(c=>c.id);state.dealNumber=view.dealNumber;
+    familySampleDeclarations(state);return restoreSampleOpening(state,view,random);
   }
 
   function familySampleDeclarations(sample){
@@ -2892,6 +2902,7 @@
       issues.push({severity,message,keys:[...new Set(affected)]});
     };
     validateCaptureFamilyRules(r,issue);
+    validateOpeningSettings(r,issue);
     const deckKeys=r.deckCounts!=null?['deckCounts']:['deckMode',...(r.deckMode==='custom'?['deckCards']:[])];
     const valueKeys=['customizeCardValues',...(r.customizeCardValues?['cardValueOverrides']:['royal','faceValues','aceValue','royalAces','royalBigLittle','jokerValue'])];
     const allowed={playerCount:[2,3,4,5,6],teamMode:['freeForAll','pairs','triples'],turnDirection:[1,-1],deckMode:['40','52','54','custom'],initialTableSize:[0,1,2,3,4,5,6,7,8,10,12,13],
@@ -2940,11 +2951,13 @@
       const keys=new Set(allCards(r).map(cardKey).concat('Joker')),points=r.cardPointOverrides;
       if(!points||typeof points!=='object'||Array.isArray(points)||Object.entries(points).some(([key,value])=>!keys.has(key)||!Number.isInteger(value)||value< -100||value>100))issue('error','Custom card points must be whole numbers from −100 to 100 for valid cards.',['customizeCardPoints','cardPointOverrides']);
     }
+    if(r.openingSequence==null){
     if(deck.length<players||count<players)issue('error','The deck must leave at least one hand card per player after the starting table.',[...deckKeys,'playerCount','initialTableSize']);
     if(!Number.isInteger(r.handSize)||r.handSize<1||(r.dealMode!=='full'&&r.handSize>maxHand))issue('error','Cards per hand must be between 1 and '+maxHand+' for this deck.',[...deckKeys,'playerCount','handSize','dealMode']);
     if(r.dealMode!=='full'&&count<players*r.handSize)issue('error','Not enough cards for all starting hands after placing the starting table.',[...deckKeys,'playerCount','handSize','initialTableSize','dealMode']);
-    if(r.dealMode==='batch'&&r.remainderMode==='strict'&&count%(players*r.handSize)!==0)issue('error','The stock cannot be exhausted in complete batches.',[...deckKeys,'playerCount','handSize','initialTableSize','dealMode','remainderMode']);
-    if(!r.stockTurn&&!r.drawBeforePlay&&r.familyCalls!=='porrazo'&&r.dealMode!=='draw'&&!['uneven','table'].includes(r.remainderMode)&&r.profileOpening!=='callabra'&&count%players!==0)issue('error','The remaining deck cannot be divided equally. Allow unequal hands or change table size.',[...deckKeys,'playerCount','initialTableSize','dealMode','remainderMode']);
+    if(r.replenishment==null&&r.dealMode==='batch'&&r.remainderMode==='strict'&&count%(players*r.handSize)!==0)issue('error','The stock cannot be exhausted in complete batches.',[...deckKeys,'playerCount','handSize','initialTableSize','dealMode','remainderMode']);
+    if(r.replenishment==null&&!r.stockTurn&&!r.drawBeforePlay&&r.familyCalls!=='porrazo'&&r.dealMode!=='draw'&&!['uneven','table'].includes(r.remainderMode)&&r.profileOpening!=='callabra'&&count%players!==0)issue('error','The remaining deck cannot be divided equally. Allow unequal hands or change table size.',[...deckKeys,'playerCount','initialTableSize','dealMode','remainderMode']);
+    }
     if(!r.directCapture&&!r.additiveCapture&&r.captureRule==='match'&&r.cardPowers==='none')issue('error','Enable at least one table-card capture method.',['directCapture','additiveCapture','captureRule','cardPowers']);
     if(r.builds&&(r.captureRule!=='match'||r.cardPowers!=='none'))issue('error','Complementary captures and special card powers require building to be disabled.',['builds',...(r.captureRule!=='match'?['captureRule']:[]),...(r.cardPowers!=='none'?['cardPowers']:[])]);
     if(r.openingCapture!=='none'&&r.initialTableSize!==4)issue('error','Opening total-15 captures require a four-card starting table.',['openingCapture','initialTableSize']);
@@ -2969,7 +2982,7 @@
     if(r.forcedCapture!=='optional'&&r.builds&&!r.buildAnything)issue('warning','Build obligations take precedence; only otherwise legal captures can be compulsory.',['forcedCapture','builds','buildAnything']);
     if(r.presetBlocker)issue('unavailable',String(r.presetBlocker),['presetBlocker']);
     if(!r.customizeCardValues&&r.royal&&r.faceValues==='italian'&&deck.some(c=>c.suit!=='X'&&c.rank>=8&&c.rank<=10)&&deck.some(c=>c.suit!=='X'&&c.rank>=11))issue('error','Italian face values require removing 8–10 when face cards are included; use a custom deck.',['royal','faceValues','customizeCardValues',...deckKeys]);
-    if(r.initialTableSize>openingCapacity(deck,r.initialTableRule))issue('error','The selected deck cannot satisfy the starting table restrictions.',['initialTableSize','initialTableRule',...deckKeys]);
+    if(r.openingSequence==null&&r.initialTableSize>openingCapacity(deck,r.initialTableRule))issue('error','The selected deck cannot satisfy the starting table restrictions.',['initialTableSize','initialTableRule',...deckKeys]);
     if((r.sequenceScoring!=='none'||r.completeSuitWin)&&!deck.some(c=>c.suit===r.sequenceSuit))issue('warning','The selected deck has no cards in the sequence-scoring suit.',['sequenceSuit',...(r.sequenceScoring!=='none'?['sequenceScoring']:[]),...(r.completeSuitWin?['completeSuitWin']:[]),...deckKeys]);
     if(r.builds&&!availableValues(r).length)issue('warning','There are no numerical card values; building is unavailable in this deck.',['builds',...deckKeys,...valueKeys]);
     if(!r.directCapture&&!availableValues(r).length&&r.cardPowers==='none')issue('error','Rank-only cards cannot make additive captures when direct matching is off.',['directCapture','additiveCapture','cardPowers',...deckKeys,...valueKeys]);
@@ -3017,11 +3030,11 @@
       if(changed.length)issue('error','The selected Seep profile requires its documented deal, house, and scoring settings. Restore: '+changed.join(', ')+'.',['seepRules',...changed]);
       if(deck.length!==52||deck.some(c=>c.suit==='X'))issue('error','This Seep version requires the ordinary 52-card pack without jokers.',['seepRules',...deckKeys]);
     }else if(r.scoreProfile==='seep')issue('error','Seep scoring requires the complete Seep ruleset.',['scoreProfile','seepRules']);
-    if(r.dealMode==='bid'&&!r.seepRules)issue('unavailable','Opening bidding requires a complete Seep profile.',['dealMode','seepRules']);
+    if(r.openingSequence==null&&r.dealMode==='bid'&&!r.seepRules)issue('unavailable','Opening bidding requires a complete Seep profile.',['dealMode','seepRules']);
     if(r.handCardsPerTurn==='multiple'&&!r.multiHandCapture)issue('error','Multiple hand cards require multi-card capture to be enabled.',['handCardsPerTurn','multiHandCapture']);
     if(r.multiHandCapture&&(r.dealMode!=='batch'||r.captureRule!=='match'||r.cardPowers!=='none'||r.forcedCapture!=='optional'||r.captureExtent!=='choice'||r.directPriority||r.forcedSweep))issue('error','Multi-card captures support batch hands, ordinary matching, optional captures and free target choice.',['multiHandCapture','dealMode','captureRule','cardPowers','forcedCapture','captureExtent','directPriority','forcedSweep']);
-    if(r.dealSchedule==='zwicker'&&(r.playerCount!==4||deck.length!==55||r.initialTableSize!==3||r.dealMode!=='batch'||r.handSize!==4))issue('error','The Zwicker deal schedule needs four players, 55 cards, three table cards and batch hands starting at four.',['dealSchedule','playerCount','packCount','jokerSet','deckMode','initialTableSize','handSize','dealMode']);
-    if(r.dealSchedule==='krypkasino'&&(deck.length!==104||r.dealMode!=='batch'||r.handSize!==({2:6,3:5,4:5,5:4,6:5})[r.playerCount]||r.initialTableSize!==({2:4,3:5,4:4,5:4,6:2})[r.playerCount]))issue('error','The Krypkasino schedule requires 104 cards, batch dealing and its player-count-specific opening hand/table sizes.',['dealSchedule','packCount','deckMode','dealMode','playerCount','handSize','initialTableSize']);
+    if(r.replenishment==null&&r.dealSchedule==='zwicker'&&(r.playerCount!==4||deck.length!==55||r.openingSequence==null&&(r.initialTableSize!==3||r.dealMode!=='batch'||r.handSize!==4)))issue('error','The Zwicker deal schedule needs four players, 55 cards, three table cards and batch hands starting at four.',['dealSchedule','playerCount','packCount','jokerSet','deckMode','initialTableSize','handSize','dealMode']);
+    if(r.replenishment==null&&r.dealSchedule==='krypkasino'&&(deck.length!==104||r.openingSequence==null&&(r.dealMode!=='batch'||r.handSize!==({2:6,3:5,4:5,5:4,6:5})[r.playerCount]||r.initialTableSize!==({2:4,3:5,4:4,5:4,6:2})[r.playerCount])))issue('error','The Krypkasino schedule requires 104 cards, batch dealing and its player-count-specific opening hand/table sizes.',['dealSchedule','packCount','deckMode','dealMode','playerCount','handSize','initialTableSize']);
     if(r.reverseObjective&&!r.matchDeals)issue('error','Lowest-score games need a fixed number of deals.',['reverseObjective','matchDeals']);
     const hasIdenticalCards=new Set(deck.map(cardKey)).size<deck.length;
     if(r.identicalCaptureBonus!=='none'&&!hasIdenticalCards)issue('error','Identical-card bonuses require at least one pair of identical printed cards.',['identicalCaptureBonus',...(r.deckCounts!=null?deckKeys:['packCount',...deckKeys])]);
@@ -3040,12 +3053,12 @@
     }
     if(r.africanRules==='southAfrican'&&(![2,3,4].includes(r.playerCount)||r.teamMode!=='freeForAll'||r.mutableBuilds||r.tableOnlyBuild||r.multiHandCapture))issue('error','South African pile rules support two to four individuals with single hand-card actions.',['africanRules','playerCount','teamMode','mutableBuilds','tableOnlyBuild','multiHandCapture']);
     if(r.pluck&&(r.dealMode!=='batch'||r.multiHandCapture))issue('error','Plucking uses batch hands with one normal hand card per turn.',['pluck','dealMode','multiHandCapture']);
-    if(r.handDeclaration!=='none'&&(r.builds||!['cirullone'].includes(r.handDeclaration)&&r.handSize!==3))issue('error','Hand declarations require three-card hands (or nine-card Cirullone) and building off.',['handDeclaration','handSize','builds']);
-    if(r.handDeclaration==='cirullone'&&(r.handSize!==9||r.playerCount!==4||r.dealMode!=='full'))issue('error','Cirullone declarations require four players with nine cards dealt in full.',['handDeclaration','handSize','playerCount','dealMode']);
+    if(r.handDeclaration!=='none'&&(r.builds||r.openingSequence==null&&!['cirullone'].includes(r.handDeclaration)&&r.handSize!==3))issue('error','Hand declarations require three-card hands (or nine-card Cirullone) and building off.',['handDeclaration','handSize','builds']);
+    if(r.handDeclaration==='cirullone'&&(r.playerCount!==4||r.openingSequence==null&&(r.handSize!==9||r.dealMode!=='full')))issue('error','Cirullone declarations require four players with nine cards dealt in full.',['handDeclaration','handSize','playerCount','dealMode']);
     if(r.declarationBank15&&!['chorizo','baciga'].includes(r.handDeclaration))issue('error','Escoba en mano requires Chorizo or Báciga declarations.',['declarationBank15','handDeclaration']);
-    if(r.profileOpening==='elewenjewe'&&(!['D13','D12','D11','D9'].every(id=>deck.some(c=>c.id===id))||r.initialTableSize!==4))issue('error','The fixed diamond opening needs K, Q, J and 9 of diamonds and four table cards.',['profileOpening','initialTableSize',...deckKeys]);
+    if(r.openingSequence==null&&r.profileOpening==='elewenjewe'&&(!['D13','D12','D11','D9'].every(id=>deck.some(c=>c.id===id))||r.initialTableSize!==4))issue('error','The fixed diamond opening needs K, Q, J and 9 of diamonds and four table cards.',['profileOpening','initialTableSize',...deckKeys]);
     if(r.profileOpening==='chkobba'&&(r.initialTableSize!==4||r.handSize!==3||r.dealMode!=='batch'))issue('error','Chkobba opening needs four table cards and three-card batch hands.',['profileOpening','initialTableSize','handSize','dealMode']);
-    if(r.profileOpening==='cirulla'&&(r.initialTableSize!==4||deck.filter(c=>c.rank!==1).length<4))issue('error','Cirulla needs a four-card table with fewer than two aces.',['profileOpening','initialTableSize',...deckKeys]);
+    if(r.openingSequence==null&&r.profileOpening==='cirulla'&&(r.initialTableSize!==4||deck.filter(c=>c.rank!==1).length<4))issue('error','Cirulla needs a four-card table with fewer than two aces.',['profileOpening','initialTableSize',...deckKeys]);
     if(r.profileCapture!=='standard'&&r.builds)issue('error','Special capture patterns require building off.',['profileCapture','builds']);
     if(r.requireAllDirect&&!r.directCapture)issue('error','Required direct matches need direct capturing enabled.',['requireAllDirect','directCapture']);
     if(r.distinctCaptureRanks&&r.allMatchingFaces)issue('error','Distinct-rank captures conflict with capturing multiple equal faces.',['distinctCaptureRanks','allMatchingFaces']);
@@ -3345,6 +3358,494 @@
     }
     throw Error('The supplied shuffle could not produce a legal opening.');
   }
+  // Opening deals are a finite sequence, separate from the rule for refilling
+  // hands during play. A null sequence deliberately retains the old protocol:
+  // saved games and named presets must not acquire an approximate replacement.
+  const openingCopy=value=>value==null?value:JSON.parse(JSON.stringify(value));
+  function normalizeOpeningStep(input={},index=0){
+    if(!input||typeof input!=='object'||Array.isArray(input))return {id:index+1,kind:'invalid'};
+    const step=openingCopy(input),base={id:step.id??index+1,kind:step.kind};
+    if(step.kind==='deal')return {...base,to:'all',chosen:[],pattern:'fixed',hand:4,table:0,basis:'more',remainder:'stock',visible:'up',exposed:1,source:{kind:'stock'},rule:null,...step};
+    if(step.kind==='bid')return {...base,min:9,max:13,held:true,...step};
+    if(step.kind==='reveal')return {...base,amount:'all',count:1,...step};
+    if(step.kind==='play')return {...base,ruleType:'normal',...step};
+    return {...base,...step};
+  }
+  function normalizeOpeningSequence(input){
+    if(input==null)return null;
+    if(!Array.isArray(input))return openingCopy(input);
+    const steps=input.map(normalizeOpeningStep);
+    if(steps.at(-1)?.kind!=='begin')steps.push({id:'begin',kind:'begin'});
+    return steps;
+  }
+  function normalizeReplenishment(input){
+    if(!input||typeof input!=='object'||Array.isArray(input))return input;
+    return {when:'empty',count:4,final:'equal',schedule:'regular',...openingCopy(input)};
+  }
+  function getReplenishment(input={}){
+    const r=normalizeRules(input);
+    if(r.replenishment!=null)return normalizeReplenishment(r.replenishment);
+    const special=r.familyCalls!=='none'||r.drawBeforePlay;
+    return {when:special?'legacy':r.stockTurn||r.dealMode==='full'?'never':r.dealMode==='draw'?'turn':'empty',count:r.handSize,final:r.remainderMode,schedule:r.dealSchedule,
+      ...(special?{protocol:r.drawBeforePlay?'drawBeforePlay':r.familyCalls,label:r.drawBeforePlay?'Draw before playing':({mitaines:'Mitaines calls and deals',hockey:'Hockey period deals',money:'Money purchases and exchanges',laugh:'Laugh and Lie Down elimination',ronda:'Ronda deals and declarations',cuarenta:'Cuarenta deals and declarations',porrazo:'Porrazo deals and tendido'}[r.familyCalls]||'Variant replenishment')}:{})};
+  }
+  function getOpeningSequence(input={}){
+    const r=normalizeRules(input);
+    if(r.openingSequence!=null)return normalizeOpeningSequence(r.openingSequence);
+    if(r.seepRules){
+      const rules=[{target:'hands',condition:'require',cards:'high',action:'restart',timing:'before'}];
+      if(r.seepVariant==='thirty')rules.push({target:'table',condition:'exclude',cards:'custom',custom:'D10, S9',action:'restart',timing:'before'});
+      return normalizeOpeningSequence([
+        {kind:'deal',to:'opener',hand:4,table:4,visible:'down',rules},
+        {kind:'bid',min:9,max:13,held:true},{kind:'reveal',amount:'all'},
+        {kind:'play',ruleType:'bid'},{kind:'deal',hand:12,basis:'total',table:0}
+      ]);
+    }
+    const handDeal={kind:'deal',to:'all',hand:r.handSize,table:0},tableDeal={kind:'deal',to:'none',hand:0,table:r.initialTableSize};
+    if(['basra','pasur'].includes(r.initialTableRule)&&r.profileOpening==='none'&&r.openingCapture==='none'&&r.dealMode!=='full'){
+      const requirements=r.initialTableRule==='basra'?[{target:'table',condition:'exclude',cards:'jacks7',action:'replace',placement:'bottom',timing:'before'}]:[
+        {target:'table',condition:'limit',cards:'jacks',limit:1,action:'restart',timing:'before'},
+        {target:'table',condition:'exclude',cards:'jacks',action:'replace',placement:'bottom',replacementFailure:'restart',timing:'before'},
+        {target:'table',condition:'limit',cards:'custom',custom:'Q',limit:2,action:'restart',timing:'before'},
+        {target:'table',condition:'limit',cards:'kings',limit:2,action:'restart',timing:'before'}
+      ];
+      return normalizeOpeningSequence([handDeal,{...tableDeal,rules:requirements}]);
+    }
+    if(r.profileOpening==='zandari'&&r.dealMode!=='full'&&r.openingCapture==='none')return normalizeOpeningSequence([
+      {...tableDeal,rule:{target:'table',condition:'exclude',cards:'jacks',action:'move',recipient:'cutter',credit:true,timing:'after'}},
+      {...handDeal,basis:'total'}
+    ]);
+    if(r.profileOpening==='noJacks'&&r.dealMode!=='full'&&r.openingCapture==='none')return normalizeOpeningSequence([
+      handDeal,{...tableDeal,rule:{target:'table',condition:'exclude',cards:'jacks',action:'replace',placement:'bottom',timing:'before'}}
+    ]);
+    if(r.profileOpening==='elewenjewe'&&r.openingCapture==='none'){
+      const remaining=makeDeck(r).length-4;
+      // The established full-deal protocol leaves a sub-player remainder in
+      // stock. Keep that final stock behavior explicit rather than inventing
+      // an unequal first deal while presenting a faithful migration.
+      if(r.dealMode!=='full'||remaining%r.playerCount===0)return normalizeOpeningSequence([
+        {...tableDeal,table:4,source:{kind:'cards',cards:['D13','D12','D11','D9']}},
+        {...handDeal,hand:r.dealMode==='full'?remaining/r.playerCount:r.handSize}
+      ]);
+    }
+    const special=r.profileOpening!=='none'?r.profileOpening:r.initialTableRule!=='any'?r.initialTableRule:
+      r.openingCapture!=='none'?'openingCapture':captureFamilyEnabled(r)?'captureFamily':r.profileEconomy!=='none'?r.profileEconomy:null;
+    if(special){
+      const info={
+        pisti:['Pişti concealed opening','Expose a non-jack at the bottom of the stock. Deal the opening pile face down, then turn up its top cards through the first non-jack. Its stock-bottom disclosure and pile order remain part of this established protocol.'],
+        pasur:['Pâsur opening corrections','Replace an opening jack; restart the whole deal for two initial jacks, a second jack during replacement, or more than two queens or kings.'],
+        basra:['Basra opening corrections','Deal hands first, then replace table jacks and the seven of diamonds, returning rejected cards to the bottom of stock.'],
+        chkobba:['Chkobba opening choice','The first player chooses whether to keep one drawn card or put it on the table. Complete three-card hands and a four-card table; redeal if three table cards have the same rank.'],
+        cirulla:['Cirulla opening and awards','Redeal a table containing two or more aces; resolve its total-15 or total-30 opening capture before play.'],
+        elewenjewe:['Fixed diamond opening','Start with the king, queen, jack and nine of diamonds on the table. Complete the variant’s hands and preserve its remaining-stock procedure.'],
+        noJacks:['Opening without table jacks','Deal hands first, then replace table jacks and return them to the bottom of the stock.'],
+        zandari:['Žandari cutter’s jacks','Give opening table jacks to the cutter and replace them, then complete the player allotments with correspondingly fewer cards for the cutter.'],
+        callabra:['Calabra short deal','Deal the short hands and opening table, then leave the unused part of the pack out of this hand.'],
+        xeri:['Xeri opening pile','Prepare the opening pile and apply its exposed top-card restriction.'],
+        chineseTen:['Chinese Ten opening groups','Prepare the opening table and hands, recording three matching fives, tens or courts and resolving any opening four of a kind.'],
+        mainMerah:['Main Merah opening groups','Prepare the opening table and hands, apply the opening group corrections, then start with the dealer.'],
+        shllaat:['Shlla’at opening corrections','Replace special aces and jokers from the opening table and retain its draw-before-play procedure.'],
+        gharat:['Ghârat concealed opening','Conceal all but the top card of the opening pile, with its rank-run capture and reveal procedure.'],
+        ronda:['Ronda opening and declarations','Deal distinct opening table ranks, then resolve the game’s hand declarations and challenges.'],
+        distinct:['Distinct opening table ranks','Prepare a starting table with different ranks before the first hand is played.'],
+        'distinct-nonpoints':['Distinct opening without point cards','Exclude repeated ranks, aces, the ten of diamonds and the two of spades from the starting table.'],
+        'no-three-faces':['Opening court-card limit','Keep fewer than three of any court rank on the starting table.'],
+        'no-three-kings':['Opening king limit','Keep fewer than three kings on the starting table.'],
+        openingCapture:['Opening table capture','Resolve the dealer’s total-15 or total-30 opening capture before normal play.'],
+        captureFamily:[r.name+' opening','Retain this variant’s existing opening, stock handling, declarations and first-player procedure.'],
+        papillon:['Papillon opening and counter pool','Deal the variant’s initial table and hands, then initialize its counter pool and spreading decisions.']
+      }[special]||[r.name+' opening','Retain the variant’s established opening decisions and corrections.'];
+      return [{id:'legacy',kind:'legacy',protocol:special,label:info[0],description:info[1]},{id:'begin',kind:'begin'}];
+    }
+    return normalizeOpeningSequence([{kind:'deal',pattern:r.dealMode==='full'?'tableSplit':'fixed',hand:r.handSize,table:r.initialTableSize,remainder:r.remainderMode==='table'?'table':r.remainderMode==='uneven'?'uneven':'stock',...(r.removeCourtsOnDeal?{rule:{target:'wholeTable',condition:'exclude',cards:'custom',custom:'J, Q, K',action:'aside',timing:'after'}}:{})}]);
+  }
+  function openingSeat(rules,dealer,role,flow={}){
+    const n=rules.playerCount,opener=flow.opener??seatAfter(rules,dealer);
+    if(Number.isInteger(role))return role>=0&&role<n?role:null;
+    if(role==='opener')return opener;
+    if(role==='bidder')return flow.bidder??opener;
+    if(role==='dealer')return dealer;
+    if(role==='cutter')return seatAfter(rules,dealer,-1);
+    return null;
+  }
+  function openingRecipients(rules,dealer,step,flow={}){
+    const order=Array.from({length:rules.playerCount},(_,i)=>seatAfter(rules,dealer,i+1));
+    if(step.to==='none')return [];
+    if(step.to==='all')return order;
+    if(step.to==='others')return order.filter(i=>i!==(flow.opener??order[0]));
+    if(step.to==='chosen')return order.filter(i=>Array.isArray(step.chosen)&&step.chosen.includes(i));
+    const seat=openingSeat(rules,dealer,step.to,flow);return seat==null?[]:[seat];
+  }
+  function openingAllocation(step,stock,recipients,allotted,players){
+    const allocation=Array(players).fill(0);let table=0,remainder=0;
+    if(['fixed','handsRest'].includes(step.pattern)){
+      for(const seat of recipients){
+        if(step.basis==='total'&&allotted[seat]>step.hand)throw Error('Player '+(seat+1)+' has already received more than this total allotment.');
+        allocation[seat]=step.basis==='total'?step.hand-allotted[seat]:step.hand;
+      }
+      const handTotal=allocation.reduce((a,b)=>a+b,0);
+      table=step.pattern==='handsRest'?stock-handTotal:step.table;
+      if(table<0||handTotal+table>stock)throw Error('This deal requests more cards than the '+stock+' remaining in stock.');
+    }else{
+      if(!recipients.length)throw Error('An equal split needs at least one selected player.');
+      table=step.pattern==='tableSplit'?step.table:0;
+      if(table>stock)throw Error('This deal requests more table cards than remain in stock.');
+      const each=Math.floor((stock-table)/recipients.length);remainder=(stock-table)%recipients.length;
+      for(const seat of recipients)allocation[seat]=each;
+      if(step.remainder==='table')table+=remainder;
+      if(step.remainder==='uneven')for(const seat of recipients.slice(0,remainder))allocation[seat]++;
+    }
+    return {allocation,toTable:table,remainder,total:table+allocation.reduce((a,b)=>a+b,0)};
+  }
+  function openingRestrictions(step){return [...(step.rule?[step.rule]:[]),...(Array.isArray(step.rules)?step.rules:[])];}
+  function openingSelector(spec){
+    const standard={jacks:c=>c.rank===11,jacks7:c=>c.rank===11||cardKey(c)==='D7',aces:c=>c.rank===1,kings:c=>c.rank===13,high:c=>c.rank>=9&&c.rank<=13};
+    if(standard[spec.cards])return standard[spec.cards];
+    if(spec.cards!=='custom')throw Error('Choose the cards used by this requirement.');
+    const raw=Array.isArray(spec.custom)?spec.custom:String(spec.custom||'').split(/[,;\s]+/).filter(Boolean),selectors=[];
+    const ranks={A:1,J:11,Q:12,K:13},suits={'♣':'C','♦':'D','♥':'H','♠':'S'};
+    for(let token of raw){
+      token=String(token).toUpperCase().replace(/[♣♦♥♠]/g,s=>suits[s]);
+      if(token==='JOKER'){selectors.push(c=>c.suit==='X');continue;}
+      let m=token.match(/^([CDHSX])(\d+)(@\d+)?$/);
+      if(m){const suit=m[1],rank=Number(m[2]),exact=m[3]?token:null;if(rank<1||rank>(suit==='X'?6:13))throw Error('Invalid card identity: '+token+'.');selectors.push(c=>exact?c.id===exact:c.suit===suit&&(suit==='X'?cardKey(c)===suit+rank:c.rank===rank));continue;}
+      m=token.match(/^(A|J|Q|K|\d+)([CDHS])?$/);
+      if(!m)throw Error('Unrecognized card selector: '+token+'.');
+      const rank=ranks[m[1]]??Number(m[1]),suit=m[2];
+      if(rank<1||rank>13)throw Error('Card ranks must be A, 2–10, J, Q or K.');
+      selectors.push(c=>c.suit!=='X'&&c.rank===rank&&(!suit||c.suit===suit));
+    }
+    if(!selectors.length)throw Error('Select at least one card for the requirement.');
+    return card=>selectors.some(matches=>matches(card));
+  }
+  function openingSequencePreview(input={},options={}){
+    const r=normalizeRules(input),sequence=getOpeningSequence(r),n=Number.isInteger(r.playerCount)&&r.playerCount>=2&&r.playerCount<=6?r.playerCount:2;
+    const dealer=options.dealer??(r.turnDirection===-1?1:n-1),flow={opener:seatAfter(r,dealer)};
+    const errors=[],warnings=[],results=[],hands=Array(n).fill(0),allotted=Array(n).fill(0),visibility=[],deck=makeDeck(r);
+    let stock=deck.length,table=0,hidden=0,conditional=false,countConditional=false,played=false,hasBid=false,ended=false;
+    const fail=(message,result)=>{errors.push(message);if(result)result.error=message;};
+    if(!Array.isArray(sequence)||sequence.length>64){fail('Use an opening sequence containing at most 64 steps.');return {sequence,results,stock,table,hands,allotted,errors,warnings,error:errors[0],valid:false,playable:false,conditional:false,legacy:false};}
+    if(new Set(sequence.map(s=>String(s.id))).size!==sequence.length)fail('Each opening step needs a distinct identifier.');
+    if(sequence.some(s=>s.kind==='legacy'))return {sequence,results:sequence.map(s=>({id:s.id,kind:s.kind,text:s.label||'Begin normal play',legacy:true})),stock:null,table:null,hands:null,allotted:null,errors,warnings,error:null,valid:r.openingSequence==null,playable:r.openingSequence==null,conditional:true,legacy:true};
+    for(const step of sequence){
+      const result={id:step.id,kind:step.kind,before:stock,after:stock,error:'',conditional};results.push(result);
+      if(ended){fail('Begin normal play must be the final step.',result);break;}
+      try{
+        if(step.kind==='deal'){
+          const enums={to:['all','opener','others','chosen','none','dealer','cutter','bidder'],pattern:['fixed','tableSplit','handsRest','split'],basis:['more','total'],remainder:['stock','table','uneven'],visible:['up','down','top','count']};
+          for(const [key,values] of Object.entries(enums))if(!values.includes(step[key]))throw Error('Invalid opening deal '+key+'.');
+          if(step.to==='chosen'&&(!Array.isArray(step.chosen)||new Set(step.chosen).size!==step.chosen.length||step.chosen.some(i=>!Number.isInteger(i)||i<0||i>=n)))throw Error('Choose distinct, existing player seats.');
+          const recipients=openingRecipients(r,dealer,step,flow);
+          if(step.to==='chosen'&&!recipients.length)throw Error('Choose at least one player, or select table only.');
+          const numbers=[];
+          if(recipients.length&&['fixed','handsRest'].includes(step.pattern))numbers.push(step.hand);
+          if(['fixed','tableSplit'].includes(step.pattern))numbers.push(step.table);
+          if(step.visible==='count')numbers.push(step.exposed);
+          if(numbers.some(x=>!Number.isSafeInteger(x)||x<0))throw Error('Opening card counts must be nonnegative whole numbers.');
+          const planned=openingAllocation(step,stock,recipients,allotted,n);Object.assign(result,planned);
+          if(step.visible==='count'&&step.exposed>planned.toTable)throw Error('The number exposed exceeds the new table cards.');
+          const source=step.source||{kind:'stock'};
+          if(!['stock','cards'].includes(source.kind))throw Error('Choose stock or specified cards as the deal source.');
+          if(source.kind==='cards'){
+            if(!Array.isArray(source.cards)||source.cards.length!==planned.total)throw Error('Specify exactly one card identity for every card dealt by this step.');
+            const pool=deck.slice();
+            for(const id of source.cards){const i=pool.findIndex(c=>String(id).includes('@')?c.id===id:cardKey(c)===id);if(i<0)throw Error('The specified card '+id+' is unavailable in this deck.');pool.splice(i,1);}
+            if(stock!==deck.length){conditional=true;warnings.push('Step '+step.id+': specified cards must still be in stock when this step runs.');}
+          }
+          const restrictions=openingRestrictions(step);
+          if(step.rules!=null&&!Array.isArray(step.rules)||restrictions.length>16)throw Error('Use at most 16 card requirements in one deal.');
+          for(const spec of restrictions){
+            if(!spec||typeof spec!=='object')throw Error('Invalid card requirement.');
+            for(const [key,values] of Object.entries({target:['table','hands','wholeTable'],condition:['exclude','require','limit'],action:['replace','move','aside','restart'],timing:['before','after']}))if(!values.includes(spec[key]??(key==='timing'?'before':null)))throw Error('Invalid card requirement '+key+'.');
+            if(spec.condition==='limit'&&(!Number.isSafeInteger(spec.limit)||spec.limit<0))throw Error('Requirement limits must be nonnegative whole numbers.');
+            if(spec.action==='replace'&&!['buried','bottom'].includes(spec.placement||'bottom'))throw Error('Choose where replaced cards return to stock.');
+            if(spec.action==='replace'&&!['retry','restart'].includes(spec.replacementFailure||'retry'))throw Error('Choose whether a rejected replacement is replaced again or restarts the opening.');
+            if(spec.action==='move'&&openingSeat(r,dealer,spec.recipient,flow)==null)throw Error('Choose an existing player to receive corrected cards.');
+            if(spec.action==='move'&&spec.target==='hands'&&recipients.includes(openingSeat(r,dealer,spec.recipient,flow)))throw Error('A hand correction cannot give cards back to the same checked player.');
+            if(played&&(spec.action==='restart'||spec.replacementFailure==='restart'||spec.target==='wholeTable'))throw Error('Whole-opening restarts and whole-table corrections must precede the opening play.');
+            if(spec.condition==='require'&&['move','aside'].includes(spec.action))throw Error('A missing required card needs replacement or a restart.');
+            const matches=openingSelector(spec),size=spec.target==='table'?planned.toTable:spec.target==='wholeTable'?table+planned.toTable:null;
+            if(spec.condition==='require'&&(!deck.some(matches)||size===0||spec.target==='hands'&&recipients.some(i=>hands[i]+planned.allocation[i]===0)))throw Error('The selected cards cannot satisfy this requirement.');
+            if(spec.condition==='require'&&spec.target==='hands'&&deck.filter(matches).length<recipients.length)throw Error('The deck has too few required cards for every selected hand.');
+            if(spec.condition==='exclude'&&spec.action!=='aside'&&size!=null&&size>deck.filter(c=>!matches(c)).length)throw Error('The deck has too few allowed cards to satisfy this requirement.');
+          }
+          for(let i=0;i<n;i++){hands[i]+=planned.allocation[i];allotted[i]+=planned.allocation[i];}
+          if(table!=null)table+=planned.toTable;stock-=planned.total;
+          const visible=step.visible==='up'?planned.toTable:step.visible==='top'?Math.min(1,planned.toTable):step.visible==='count'?step.exposed:0;
+          visibility.push(...Array.from({length:planned.toTable},(_,i)=>i>=planned.toTable-visible));hidden=visibility.filter(v=>!v).length;
+          if(restrictions.length){conditional=true;countConditional=countConditional||restrictions.some(s=>['move','aside'].includes(s.action));warnings.push('Step '+step.id+': card requirements are checked against the actual dealt cards. Later quantities are provisional until corrections finish.');}
+          result.after=stock;result.text=planned.allocation.filter((_,i)=>recipients.includes(i)).join(' / ')+' to selected hands · '+planned.toTable+' to table · '+stock+' in stock';
+          result.conditional=conditional;
+        }else if(step.kind==='bid'){
+          if(!Number.isSafeInteger(step.min)||!Number.isSafeInteger(step.max)||step.min<1||step.max<step.min||step.max>30)throw Error('Use a bid range of whole numbers from 1 to 30.');
+          if(typeof step.held!=='boolean')throw Error('Choose whether the bid must match a held card.');
+          if(!hands[flow.opener])throw Error('The opening player needs a hand before bidding.');
+          if(step.held&&!deck.some(c=>openingBidValues(c,r).some(v=>v>=step.min&&v<=step.max)))throw Error('No card in this deck can satisfy the bid.');
+          hasBid=true;flow.bidder=flow.opener;result.text='Opening player bids '+step.min+'–'+step.max+(step.held?' using a held value':'');
+        }else if(step.kind==='reveal'){
+          if(!['all','top','count','until'].includes(step.amount))throw Error('Choose how many table cards to reveal.');
+          if(step.amount==='count'&&(!Number.isSafeInteger(step.count)||step.count<1||!countConditional&&step.count>hidden))throw Error('Choose a positive reveal count no greater than the hidden table cards.');
+          if(step.amount==='all')visibility.fill(true);
+          else if(step.amount==='count'){let left=step.count;for(let i=visibility.length-1;i>=0&&left;i--)if(!visibility[i]){visibility[i]=true;left--;}}
+          else if(visibility.length)visibility[visibility.length-1]=true;
+          hidden=visibility.filter(v=>!v).length;
+          if(step.amount==='until')conditional=true;
+          result.text=step.amount==='all'?'Reveal all table cards':step.amount==='until'?'Reveal through the first non-jack':'Reveal '+(step.amount==='top'?'the top card':step.count+' hidden cards');
+        }else if(step.kind==='play'){
+          if(played)throw Error('Only one opening play is supported. Use hand replenishment for subsequent deals during play.');
+          if(!['normal','bid'].includes(step.ruleType))throw Error('Choose normal play or following the bid.');
+          if(step.ruleType==='bid'&&!hasBid)throw Error('Add a bid before the opening play that follows it.');
+          if(!hands[flow.opener])throw Error('The opening player needs a card for the opening turn.');
+          if(hidden&&r.tableMode!=='stack')throw Error('Reveal the face-down table cards before the opening play.');
+          hands[flow.opener]--;played=true;table=null;conditional=true;result.text='Opening player takes one turn';
+        }else if(step.kind==='begin'){
+          ended=true;
+          if(hands.every(h=>h===0))throw Error('Deal at least one playable hand before normal play begins.');
+          if(hidden&&r.tableMode!=='stack')throw Error('Reveal the face-down table cards before normal play begins.');
+          result.text='Begin normal play';
+        }else throw Error('Unknown opening step: '+step.kind+'.');
+      }catch(error){fail('Step '+step.id+': '+error.message,result);break;}
+    }
+    if(r.openingSequence!=null&&(r.familyCalls!=='none'||r.profileEconomy==='papillon'||r.profileOpening==='chkobba'))fail('This named opening has additional game-specific decisions. Keep its established opening or explicitly disable that protocol before replacing it.');
+    if(r.openingSequence!=null&&r.openingCapture!=='none')fail('Opening capture awards require the established opening protocol.');
+    if(r.openingSequence!=null&&sequence.some(s=>s.kind==='play')&&(r.sequenceResponse!=='none'||r.familyCalls!=='none'||r.multiHandCapture||r.orangeClaims||r.handDeclaration!=='none'))fail('This opening turn cannot share a response, declaration, multi-card, or orange-call protocol.');
+    const refill=getReplenishment(r);
+    if(!errors.length&&!countConditional){const conflict=replenishmentConflict(stock,n,refill);if(conflict)fail(conflict);}
+    if(!errors.length){const conflict=openingDeclarationConflict(r,countConditional?null:hands,refill);if(conflict)fail(conflict);}
+    if(!errors.length&&r.stockTurn&&!countConditional&&stock!==hands.reduce((a,b)=>a+b,0))fail('A stock-card second action needs one remaining stock card for every hand card at the end of the opening.');
+    return {sequence,results,stock,table,hands,allotted,errors,warnings:[...new Set(warnings)],error:errors[0]||null,valid:!errors.length,playable:!errors.length,conditional,legacy:false};
+  }
+  function validateOpeningSettings(r,issue){
+    if(r.openingSequence!=null){
+      const preview=openingSequencePreview(r);
+      if(preview.legacy)issue('error','An established opening descriptor cannot run as a custom sequence. Keep the established opening or replace it with explicit steps.',['openingSequence']);
+      for(const message of preview.errors)issue('error',message,['openingSequence','replenishment','playerCount',r.deckCounts!=null?'deckCounts':'deckMode']);
+      for(const message of preview.warnings)issue('warning',message,['openingSequence']);
+    }
+    if(r.replenishment!=null){
+      const p=r.replenishment;
+      if(!p||typeof p!=='object'||!['empty','turn','never'].includes(p.when)||!['equal','uneven','strict','table'].includes(p.final)||!['regular','zwicker','krypkasino'].includes(p.schedule)||p.when!=='never'&&(!Number.isSafeInteger(p.count)||p.count<1))issue('error','Choose a valid replenishment trigger, positive count, final-deal policy and schedule.',['replenishment']);
+      if(r.familyCalls!=='none'||r.drawBeforePlay||r.stockTurn&&p.when!=='never')issue('error','This game-specific stock or turn protocol retains its established replenishment.',['replenishment','familyCalls','drawBeforePlay','stockTurn']);
+      if(p.schedule==='zwicker'&&(r.playerCount!==4||makeDeck(r).length!==55||p.when!=='empty'))issue('error','The Zwicker replenishment schedule needs four players, 55 cards and empty-hand batches.',['replenishment','playerCount','deckMode']);
+      if(p.schedule==='krypkasino'&&(makeDeck(r).length!==104||p.when!=='empty'))issue('error','The Krypkasino replenishment schedule needs 104 cards and empty-hand batches.',['replenishment','deckMode']);
+      const declarationConflict=openingDeclarationConflict(r,null,p);if(declarationConflict)issue('error',declarationConflict,['replenishment','handDeclaration']);
+      if(r.openingSequence==null){const preview=openingSequencePreview(r);if(!preview.legacy)for(const message of preview.errors)issue('error',message,['replenishment','playerCount','initialTableSize']);}
+    }
+  }
+  function replenishmentConflict(stock,players,p,batch=0){
+    if(p?.when!=='empty'||!Number.isSafeInteger(p.count)||p.count<1||!Number.isInteger(players)||players<1)return null;
+    while(stock>0){
+      const size=p.schedule==='zwicker'?(batch===0?4:5):p.schedule==='krypkasino'?4:p.count,full=players*size;
+      if(stock>=full){stock-=full;batch++;continue;}
+      if(p.final==='strict')return 'The remaining stock cannot be exhausted in complete replenishment batches.';
+      if(p.final==='equal'&&stock%players)return 'The remaining stock cannot be divided into equal final hands. Choose another final-deal policy.';
+      break;
+    }
+    return null;
+  }
+  function openingDeclarationConflict(r,hands,p){
+    if(r.handDeclaration==='none')return null;
+    const count=r.handDeclaration==='cirullone'?9:3;
+    if(hands?.some(n=>n!==count))return 'The selected hand declaration requires every initial hand to contain '+count+' cards.';
+    if(r.handDeclaration==='cirullone'&&p.when!=='never')return 'Cirullone declarations require nine-card hands dealt in full without replenishment.';
+    if(p.when!=='never'&&p.when!=='legacy'&&(p.count!==count||p.schedule!=='regular'))return 'The selected hand declaration requires replenishment in '+count+'-card hands.';
+    return null;
+  }
+  function openingRandom(state){
+    const flow=state.openingFlow;flow.rngState=(Math.imul(flow.rngState>>>0,1664525)+1013904223)>>>0;
+    return flow.rngState/4294967296;
+  }
+  function openingTableEntries(state){
+    const entries=[...state.table,...(state.hiddenTable||[])],order=state.openingFlow?.tableOrder||[];
+    return entries.slice().sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
+  }
+  function exposeOpeningEntries(state,entries){
+    const ids=new Set(entries.map(e=>e.id));
+    state.table.push(...(state.hiddenTable||[]).filter(e=>ids.has(e.id)));
+    state.hiddenTable=(state.hiddenTable||[]).filter(e=>!ids.has(e.id));
+    const order=state.openingFlow?.tableOrder||[];state.table.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
+  }
+  function openingCredit(state,card,seat){
+    const flow=state.openingFlow,old=flow.credits[card.id];
+    if(old!=null)flow.allotted[old]--;
+    if(seat==null)delete flow.credits[card.id];
+    else {flow.credits[card.id]=seat;flow.allotted[seat]++;}
+  }
+  function applyOpeningRequirement(state,spec,newEntries,recipients){
+    const flow=state.openingFlow,matches=openingSelector(spec),ids=new Set(newEntries.map(e=>e.id));
+    const scopes=spec.target==='hands'?recipients:[null];
+    for(const seat of scopes){
+      const refs=()=>seat!=null?state.players[seat].hand.map(card=>({card,seat})):openingTableEntries(state).filter(e=>e.type==='loose'&&(spec.target==='wholeTable'||ids.has(e.id))).map(entry=>({card:entry.card,entry}));
+      let satisfied=false;
+      for(let tries=0;tries<512;tries++){
+        const current=refs(),selected=current.filter(ref=>matches(ref.card));
+        const bad=spec.condition==='exclude'?selected:spec.condition==='limit'?selected.slice(spec.limit):selected.length?[]:current.slice(-1);
+        if(spec.condition==='require'&&!current.length)throw Error('An empty card group cannot contain a required card.');
+        if(!bad.length){satisfied=true;break;}
+        if(spec.action==='restart'){const error=Error('Restart opening');error.openingRestart=true;throw error;}
+        for(const ref of bad){
+          const old=ref.card,wasPublic=ref.entry?state.table.some(e=>e.id===ref.entry.id):(state.players[ref.seat].exposedCardIds||[]).includes(old.id);
+          if(ref.seat!=null){const p=state.players[ref.seat];p.hand=p.hand.filter(c=>c.id!==old.id);p.exposedCardIds=(p.exposedCardIds||[]).filter(id=>id!==old.id);openingCredit(state,old,null);}
+          else if(spec.action==='aside'){state.table=state.table.filter(e=>e.id!==ref.entry.id);state.hiddenTable=(state.hiddenTable||[]).filter(e=>e.id!==ref.entry.id);}
+          if(spec.action==='replace'){
+            const index=spec.placement==='buried'&&state.stock.length>1?1+Math.floor(openingRandom(state)*(state.stock.length-1)):0;
+            state.stock.splice(index,0,old);
+          }else if(spec.action==='move'){
+            const recipient=openingSeat(state.rules,state.dealer,spec.recipient,flow);state.players[recipient].hand.push(old);
+            if(spec.credit!==false)openingCredit(state,old,recipient);
+            if(wasPublic){const p=state.players[recipient];p.exposedCardIds=[...new Set([...(p.exposedCardIds||[]),old.id])];}
+          }else {state.setAside.push(old);if(!wasPublic||(spec.timing||'before')==='before')(state.hiddenAsideIds??=[]).push(old.id);}
+          if(spec.action!=='aside'){
+            if(!state.stock.length)throw Error('The card correction needs a replacement, but the stock is empty.');
+            const replacement=state.stock.pop();
+            if(spec.replacementFailure==='restart'&&(spec.condition==='require'?!matches(replacement):matches(replacement))){const error=Error('Restart opening');error.openingRestart=true;throw error;}
+            if(ref.seat!=null){state.players[ref.seat].hand.push(replacement);openingCredit(state,replacement,ref.seat);}
+            else ref.entry.card=replacement;
+          }
+          const visibility=(spec.timing||'before')==='after'&&wasPublic;
+          flow.events.push({step:flow.index,action:spec.action,...(visibility?{card:cardName(old)}:{}),message:(visibility?cardName(old):'A card')+(spec.action==='replace'?' was returned to stock and replaced.':spec.action==='move'?' was transferred and replaced.':' was set aside.')});
+          if(flow.events.length>100)flow.events.shift();
+        }
+      }
+      if(!satisfied)throw Error('The opening card requirement could not be satisfied after 512 corrections.');
+    }
+  }
+  function executeOpeningDeal(state,step){
+    const flow=state.openingFlow,recipients=openingRecipients(state.rules,state.dealer,step,flow);
+    const plan=openingAllocation(step,state.stock.length,recipients,flow.allotted,state.players.length),source=step.source||{kind:'stock'};
+    const explicit=source.kind==='cards'?source.cards.slice():null;
+    const take=()=>{
+      if(!state.stock.length)throw Error('The opening deal has exhausted its stock.');
+      if(!explicit)return state.stock.pop();
+      const id=explicit.shift(),exact=state.stock.findIndex(c=>c.id===id),index=exact>=0?exact:String(id).includes('@')?-1:state.stock.findIndex(c=>cardKey(c)===id);
+      if(index<0)throw Error('The specified card '+id+' is no longer in stock.');
+      return state.stock.splice(index,1)[0];
+    };
+    if(explicit&&explicit.length!==plan.total)throw Error('The specified card list does not match this step’s actual allocation.');
+    // Table first, then one card per selected player in dealing order. Sources
+    // therefore have a stable, visible meaning even with duplicate packs.
+    const entries=[];state.hiddenTable=state.hiddenTable||[];
+    for(let i=0;i<plan.toTable;i++){const entry={id:'t'+state.nextId++,type:'loose',card:take()};entries.push(entry);state.hiddenTable.push(entry);flow.tableOrder.push(entry.id);}
+    const left=plan.allocation.slice();
+    while(left.some(x=>x>0))for(const seat of recipients)if(left[seat]>0){const card=take();state.players[seat].hand.push(card);openingCredit(state,card,seat);left[seat]--;}
+    for(const spec of openingRestrictions(step))if((spec.timing||'before')==='before')applyOpeningRequirement(state,spec,entries,recipients);
+    const present=entries.filter(e=>state.table.includes(e)||state.hiddenTable.includes(e));
+    const expose=step.visible==='up'?present.length:step.visible==='top'?Math.min(1,present.length):step.visible==='count'?step.exposed:0;
+    if(expose>present.length)throw Error('Card corrections left fewer table cards than the requested face-up count.');
+    if(expose)exposeOpeningEntries(state,present.slice(-expose));
+    for(const spec of openingRestrictions(step))if(spec.timing==='after')applyOpeningRequirement(state,spec,entries,recipients);
+    // Later corrections must not silently undo an earlier requirement.
+    for(const spec of openingRestrictions(step)){
+      const matches=openingSelector(spec),groups=spec.target==='hands'?recipients.map(i=>state.players[i].hand):[openingTableEntries(state).filter(e=>e.type==='loose'&&(spec.target==='wholeTable'||entries.some(x=>x.id===e.id))).map(e=>e.card)];
+      if(groups.some(cards=>{const count=cards.filter(matches).length;return spec.condition==='exclude'?count>0:spec.condition==='require'?count===0:count>spec.limit;}))throw Error('The opening card requirements conflict after correction.');
+    }
+    state.dealNumber=1;state.pluckUsed=state.players.map(()=>false);
+  }
+  function executeOpeningReveal(state,step){
+    const ordered=openingTableEntries(state).slice().reverse(),hidden=new Set((state.hiddenTable||[]).map(e=>e.id));let entries=[];
+    if(step.amount==='all')entries=ordered;
+    else if(step.amount==='top')entries=ordered.slice(0,1);
+    else if(step.amount==='count'){
+      entries=ordered.filter(e=>hidden.has(e.id)).slice(0,step.count);
+      if(entries.length!==step.count)throw Error('There are fewer hidden table cards than the reveal count.');
+    }else for(const entry of ordered){entries.push(entry);if(entry.type!=='loose'||entry.card.rank!==11)break;}
+    exposeOpeningEntries(state,entries);
+  }
+  function openingBidValues(card,rules){const values=cardValues(card,rules,'hand');return values.length?values:card.suit==='X'?[]:[card.rank];}
+  function legalOpeningBids(state){
+    if(state.openingFlow&&state.opening?.stage==='bid'){
+      const step=state.rules.openingSequence[state.openingFlow.index],hand=state.players[state.opening.bidder].hand;
+      return Array.from({length:step.max-step.min+1},(_,i)=>step.min+i).filter(value=>!step.held||hand.some(c=>openingBidValues(c,state.rules).includes(value))).map(value=>({kind:'bid',value}));
+    }
+    return legalSeepBids(state);
+  }
+  function restartOpeningSequence(state){
+    const flow=state.openingFlow;
+    if(flow.played)throw Error('The opening cannot restart after a card has been played.');
+    if(++flow.attempts>512)throw Error('Unable to satisfy the opening requirements after 512 complete deals.');
+    state.stock=shuffle(makeDeck(state.rules),()=>openingRandom(state));state.table=[];state.hiddenTable=[];state.setAside=[];state.hiddenAsideIds=[];
+    for(const player of state.players){player.hand=[];player.exposedCardIds=[];}
+    flow.index=0;flow.allotted=state.players.map(()=>0);flow.credits={};flow.tableOrder=[];flow.bid=null;flow.bidder=null;
+    state.opening=null;state.turn=flow.opener;state.dealNumber=0;state.nextId=1;
+  }
+  function continueOpeningSequence(state){
+    const flow=state.openingFlow,steps=state.rules.openingSequence;
+    while(flow.index<steps.length){
+      const step=steps[flow.index];
+      try{
+        if(step.kind==='deal')executeOpeningDeal(state,step);
+        else if(step.kind==='reveal')executeOpeningReveal(state,step);
+        else if(step.kind==='bid'){
+          flow.bidder=flow.opener;state.turn=flow.bidder;state.opening={stage:'bid',bidder:flow.bidder,bid:flow.bid,sequence:true,hiddenTableCount:(state.hiddenTable||[]).length};
+          if(!legalOpeningBids(state).length)throw Error('The opening player has no legal bid. Add a hand requirement before bidding.');
+          state.lastAction='Opening player must bid '+step.min+'–'+step.max+'.';return;
+        }else if(step.kind==='play'){
+          if(flow.played)throw Error('Only one opening play is allowed.');
+          if(!state.players[flow.opener].hand.length)throw Error('The opening player has no card to play.');
+          if((state.hiddenTable||[]).length&&state.rules.tableMode!=='stack')throw Error('Reveal the table before the opening play.');
+          state.turn=flow.opener;state.opening={stage:'play',bidder:flow.bidder??flow.opener,bid:flow.bid,sequence:true,ruleType:step.ruleType,hiddenTableCount:(state.hiddenTable||[]).length};
+          if(step.ruleType==='bid'&&flow.bid==null)throw Error('The opening turn needs a previous bid.');
+          state.lastAction='Opening player takes one turn'+(step.ruleType==='bid'?' following the bid of '+flow.bid:'')+'.';return;
+        }else if(step.kind==='begin'){
+          if((state.hiddenTable||[]).length&&state.rules.tableMode!=='stack')throw Error('Reveal the table before normal play begins.');
+          if(state.players.every(p=>!p.hand.length))throw Error('Normal play cannot begin with every hand empty.');
+          const conflict=replenishmentConflict(state.stock.length,state.players.length,getReplenishment(state.rules));if(conflict)throw Error(conflict);
+          const declarationConflict=openingDeclarationConflict(state.rules,state.players.map(p=>p.hand.length),getReplenishment(state.rules));if(declarationConflict)throw Error(declarationConflict);
+          if(state.rules.stockTurn&&state.stock.length!==state.players.reduce((sum,p)=>sum+p.hand.length,0))throw Error('The remaining stock must contain one card for every hand card in this stock-action game.');
+          state.openingAllotments=flow.allotted.slice();state.openingEvents=flow.events.slice();
+          state.turn=flow.played?flow.turnAfterPlay:flow.opener;state.opening=null;state.openingFlow=null;state.replenishmentNumber=0;
+          for(let i=0;i<state.players.length&&!state.players[state.turn].hand.length;i++)state.turn=seatAfter(state.rules,state.turn);
+          if(captureFamilyEnabled(state.rules)){state.family.batch=1;familyPrepareTurn(state);}
+          return;
+        }else throw Error('This opening step cannot be executed.');
+        flow.index++;
+      }catch(error){if(error.openingRestart){restartOpeningSequence(state);continue;}throw Error('Opening step '+step.id+': '+error.message);}
+    }
+    throw Error('The opening sequence needs a final Begin normal play step.');
+  }
+  function beginOpeningSequence(state,random){
+    state.openingFlow={index:0,opener:seatAfter(state.rules,state.dealer),bidder:null,bid:null,played:false,turnAfterPlay:null,allotted:state.players.map(()=>0),credits:{},tableOrder:[],events:[],attempts:0,rngState:Math.floor(random()*4294967296)>>>0};
+    state.hiddenTable=[];
+    if(captureFamilyEnabled(state.rules))state.family={bonus:state.players.map(()=>0),stage:'play',hiddenCapturedIds:state.players.map(()=>[]),captureSets:state.players.map(()=>[]),batch:0};
+    continueOpeningSequence(state);
+  }
+  function completeOpeningTurn(state,playerIndex){
+    if(!state.openingFlow||state.opening?.stage!=='play')return false;
+    const flow=state.openingFlow;flow.played=true;flow.turnAfterPlay=seatAfter(state.rules,playerIndex);flow.index++;
+    state.opening=null;state.buildingTurn=null;continueOpeningSequence(state);return true;
+  }
+  function useCustomReplenishment(state){return state.rules.replenishment!=null||state.rules.openingSequence!=null;}
+  function hasPlayableStock(state){
+    if(!state.stock.length)return false;
+    if(state.openingFlow||state.rules.stockTurn||state.rules.drawBeforePlay)return true;
+    return !useCustomReplenishment(state)||getReplenishment(state.rules).when!=='never';
+  }
+  function replenishHands(state,playerIndex=null){
+    if(state.openingFlow)return false;
+    const p=getReplenishment(state.rules),n=state.players.length;
+    if(p.when==='never'||p.when==='legacy'||!state.stock.length)return false;
+    if(p.when==='turn'){
+      if(playerIndex==null)return false;
+      const hand=state.players[playerIndex].hand;let dealt=false;
+      while(state.stock.length&&hand.length<p.count){hand.push(state.stock.pop());dealt=true;}
+      if(state.knownStockBottom&&!state.stock.some(c=>c.id===state.knownStockBottom.id))state.knownStockBottom=null;
+      return dealt;
+    }
+    if(state.players.some(player=>player.hand.length))return false;
+    const batch=state.replenishmentNumber||0,size=p.schedule==='zwicker'?(batch===0?4:5):p.schedule==='krypkasino'?4:p.count;
+    let count=Math.min(state.stock.length,n*size);
+    if(p.final==='strict'&&count<n*size)throw Error('The remaining stock does not form a complete replenishment batch.');
+    if(p.final==='equal'&&count%n)throw Error('The remaining stock cannot form equal final hands.');
+    if(p.final==='table')count-=count%n;
+    for(const player of state.players){player.declarationBlocked=false;player.declaredGroup=[];player.exposedCardIds=[];}
+    for(let i=0;i<count;i++)state.players[seatAfter(state.rules,state.dealer,i+1)].hand.push(state.stock.pop());
+    if(p.final==='table'&&state.stock.length<n)while(state.stock.length)state.table.push({id:'t'+state.nextId++,type:'loose',card:state.stock.pop()});
+    if(state.knownStockBottom&&!state.stock.some(c=>c.id===state.knownStockBottom.id))state.knownStockBottom=null;
+    state.replenishmentNumber=batch+1;state.dealNumber=(state.dealNumber||0)+1;state.pluckUsed=state.players.map(()=>false);
+    if(state.rules.removeCourtsOnDeal){const courts=state.table.filter(e=>e.type==='loose'&&e.card.rank>=11&&e.card.rank<=13);state.setAside.push(...courts.flatMap(cardsInElement));state.table=state.table.filter(e=>!courts.includes(e));}
+    if(state.family)state.family.batch=(state.family.batch||0)+1;
+    return count>0;
+  }
   function makeState(rules = rulesFor(), dealer = null, scores = [], round = 1, random = Math.random) {
     rules=normalizeRules(rules);
     const validation=validateRules(rules);
@@ -3361,7 +3862,8 @@
       round, phase: 'playing', result: null, lastAction: 'New hand dealt.',
       log: [], moveNumber: 0
     };
-    if(captureFamilyEnabled(rules)){beginCaptureFamily(state,random);}
+    if(rules.openingSequence!=null){if(rules.seepRules)state.seepLead=(scores[0]||0)-(scores[1]||0);beginOpeningSequence(state,random);}
+    else if(captureFamilyEnabled(rules)){beginCaptureFamily(state,random);}
     else if(rules.seepRules){
       state.seepLead=(scores[0]||0)-(scores[1]||0);
       beginSeepOpening(state,random);
@@ -3380,6 +3882,7 @@
         state.log.push(state.lastAction);
       }
     }
+    if(rules.replenishment!=null&&!state.openingFlow){const conflict=replenishmentConflict(state.stock.length,n,getReplenishment(rules));if(conflict)throw Error(conflict);}
     return state;
   }
   function newMatch(rules = rulesFor(), random = Math.random) {
@@ -4155,6 +4658,8 @@
     return state.opening?.stage==='keepOrTable'||state.orangeWindow||state.rules.profileEconomy==='papillon'&&!papillonCanCapture(state);
   }
   function profileStatus(state,viewer=0){
+    if(state.openingFlow&&state.opening?.stage==='bid')return {title:'Opening bid',message:'Choose one of the allowed bids before the opening continues.',handSelectable:false,tableSelectable:false};
+    if(state.openingFlow&&state.opening?.stage==='play')return {title:'Opening turn',message:state.opening.ruleType==='bid'?'Build '+state.opening.bid+' or play a matching card.':'Play one turn before the opening sequence continues.',handSelectable:true,tableSelectable:true};
     if(state.opening?.stage==='keepOrTable')return {title:'Chkobba opening',message:state.turn===viewer?'Keep your drawn card, or place it in the four-card opening layout.':'The first player is choosing where to place the drawn card.',handSelectable:false,tableSelectable:false};
     if(state.orangeWindow)return {title:'Orange call',message:'The capture contained hearts (red) and diamonds (yellow). The current caller can claim 10 points or pass.',handSelectable:false,tableSelectable:false};
     if(state.players[state.turn]?.declaredGroup?.length)return {title:'Declared group',message:'Play the remaining declared cards before selecting another card.',handSelectable:true,tableSelectable:true};
@@ -4509,6 +5014,12 @@
 
   function validateAction(state, action, skipPolicies = false) {
     if (!state || state.phase !== 'playing') return { ok: false, reason: 'This hand has ended.' };
+    if(state.openingFlow&&state.opening?.stage==='bid')return action?.kind==='bid'&&state.turn===state.opening.bidder&&legalOpeningBids(state).some(b=>b.value===action.value)?{ok:true}:{ok:false,reason:'Choose an allowed opening bid.'};
+    if(state.openingFlow&&state.opening?.stage==='play'&&['claim','handDeclare','openingChoice','orangeClaim','orangePass','spreadHand','papillonTriple'].includes(action?.kind))return {ok:false,reason:'Complete the opening play before normal-play declarations.'};
+    if(state.openingFlow&&state.opening?.stage==='play'&&state.opening.ruleType==='bid'&&captureFamilyEnabled(state.rules)){
+      const card=state.players[state.turn].hand.find(c=>c.id===action?.cardId);
+      if(!card||!openingBidValues(card,state.rules).includes(state.opening.bid))return {ok:false,reason:'Play a card matching the opening bid.'};
+    }
     if(captureFamilyEnabled(state.rules))return validateFamilyAction(state,action);
     if(['handDeclare','openingChoice','orangeClaim','orangePass','spreadHand','papillonTriple'].includes(action?.kind)){
       const option=profileActions(state).find(a=>sameProfileAction(a,action)&&((a.targetIds||[]).slice().sort().join(',')===(action.targetIds||[]).slice().sort().join(',')));
@@ -4592,8 +5103,8 @@
     }
     if (!outcome.ok) return outcome;
     if((buildingTurn(state).pendingCaptureIds||[]).some(id=>state.table.some(e=>e.id===id)&&(action.kind!=='capture'||!selectedIds.includes(id))))return {ok:false,reason:'Your hand card must capture every opposing build augmented this turn.'};
-    if(state.rules.seepRules&&state.opening?.stage==='play'){
-      if(action.kind==='build'?action.value!==state.opening.bid:card.rank!==state.opening.bid)
+    if(state.opening?.stage==='play'&&(state.openingFlow?state.opening.ruleType==='bid':state.rules.seepRules)){
+      if(action.kind==='build'?action.value!==state.opening.bid:!openingBidValues(card,state.rules).includes(state.opening.bid))
         return {ok:false,reason:`The opening play must build ${state.opening.bid}, or play a card of that value.`};
     }
     if(action.kind==='capture'&&!outcome.power&&state.rules.captureRule!=='total'&&state.rules.directPriority&&state.rules.directCapture!==false){
@@ -4675,7 +5186,7 @@
   function sweepEligible(state,card,selection){
     const rules=state.rules,player=state.players[state.turn];
     const handCards=state.players.reduce((n,p)=>n+p.hand.length,0)-(player.hand.some(c=>c.id===card.id)?1:0);
-    if(rules.ignoreOpeningSweep&&state.moveNumber===0||rules.ignoreFinalSweep&&!state.stock.length&&handCards===0||rules.ignoreLastBatchSweep&&!state.stock.length)return false;
+    if(rules.ignoreOpeningSweep&&state.moveNumber===0||rules.ignoreFinalSweep&&!hasPlayableStock(state)&&handCards===0||rules.ignoreLastBatchSweep&&!hasPlayableStock(state))return false;
     if(rules.sweepScoreLimit&&player.score>=rules.sweepScoreLimit)return false;
     if(rules.cardPowers==='pasur'&&card.rank===11||rules.cardPowers==='aceNoSweep'&&card.rank===1||rules.cardPowers==='jackSweep'&&rules.sweepValue==='sum'&&card.rank===11)return false;
     if(rules.cardPowers==='basra'){
@@ -4814,6 +5325,7 @@
     return {ok:true,description:state.lastAction};
   }
   function completePlayedTurn(state,playerIndex,swept=false){
+    if(completeOpeningTurn(state,playerIndex))return;
     const player=state.players[playerIndex],count=state.players.length;
     if(finishProfileImmediate(state))return;
     const repeat=state.rules.extraAfterSweep&&!swept&&state.extraTurnFor===playerIndex;
@@ -4821,16 +5333,19 @@
     else if(state.extraTurnFor===playerIndex)state.extraTurnFor=null;
     // Draw Cassino: the player who just played immediately replenishes their hand.
     // Ordinary Cassino waits until both four-card hands have been played.
-    if ((state.rules.drawMode || state.rules.dealMode==='draw') && state.stock.length && player.hand.length < (state.rules.handSize||4)) {
+    if(useCustomReplenishment(state)){
+      if(getReplenishment(state.rules).when==='turn'&&replenishHands(state,playerIndex))state.lastAction+=' Replacement cards drawn.';
+    }else if ((state.rules.drawMode || state.rules.dealMode==='draw') && state.stock.length && player.hand.length < (state.rules.handSize||4)) {
       player.hand.push(state.stock.pop());
       state.lastAction += ' Replacement card drawn.';
     }
 
     if (state.players.every(p=>!p.hand.length)) {
-      if (state.stock.length) {
-        drawCards(state);
+      if (state.stock.length&&(!useCustomReplenishment(state)||getReplenishment(state.rules).when==='empty')) {
+        if(useCustomReplenishment(state))replenishHands(state);else drawCards(state);
         if(state.rules.multiHandCapture)state.turn=seatAfter(state.rules,state.dealer);
         state.lastAction += ' New cards dealt.';
+        if(state.players.every(p=>!p.hand.length))finishHand(state);
       } else {
         finishHand(state);
       }
@@ -4843,8 +5358,24 @@
       if(state.extraTurnFor!=null&&!state.players[state.extraTurnFor].hand.length)state.extraTurnFor=null;
     }
   }
-  function applyAction(state, action) {
-    if(state&&captureFamilyEnabled(state.rules))return applyFamilyAction(state,action);
+  function applyAction(state,action){
+    // A correction can be impossible for the actual shuffled cards. Keep a
+    // failed interactive opening action atomic, including its RNG and credits.
+    if(!state?.openingFlow)return applyActionInternal(state,action);
+    const snapshot=openingCopy(state);
+    try{return applyActionInternal(state,action);}catch(error){for(const key of Object.keys(state))delete state[key];Object.assign(state,snapshot);return {ok:false,reason:error.message};}
+  }
+  function applyActionInternal(state, action) {
+    if(state?.openingFlow&&state.opening?.stage==='bid'){
+      const checked=validateAction(state,action);if(!checked.ok)return checked;
+      const actor=state.turn,flow=state.openingFlow;flow.bid=action.value;flow.bidder=actor;flow.index++;
+      state.lastActor=actor;state.opening=null;state.lastAction=state.players[actor].name+' bid '+action.value+'.';state.log.push(state.lastAction);
+      continueOpeningSequence(state);return {ok:true,description:state.players[actor].name+' bid '+action.value+'.'};
+    }
+    if(state&&captureFamilyEnabled(state.rules)){
+      if(state.openingFlow){const checked=validateAction(state,action);if(!checked.ok)return checked;}
+      return applyFamilyAction(state,action);
+    }
     const checked = validateAction(state, action);
     if (!checked.ok) return { ok: false, reason: checked.reason };
     if(checked.profileAction)return applyProfileAction(state,checked.profileAction);
@@ -4924,7 +5455,7 @@
     }
     state.lastActor=playerIndex;
     state.turn=seatAfter(state.rules,playerIndex);
-    if(state.rules.seepRules&&state.opening?.stage==='play')completeSeepDeal(state);
+    if(!state.openingFlow&&state.rules.seepRules&&state.opening?.stage==='play')completeSeepDeal(state);
     // Resolve an earned capture/sweep win before an optional orange call.
     if(state.rules.orangeClaims&&finishProfileImmediate(state))return {ok:true,description};
     if(effectiveKind==='capture'&&state.rules.orangeClaims&&checked.selected.some(e=>cardsInElement(e).some(c=>c.suit==='H'))&&checked.selected.some(e=>cardsInElement(e).some(c=>c.suit==='D'))){
@@ -4934,7 +5465,7 @@
   }
   function advanceAfterHandPlay(state,playerIndex,swept){
     state.turn=seatAfter(state.rules,playerIndex);
-    if(state.rules.seepRules&&state.opening?.stage==='play')completeSeepDeal(state);
+    if(!state.openingFlow&&state.rules.seepRules&&state.opening?.stage==='play')completeSeepDeal(state);
     completePlayedTurn(state,playerIndex,swept);
   }
 
@@ -5379,7 +5910,8 @@
     return true;
   }
   function allComputerMoves(state, limit = 500, limits = {}) {
-    if(captureFamilyEnabled(state.rules))return familyActions(state).slice(0,limit);
+    if(state.openingFlow&&state.opening?.stage==='bid')return legalOpeningBids(state);
+    if(captureFamilyEnabled(state.rules))return familyActions(state).filter(move=>!state.openingFlow||validateAction(state,move).ok).slice(0,limit);
     const profile=profileActions(state);if(profileMandatoryActions(state))return profile;
     if(state.rules.seepRules&&state.opening?.stage==='bid')return legalSeepBids(state);
     const moves=[...profile,...buildingFamilyActions(state)].filter(m=>cpuPlaytestAllowed(state,m,limits));
@@ -5444,7 +5976,7 @@
       if(move.kind==='capture'){
         const selection=state.table.filter(e=>move.targetIds.includes(e.id));
         const value=[card,...selection.flatMap(cardsInElement)].reduce((sum,c)=>sum+seepCardPoints(c,state.rules),0);
-        const final=!state.stock.length&&state.players.every((p,i)=>p.hand.length===(i===state.turn?1:0));
+        const final=!hasPlayableStock(state)&&state.players.every((p,i)=>p.hand.length===(i===state.turn?1:0));
         return value+(selection.length===state.table.length&&!final?(state.moveNumber===0?25:50):0)+selection.length*.1;
       }
       if(['build','tableBuild','pileBuild'].includes(move.kind)){
@@ -5482,9 +6014,10 @@
     return -0.1 - (cardKey(card)==='D10' ? 4 : 0) - (cardKey(card)==='S2' ? 2 : 0) - (card.rank === 1 ? 1.1 : 0) - (v >= 8 ? 0.35 : 0);
   }
   function chooseComputerMove(state, random = Math.random) {
+    if(state.openingFlow&&state.opening?.stage==='bid')return quickLegalMove(state);
     if(captureFamilyEnabled(state.rules)){
       if(state.rules.difficulty==='hard'||state.rules.difficulty==='expert')return analyzeComputerMove(publicPosition(state),{random}).move;
-      const options=familyOutcomes(state);if(!options.length)throw Error('No legal capture-family action.');
+      const options=familyOutcomes(state).filter(option=>!state.openingFlow||validateAction(state,option.action).ok);if(!options.length)throw Error('No legal capture-family action.');
       if(state.rules.difficulty==='casual'&&state.rules.familyCalls!=='money'){const captures=options.filter(o=>['capture','steal','stockCapture'].includes(o.action.kind));const choices=captures.length&&random()<.78?captures:options;return choices[Math.floor(random()*choices.length)].action;}
       let best=options[0],bestScore=-Infinity;for(const option of options){const score=familyOutcomeScore(state,option)+random()*.6;if(score>bestScore){best=option;bestScore=score;}}return best.action;
     }
@@ -5540,7 +6073,8 @@
   // play. Optional interruption bounds search in pathological positions.
   // Hints collapse identical visible selections, AI keeps distinct actions.
   function* legalActions(state,stop=()=>false,visibleOnly=false,limits={}) {
-    if(state&&captureFamilyEnabled(state.rules)){for(const move of familyActions(state))if(!stop())yield move;return;}
+    if(state?.openingFlow&&state.opening?.stage==='bid'){yield* legalOpeningBids(state);return;}
+    if(state&&captureFamilyEnabled(state.rules)){for(const move of familyActions(state))if(!stop()&&(!state.openingFlow||validateAction(state,move).ok))yield move;return;}
     if(!state||state.phase!=='playing')return;
     const special=profileActions(state).filter(move=>move.kind!=='claim');yield* special;if(profileMandatoryActions(state))return;
     if(state.rules.seepRules&&state.opening?.stage==='bid'){yield* legalSeepBids(state);return;}
@@ -5629,7 +6163,17 @@
   function publicProfileFields(state){
     return {opening:state.opening||null,orangeWindow:state.orangeWindow||null,profilePool:state.profilePool||0,
       papillonCandidates:state.papillonCandidates||[],papillonForcedSpread:state.papillonForcedSpread??null,
-      lastSpread:state.lastSpread??null,papillonCardCarry:state.papillonCardCarry||1,dominicanEvents:state.dominicanEvents||[]};
+      lastSpread:state.lastSpread??null,papillonCardCarry:state.papillonCardCarry||1,dominicanEvents:state.dominicanEvents||[],
+      replenishmentNumber:state.replenishmentNumber||0,openingAllotments:state.openingAllotments||null,
+      openingEvents:state.openingEvents||[],openingFlow:state.openingFlow?{index:state.openingFlow.index,opener:state.openingFlow.opener,bidder:state.openingFlow.bidder,bid:state.openingFlow.bid,played:state.openingFlow.played,turnAfterPlay:state.openingFlow.turnAfterPlay,allotted:state.openingFlow.allotted.slice(),tableOrder:state.openingFlow.tableOrder.slice(),events:openingCopy(state.openingFlow.events),attempts:state.openingFlow.attempts}:null};
+  }
+  function restoreSampleOpening(state,view,random){
+    Object.assign(state,openingCopy(publicProfileFields(view)));
+    if(state.openingFlow){
+      state.openingFlow.credits=Object.fromEntries(state.players.flatMap((p,i)=>p.hand.map(c=>[c.id,i])));
+      state.openingFlow.rngState=Math.floor(random()*4294967296)>>>0;
+    }
+    return state;
   }
   function publicProfilePlayer(player){
     return {profilePoints:player.profilePoints||0,profileSweepPoints:player.profileSweepPoints||0,
@@ -5646,7 +6190,7 @@
     return JSON.parse(JSON.stringify({rules:state.rules,players,table:state.table,...(captureFamilyEnabled(state.rules)?familyPublicFields(state,root):{}),
       stockCount:state.stock.length,turn:root,lastCapture:state.lastCapture,extraTurnFor:state.extraTurnFor,lastActor:state.lastActor,previousPlay:state.previousPlay,scoreCarry:state.scoreCarry,
       nextId:state.nextId,moveNumber:state.moveNumber,dealer:state.dealer,
-      round:state.round,phase:state.phase,...publicProfileFields(state),unclaimedCount:(state.unclaimed||[]).length,dealNumber:state.dealNumber,setAside:state.setAside,buildSignals:state.buildSignals,buildingTurn:state.buildingTurn,pluckUsed:state.pluckUsed,...(state.rules.seepRules?{opening:state.opening||null,
+      round:state.round,phase:state.phase,...publicProfileFields(state),unclaimedCount:(state.unclaimed||[]).length,dealNumber:state.dealNumber,setAside:(state.setAside||[]).filter(c=>!(state.hiddenAsideIds||[]).includes(c.id)),hiddenAsideCount:(state.setAside||[]).filter(c=>(state.hiddenAsideIds||[]).includes(c.id)).length,hiddenTableCount:(state.hiddenTable||[]).length,hiddenTableSlots:(state.hiddenTable||[]).map(e=>e.id),buildSignals:state.buildSignals,buildingTurn:state.buildingTurn,pluckUsed:state.pluckUsed,...(state.rules.seepRules?{opening:state.opening||null,
         hiddenTableCount:(state.hiddenTable||[]).length,seepLead:state.seepLead||0}:{})}));
   }
   // Draw a plausible hidden world from the unseen deck. Public build
@@ -5696,21 +6240,23 @@
       if(hidden[i].length!==count)return null;
     }
     const hiddenTableCount=view.hiddenTableCount||0;
-    if(remaining.length<view.stockCount+hiddenTableCount)return null;
-    const hiddenTable=remaining.splice(0,hiddenTableCount).map((card,i)=>({id:'seep-hidden-'+i,type:'loose',card}));
+    if(remaining.length<view.stockCount+hiddenTableCount+(view.hiddenAsideCount||0))return null;
+    const hiddenTable=remaining.splice(0,hiddenTableCount).map((card,i)=>({id:view.hiddenTableSlots?.[i]||'seep-hidden-'+i,type:'loose',card}));
+    const hiddenAside=remaining.splice(0,view.hiddenAsideCount||0);
     const players=view.players.map((p,i)=>({name:p.name,score:p.score||0,sweeps:p.sweeps||0,
       captureBonuses:{sameSuit:0,largeCapture:0,previousCard:0,...p.captureBonuses},
       ...publicProfilePlayer(p),captured:view.rules.africanRules==='swazi'&&!sameSide(view.rules,i,root)&&p.captured.length?[...shuffle(p.captured.slice(0,-1),random),p.captured.at(-1)]:p.captured.slice(),hand:(i===root?p.hand:hidden[i]).slice(),...(view.rules.seepRules?{sweepPoints:p.sweepPoints||0}:{})}));
-    return {rules:view.rules,players,table:view.table.slice(),stock:remaining.slice(0,view.stockCount),unclaimed:remaining.slice(view.stockCount,view.stockCount+(view.unclaimedCount||0)),
+    return restoreSampleOpening({rules:view.rules,players,table:view.table.map(e=>({...e})),stock:remaining.slice(0,view.stockCount),unclaimed:remaining.slice(view.stockCount,view.stockCount+(view.unclaimedCount||0)),hiddenTable,
       turn:root,lastCapture:view.lastCapture,extraTurnFor:view.extraTurnFor,lastActor:view.lastActor,previousPlay:view.previousPlay?{...view.previousPlay}:null,scoreCarry:{cards:0,...view.scoreCarry},nextId:view.nextId,moveNumber:view.moveNumber,
-      dealer:view.dealer,round:view.round,phase:view.phase,result:null,lastAction:'',log:[],...JSON.parse(JSON.stringify(publicProfileFields(view))),dealNumber:view.dealNumber,setAside:(view.setAside||[]).slice(),buildSignals:(view.buildSignals||[]).map(s=>({...s})),buildingTurn:view.buildingTurn?JSON.parse(JSON.stringify(view.buildingTurn)):null,pluckUsed:(view.pluckUsed||[]).slice(),
-      ...(view.rules.seepRules?{opening:view.opening?{...view.opening}:null,hiddenTable,seepLead:view.seepLead||0}:{})};
+      dealer:view.dealer,round:view.round,phase:view.phase,result:null,lastAction:'',log:[],...JSON.parse(JSON.stringify(publicProfileFields(view))),dealNumber:view.dealNumber,setAside:[...(view.setAside||[]),...hiddenAside],hiddenAsideIds:hiddenAside.map(c=>c.id),buildSignals:(view.buildSignals||[]).map(s=>({...s})),buildingTurn:view.buildingTurn?JSON.parse(JSON.stringify(view.buildingTurn)):null,pluckUsed:(view.pluckUsed||[]).slice(),
+      ...(view.rules.seepRules?{opening:view.opening?{...view.opening}:null,seepLead:view.seepLead||0}:{})},view,random);
   }
   // Cheap legal safety move: direct captures (including owned builds), then
   // a legal trail. A valid state always permits one or the other. No hidden
   // cards are read, even when the worker is unavailable or times out.
   function quickLegalMove(state){
-    if(captureFamilyEnabled(state.rules)){const options=familyOutcomes(state);if(!options.length)throw Error('No legal family action.');return options.reduce((best,option)=>familyOutcomeScore(state,option)>familyOutcomeScore(state,best)?option:best).action;}
+    if(state.openingFlow&&state.opening?.stage==='bid')return legalOpeningBids(state).reduce((best,move)=>!best||moveScore(state,move)>moveScore(state,best)?move:best,null);
+    if(captureFamilyEnabled(state.rules)){const options=familyOutcomes(state).filter(option=>!state.openingFlow||validateAction(state,option.action).ok);if(!options.length)throw Error('No legal family action.');return options.reduce((best,option)=>familyOutcomeScore(state,option)>familyOutcomeScore(state,best)?option:best).action;}
     const profile=preferredProfileAction(state);if(profile)return profile;
     if(state.rules.seepRules&&state.opening?.stage==='bid'){
       const bids=legalSeepBids(state);
@@ -5733,7 +6279,7 @@
     throw new Error('No simple legal move in the current position.');
   }
   function simulationCopy(state){
-    if(captureFamilyEnabled(state.rules))return JSON.parse(JSON.stringify({...state,log:[]}));
+    if(captureFamilyEnabled(state.rules)||state.openingFlow)return JSON.parse(JSON.stringify({...state,log:[]}));
     // Cards, groups and rules are immutable during applyAction. Only copy
     // the containers it mutates, not the entire serialized match history.
     return {...state,...JSON.parse(JSON.stringify(publicProfileFields(state))),players:state.players.map(p=>({...p,hand:p.hand.slice(),captured:p.captured.slice(),declaredGroup:(p.declaredGroup||[]).slice(),exposedCardIds:(p.exposedCardIds||[]).slice(),captureBonuses:{...p.captureBonuses}})),
@@ -5864,7 +6410,7 @@
     }
     // Late-hand residue matters: favor retaining the last-capture right
     // when few actions remain. Search handles the actual award exactly.
-    if(!state.stock.length&&state.lastCapture!==null){
+    if(!hasPlayableStock(state)&&state.lastCapture!==null){
       const left=p.hand.length+q.hand.length;
       score+=(state.lastCapture===root?1:-1)*tableWorth*.23/(1+left*.35);
     }
@@ -5876,6 +6422,7 @@
   // over common sampled worlds. A partial iteration never replaces the
   // last completed one. Small perfect-information endgames can be exact.
   function analyzeComputerMove(view,options={}){
+    if(view.openingFlow){const world=samplePublicPosition(view,options.random||Math.random);if(!world)throw Error('No plausible opening position.');const moves=allComputerMoves(world);if(!moves.length)throw Error('No legal opening action.');const move=moves.reduce((best,next)=>moveScore(world,next)>moveScore(world,best)?next:best);return {move,nodes:0,rootMoves:moves.length,rootTruncated:false,completedDepth:0,samplesUsed:1,exact:false};}
     if(captureFamilyEnabled(view.rules)){const world=samplePublicPosition(view,options.random||Math.random);if(!world)throw Error('No plausible capture-family world.');const moves=familyOutcomes(world),ranked=moves.map(option=>({move:option.action,score:familyOutcomeScore(world,option)})).sort((a,b)=>b.score-a.score);if(!ranked.length)throw Error('No legal family action.');return {move:ranked[0].move,nodes:moves.length,rootMoves:moves.length,rootTruncated:false,completedDepth:1,samplesUsed:1,exact:false};}
     const expert=view.rules.difficulty==='expert',root=view.turn;
     const random=options.random||Math.random,now=options.now||Date.now;
@@ -6041,7 +6588,7 @@
       if(houses.some(b=>b.value<9||b.value>13||!buildOwners(b).length||buildOwners(b).some(owner=>owner>=state.players.length)))return 'Invalid Seep house.';
       if(houses.some(b=>b.groups.some(group=>group.reduce((sum,c)=>sum+c.rank,0)!==b.value)))return 'Invalid Seep house group.';
       if(state.rules.seepHouseLimit&&houses.length>state.rules.seepHouseLimit)return 'Too many Seep houses.';
-      if(state.opening?.stage==='bid'&&(state.table.length||(state.hiddenTable||[]).length!==4))return 'Invalid hidden Seep opening.';
+      if(!state.openingFlow&&state.opening?.stage==='bid'&&(state.table.length||(state.hiddenTable||[]).length!==4))return 'Invalid hidden Seep opening.';
     }
     if(state.phase==='playing'){
       if(!state.players[state.turn]?.hand.length&&!(hasBuildingTurns(state.rules)&&buildingTurn(state).played)&&!state.orangeWindow&&!state.stockCard&&state.family?.stage!=='response'&&state.family?.stage!=='laughForeplay'&&state.rules.familyCalls!=='money')return 'Active player has no cards.';
@@ -6074,7 +6621,8 @@
     return {tested:count,completed,zeroScore,failures,validation};
   }
   return { CAPTURE_RULE_OPTIONS, familyActions, familyStatus, captureFamilyEnabled, SUITS, BUILDING_RULE_OPTIONS, exposedPileTops, tableCardValues, buildingFamilyActions, buildingFamilyStatus, DEFAULT_RULES, PRESETS, PRESET_CATALOG, DIFFICULTY_INFO, scoreCategories, scoreHelp, allCards, deckComposition, cardKey, initialCardValues, standardCardValues, initialCardPoints, cardPoints, captureBonusPoints, scoreSequences, availableValues, buildTargets, ruleActivity, activeRules, teamModesFor, seatAssignments, sideFor, scoringSides, sameSide, rulesFor, normalizeRules, validateRules, checkInvariants, simulateRules, cardValues, makeDeck, makeState, newMatch,
-    buildOwners,seepCardPoints,legalSeepBids,seatAfter,
+    buildOwners,seepCardPoints,legalSeepBids,legalOpeningBids,seatAfter,
+    getOpeningSequence,openingSequencePreview,getReplenishment,normalizeOpeningStep,normalizeOpeningSequence,normalizeReplenishment,
     PROFILE_RULE_OPTIONS,PROFILE_SOURCES,profileActions,profileStatus,handDeclarationOptions,lockedClaimPoints,
     cardName, cardValue, cardsInElement, findPartition, validateAction, claimStatus,
     legalBuildOptions, contextualBuildOptions, legalActions, applyAction, scoreHand, finishHand, nextHand,

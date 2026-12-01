@@ -1,25 +1,27 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+globalThis.FishingPresetOptions=require('../src/preset-options.js');
 const E=require('../src/engine.js'),app=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
 function harness(saved=null,current=E.rulesFor()){
   const markup=app.slice(app.indexOf('  const SETTING_INFO = {'),app.indexOf('  function renderMenu()'));
   const state=app.slice(app.indexOf('  function openSettings('),app.indexOf("  app.addEventListener('change'"));
-  return new Function('E','customRules','current',"let game={rules:current},draft=null,draftPreset='classic',customDraft=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,info:()=>{difficultyInfoOpen=true;},difficulty:v=>{draft.difficulty=v;},issues:()=>{rulesIssuesOpen=true;},rules:()=>({...draft}),preset:()=>draftPreset,effective:effectiveDraftRules};")(E,saved,current);
+  return new Function('E','customRules','current',"let game={rules:current},draft=null,draftPreset='classic',customDraft=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,info:()=>{difficultyInfoOpen=true;},difficulty:v=>{draft.difficulty=v;},issues:()=>{rulesIssuesOpen=true;},rules:()=>({...draft}),preset:()=>draftPreset,effective:effectiveDraftRules};")(E,saved,current);
 }
 const make=()=>{const h=harness();h.open('newgame');return h;};
 const blocked=h=>/data-action="apply-settings"[^>]*disabled/.test(h.html());
-test('One dropdown includes all studied games, eleven rule tabs have no duplicate settings',()=>{
+test('Search includes all studied games; ten rule tabs have no duplicate settings',()=>{
  const h=make(),html=h.html();
- const tabs=['players','deck','deal','bidding','values','capture','build','turn','score','lab','troubleshooting'];
+ const tabs=['players','deck','deal','values','capture','build','turn','score','lab','troubleshooting'];
  assert.equal((html.match(/data-setting="preset"/g)||[]).length,1);
  assert.equal((html.match(/data-action="setup-difficulty"/g)||[]).length,4);
  assert.equal((html.match(/data-action="apply-settings"/g)||[]).length,1);
  assert.equal((html.match(/role="tab"/g)||[]).length,tabs.length);
  assert.equal((html.match(/role="tabpanel"/g)||[]).length,tabs.length);
  assert.equal((html.match(/aria-selected="true"/g)||[]).length,1);
- for(const k of ['deckPreset','handSize','initialTableSize','winningScore','forcedCapture','builds','faceMode','scoreMode','biddingMode','seepVariant'])assert.equal((html.match(new RegExp('data-setting="'+k+'"','g'))||[]).length,1,k);
+ for(const k of ['deckPreset','winningScore','forcedCapture','builds','faceMode','scoreMode','seepVariant'])assert.equal((html.match(new RegExp('data-setting="'+k+'"','g'))||[]).length,1,k);
  assert.equal((html.match(/data-action="customize-deck"/g)||[]).length,1);
  assert.doesNotMatch(html,/data-setting="(?:deckMode|deckCards|deckSize|packCount|jokerSet|jokerCount)"/);
- for(const p of E.PRESET_CATALOG)assert.ok(html.includes('value="'+p.id+'"'),p.name);
+ assert.match(html,/id="preset-search"[^>]*role="combobox"/);assert.doesNotMatch(html,/data-setting="biddingMode"/);
+ assert.equal((html.match(/class="sequence-begin"/g)||[]).length,1);
  assert.deepEqual([...html.matchAll(/data-action="rules-tab" data-value="([^"]+)"/g)].map(match=>match[1]),tabs);
 });
 test('Each CPU level has an actual policy description',()=>{
@@ -27,7 +29,7 @@ test('Each CPU level has an actual policy description',()=>{
  h.difficulty('expert');h.choose('suipi');assert.equal(h.rules().difficulty,'expert');
 });
 test('All presets load; research previews cannot start or accidentally become Custom',()=>{
- const h=make();for(const p of E.PRESET_CATALOG){h.choose(p.id);assert.deepEqual(h.rules(),E.rulesFor(p.id));assert.equal(blocked(h),p.status==='preview',p.name);}
+ const h=make();for(const p of globalThis.FishingPresetOptions.catalog(E)){h.choose(p.id);assert.deepEqual(h.rules(),{...globalThis.FishingPresetOptions.rulesFor(E,p.id),presetEntryId:p.id});assert.equal(blocked(h),p.status==='preview',p.name);}
  h.choose('suipi');assert.equal(h.rules().handSize,8);assert.equal(h.rules().matchDeals,2);
  h.choose('diloti');assert.equal(h.rules().scoreProfile,'diloti');assert.equal(h.rules().sweepPoints,10);
  h.choose('zwicker');assert.doesNotMatch(h.html(),/Research preview/);assert.equal(blocked(h),false);
@@ -44,6 +46,6 @@ test('Custom editing and dependency preferences remain functional',()=>{
 });
 test('Legacy saved rule aliases survive',()=>{
  const h=harness(E.rulesFor('classic',{royalAces:true,drawMode:true,buildAnything:true}));h.open('newgame');h.choose('custom');
- assert.match(h.html(),/value="14" selected/);assert.match(h.html(),/value="draw" selected/);
+ assert.match(h.html(),/value="14" selected/);assert.match(h.html(),/data-setting="replenishmentField"/);assert.match(h.html(),/value="turn" selected/);
  h.set('buildObligation',true);assert.equal(h.rules().buildAnything,false);
 });

@@ -1,4 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+globalThis.FishingPresetOptions=require('../src/preset-options.js');
 const E=require('../src/engine.js'),app=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
 const section=(from,to)=>app.slice(app.indexOf(from),app.indexOf(to,app.indexOf(from)+from.length));
 const clone=value=>JSON.parse(JSON.stringify(value));
@@ -10,7 +11,7 @@ function harness(storage=memory(),current=E.rulesFor(),customRules=null){
   return new Function('E','localStorage','current','customRules',`
     let game={rules:current},draft=null,draftPreset='classic',customDraft=null;
     let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';
-    const render=()=>{},escapeHtml=String,confirm=()=>true,saveCustomRules=()=>{};
+    const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String,confirm=()=>true,saveCustomRules=()=>{};
     function startNewMatch(rules){game={rules:E.normalizeRules(rules)};modal='';draft=null;}
     ${markup}${state}
     function play(){const action='apply-settings';${startAction}}
@@ -92,4 +93,24 @@ test('Initial install still opens Classic and legacy custom preferences remain a
   const h=harness(memory(),E.rulesFor(),E.rulesFor('royal',{name:'Custom Fishing',handSize:6}));
   h.open('newgame');assert.equal(h.preset(),'classic');
   h.choose('custom');assert.equal(h.rules().royal,true);assert.equal(h.rules().handSize,6);
+});
+
+test('A fresh setup resets a named range to its minimum without modifying the current match',()=>{
+  const h=harness();h.open('newgame');h.set('playerCount',4);h.play();
+  assert.equal(h.snapshot().game.rules.playerCount,4);
+  h.open('newgame');assert.equal(h.preset(),'classic');assert.equal(h.rules().playerCount,2);
+  assert.equal(h.snapshot().game.rules.playerCount,4,'Opening the next setup does not alter the game being resumed');
+});
+
+test('New count-specific preset identities survive start, cancellation and persisted-match reload',()=>{
+  const P=globalThis.FishingPresetOptions;
+  for(const baseId of ['scopa','chineseTen','pisti']){
+    const entry=P.catalog(E).find(option=>option.baseId===baseId&&option.id!==baseId&&option.status==='playable');
+    assert.ok(entry,baseId+' has a distinct eligible variant');
+    const store=memory(),h=harness(store);h.open('newgame');h.choose(entry.id);h.play();
+    const snapshot=h.snapshot();h.open('newgame');assert.equal(h.preset(),entry.id);
+    h.choose('classic');h.open('newgame');assert.equal(h.preset(),entry.id,'Browsing did not replace the played identity');
+    const fresh=harness(store,snapshot.game.rules,snapshot.customRules);fresh.open('newgame');
+    assert.equal(fresh.preset(),entry.id);assert.equal(fresh.rules().playerCount,Math.min(...entry.players));
+  }
 });

@@ -1,4 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+globalThis.FishingPresetOptions=require('../src/preset-options.js');
 const E=require('../src/engine.js'),app=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
 const section=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)+a.length));
 const card=id=>E.allCards().find(c=>c.id===id);
@@ -6,7 +7,7 @@ function setupUI(){
   const markup=section('  const SETTING_INFO = {','  function renderMenu()');
   const state=section('  function openSettings(',"  app.addEventListener('change'");
   return new Function('E',`let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;
-    let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const render=()=>{},escapeHtml=String;
+    let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;
     ${markup}${state}
     return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,effective:effectiveDraftRules,rules:()=>draft,
       point:updateCardPoints,pointCard:key=>pointCardKey=key,info:key=>detailSetting=key};`)(E);
@@ -16,13 +17,13 @@ test('Complete new profiles are selectable with their actual scoring and capture
   for(const id of ['escoba','basra','pasur','cicera','seep','scopaReBello','scopaNapola','scopaScalette']){
     h.choose(id);const r=h.effective(),html=h.html();
     assert.equal(E.validateRules(r).playable,true,id);
-    assert.match(html,new RegExp('<option value="'+id+'" selected>'));
+    assert.match(html,new RegExp('id="variation-picker" data-setting="preset" value="'+id+'"'));
     assert.doesNotMatch(html,/data-action="apply-settings"[^>]*disabled/);
     assert.ok(html.includes('value="'+r.scoreProfile+'" selected'),id+' score option');
   }
   h.choose('pasur');assert.match(h.html(),/value="62" selected/);
-  h.choose('seep');assert.match(h.html(),/value="bid" selected/);
-  assert.match(h.html(),/data-setting="handSize"[^>]*disabled/);
+  h.choose('seep');assert.ok(E.getOpeningSequence(h.rules()).some(step=>step.kind==='bid'));
+  assert.match(h.html(),/data-field="min"/);assert.doesNotMatch(h.html(),/data-setting="biddingMode"/);
   assert.match(h.html(),/value="-1" selected/);
 });
 test('Card points and sequence controls preserve custom edits across profile switches',()=>{
@@ -59,10 +60,10 @@ test('Seep bid controls enable only held bid values and explain the constrained 
     const button=html.match(new RegExp('<button[^>]+data-value="'+value+'"[^>]*>'))[0];
     assert.equal(!button.includes('disabled'),E.validateAction(game,{kind:'bid',value}).ok);
   }
-  assert.match(ui.message(),/revealed after the bid/);
+  assert.match(ui.message(),/Choose 9–13 using a value in your hand/);assert.match(ui.message(),/opening sequence continues after the bid/);
   const bid=[9,10,11,12,13].find(value=>E.validateAction(game,{kind:'bid',value}).ok);
   assert.equal(E.applyAction(game,{kind:'bid',value:bid}).ok,true);
-  assert.match(ui.message(),new RegExp('Build a house at '+bid));
+  assert.match(ui.message(),new RegExp('Build at '+bid));
   assert.doesNotMatch(ui.controls(true),/data-action="bid"/);
 });
 test('A stationary Pâsur winner can claim during an opponent turn, never during a flight',()=>{

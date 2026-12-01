@@ -39,7 +39,7 @@
     game=E.newMatch(E.rulesFor('classic'),()=>.61);game.turn=0;
     prefs={...prefs,sound:false,animations:false,undo:true,cpuPlaytest:{}};
     checkpoint=null;lastMotion='';toast='';modal='';draft=null;menuSection='general';deckEditorCounts=null;
-    busy=dealing=turnInMotion=false;resetSelection();
+    busy=dealing=turnInMotion=false;presetFilters=[];presetFilterOpen=false;presetSearch='';openingEditorId=null;resetSelection();
     screen=inGame?'game':'home';app.innerHTML='';render();
     if(!inGame)openSettings('newgame');
   }
@@ -96,6 +96,66 @@
         auditAssert(document.activeElement===input,'Moving the retained field group dropped focus');
         auditAssert(input.selectionStart===2&&input.selectionEnd===4,'Moving the retained field group reset the text selection');
       }finally{host.remove();}
+    });
+    await auditCase('Preset search retains its input, focus and caret; keyboard selection clears the query',()=>{
+      auditReset();const input=auditNode('#preset-search');input.focus({preventScroll:true});
+      input.value='pisti';input.setSelectionRange(2,4);input.dispatchEvent(new Event('input',{bubbles:true}));
+      auditAssert(auditNode('#preset-search')===input&&document.activeElement===input,'Searching replaced the input or lost focus');
+      auditAssert(input.selectionStart===2&&input.selectionEnd===4,'Searching moved the text caret');
+      const entries=visiblePresetEntries();auditAssert(entries.length>0&&entries.every(entry=>entry.name.includes('Pişti')),'Accent-insensitive search missed Pişti');
+      input.value='seep';input.setSelectionRange(4,4);input.dispatchEvent(new Event('input',{bubbles:true}));
+      const results=visiblePresetEntries();auditAssert(results.length>1,'Expected several distinct Seep choices');
+      input.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
+      const selected=results[1];input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+      auditAssert(draftPreset===selected.id,'Keyboard selection chose the wrong result');
+      auditAssert(draft.playerCount===Math.min(...selected.players),'Selection did not choose the minimum eligible count');
+      auditAssert(input.value===''&&input.getAttribute('aria-expanded')==='false','Committed search query remained open or uncleared');
+      auditAssert(document.activeElement===input,'Keyboard selection lost the search input focus');
+    });
+    await auditCase('Player-count filters use OR, preserve controls and leave the configured game unchanged',()=>{
+      auditReset();selectVariation('custom');updateDraftSetting('playerCount',5);
+      const snapshot=JSON.stringify(draft),match=JSON.stringify(game);
+      auditNode('[data-action="toggle-preset-filter"]').click();
+      const two=auditNode('[data-setting="presetCountFilter"][value="2"]');two.focus({preventScroll:true});auditChange(two,true);
+      auditAssert(auditNode('[data-setting="presetCountFilter"][value="2"]')===two&&document.activeElement===two,'Filtering replaced or defocused its checkbox');
+      auditChange(auditNode('[data-setting="presetCountFilter"][value="4"]'),true);
+      const expected=presetPickerEntries().filter(entry=>entry.players.some(count=>count===2||count===4));
+      const actual=[...app.querySelectorAll('#preset-results [data-action="choose-preset"]')].map(node=>node.dataset.value);
+      auditAssert(actual.join(',')===expected.map(entry=>entry.id).join(','),'Filters did not produce the alphabetical union');
+      auditAssert(JSON.stringify(draft)===snapshot&&JSON.stringify(game)===match,'Filtering changed the player count or rules');
+      auditNode('[data-action="preset-clear-filters"]').click();
+      auditAssert(visiblePresetEntries().length===presetPickerEntries().length,'Clearing filters did not restore all choices');
+      auditAssert(draft.playerCount===5,'Clearing filters changed the configured player count');
+    });
+    await auditCase('Opening edits preserve focused controls; steps reorder and retain one terminal Begin',()=>{
+      auditReset();selectRulesTab('deal');
+      const first=openingSteps()[0],input=auditNode('[data-setting="openingField"][data-step="'+first.id+'"][data-field="hand"]');
+      const area=auditScrollableArea(),top=area.scrollTop;input.focus({preventScroll:true});input.value='6';input.dispatchEvent(new Event('input',{bubbles:true}));
+      auditAssert(auditNode('#'+input.id)===input&&document.activeElement===input,'Editing an opening quantity replaced or defocused its input');
+      auditAssert(draft.openingSequence[0].hand===6,'Opening quantity was not committed');auditNear(area.scrollTop,top,'Opening edit reset scroll');
+      auditNode('#opening-add > summary').click();auditNode('[data-action="opening-add"][data-value="deal"]').click();
+      const added=openingSteps().at(-2);auditAssert(added.kind==='deal','Add step did not insert a deal');
+      auditChange(auditNode('[data-step="'+added.id+'"][data-field="hand"]'),2);
+      auditNode('#opening-actions-'+added.id+' > summary').click();
+      auditNode('[data-action="opening-move"][data-id="'+added.id+'"][data-direction="-1"]').click();
+      auditAssert(openingSteps()[0].id===added.id&&openingSteps()[0].hand===2,'Reordering lost the edited step or its values');
+      auditAssert(app.querySelectorAll('.sequence-begin').length===1&&openingSteps().at(-1).kind==='begin','Terminal Begin duplicated or moved');
+      auditNode('#opening-actions-'+added.id+' > summary').click();auditNode('[data-action="opening-delete"][data-id="'+added.id+'"]').click();
+      auditAssert(openingSteps().length===2&&openingSteps()[0].hand===6,'Deleting one step changed the original deal');
+    });
+    await auditCase('Opening sequence and replenishment survive saving and reopening through the menu',()=>{
+      auditReset();selectRulesTab('deal');const first=openingSteps()[0];
+      auditChange(auditNode('[data-step="'+first.id+'"][data-field="hand"]'),6);
+      auditNode('#hand-replenishment > summary').click();auditChange(auditNode('#replenishment-count'),2);
+      auditNode('[data-action="save-variant-as"]').click();const input=auditNode('#variant-name');
+      input.value='Opening audit '+menuStateAudit.revision;input.dispatchEvent(new Event('input',{bubbles:true}));auditNode('[data-action="confirm-variant-save"]').click();
+      const id=draftPreset,snapshot=JSON.stringify(draft);auditAssert(id.startsWith('saved-'),'Menu save did not create a variant');
+      auditAssert(JSON.parse(localStorage.getItem(VARIANT_STORE)).some(entry=>entry.id===id),'Variant was not persisted to the isolated test store');
+      selectVariation('scopa');auditNode('[data-action="toggle-preset-picker"]').click();
+      auditNode('[data-action="choose-preset"][data-value="'+id+'"]').click();
+      auditAssert(draftPreset===id&&JSON.stringify(draft)===snapshot,'Selecting the saved option lost its sequence or replenishment');
+      auditAssert(draft.openingSequence[0].hand===6&&draft.replenishment.count===2,'Opening and later-hand quantities became coupled');
+      removeNamedVariant(id);
     });
     await auditCase('Changing a select keeps the active tab, focused control and menu scroll',()=>{
       auditReset();selectRulesTab('score');
@@ -176,7 +236,10 @@
       const deck=auditNode('#rules-area-deck'),deal=auditNode('#rules-area-deal');
       auditAssert(deck.querySelector('[data-setting="deckPreset"]')&&deck.querySelector('[data-action="customize-deck"]'),'Deck options are not in the Deck category');
       auditAssert(!deck.querySelector('[data-setting="handSize"]')&&!deal.querySelector('[data-setting="deckPreset"]'),'Deck composition and dealing controls are mixed together');
-      for(const key of ['initialTableSize','dealMode','handSize','remainderMode'])auditAssert(deal.querySelector('[data-setting="'+key+'"]'),'Missing Dealing control '+key);
+      auditAssert(deal.querySelector('[data-rule-key="openingSequence"]')&&deal.querySelector('[data-rule-key="replenishment"]'),'Opening and replenishment sections are missing');
+      auditAssert(deal.querySelector('[data-field="hand"]')&&deal.querySelector('[data-field="table"]'),'Starting deal quantities are missing');
+      auditAssert(!app.querySelector('#rules-tab-bidding')&&RULE_TABS.length===10,'Obsolete Bidding category remains');
+      auditAssert(auditNode('#rules-area-players').querySelector('[data-action="setup-difficulty"]'),'Difficulty is not in Player Setup');
       selectRulesTab('score');
       const area=auditNode('.variations-content'),tabs=auditNode('.rules-tabs');area.scrollTop=0;
       const top=tabs.getBoundingClientRect().top,areaTop=area.getBoundingClientRect().top;
@@ -221,7 +284,7 @@
     });
     await auditCase('Every deck preset seeds the customization window with its exact composition',()=>{
       auditReset();selectRulesTab('deck');
-      const expectedPresets=['52','54','40-numbers','40-courts','55','104','108'];
+      const expectedPresets=['40-numbers','40-courts','52','54','55','104','108'];
       const picker=auditNode('[data-setting="deckPreset"]');
       auditAssert([...picker.options].map(option=>option.value).join(',')===[...expectedPresets,'custom'].join(','),'Deck presets combo is missing a requested choice');
       for(const preset of expectedPresets){
