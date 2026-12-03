@@ -14,7 +14,7 @@
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.0';
+  const APP_VERSION = '0.13.1';
   let availableUpdate = null;
   let updateReloading = false;
   let checkingForUpdate = false;
@@ -1924,6 +1924,65 @@
     }
     for(const {node,top,left} of scroll)if(node===panel||panel.contains(node)){node.scrollTop=top;node.scrollLeft=left;}
   }
+  // Setup owns keyboard focus while it is open. Only background siblings are
+  // inert: the overlay is sometimes nested inside the mounted home screen.
+  let setupFocusSession=null;
+  function beginSetupFocus(){
+    const doc=app.ownerDocument;
+    if(!doc||setupFocusSession)return;
+    setupFocusSession={invoker:doc.activeElement,screen,inertNodes:new Map(),lastFocused:null,observer:null};
+    const Observer=doc.defaultView?.MutationObserver;
+    if(Observer){
+      setupFocusSession.observer=new Observer(()=>syncSetupFocus());
+      setupFocusSession.observer.observe(app,{childList:true,subtree:true});
+    }
+  }
+  function setupFocusTarget(panel){
+    const title=panel.querySelector('#setup-dialog-title,#deck-customizer-title');
+    if(title){title.tabIndex=-1;return title;}
+    return panel;
+  }
+  function syncSetupFocus(initial=false){
+    const session=setupFocusSession,doc=app.ownerDocument;
+    if(!session||!doc)return;
+    const panel=modal==='settings'?app.querySelector('.overlay .dialog'):null;
+    if(!panel){
+      session.observer?.disconnect();
+      for(const [node,wasInert] of session.inertNodes)node.inert=wasInert;
+      setupFocusSession=null;
+      if(!modal&&screen===session.screen&&session.invoker?.isConnected&&!session.invoker.disabled)session.invoker.focus({preventScroll:true});
+      return;
+    }
+    const title=panel.querySelector('#setup-dialog-title,#deck-customizer-title');
+    if(title)panel.setAttribute('aria-labelledby',title.id);
+    panel.tabIndex=-1;
+    const overlay=panel.closest('.overlay');
+    for(let branch=overlay;branch&&branch!==app;branch=branch.parentElement){
+      for(const sibling of branch.parentElement?.children||[]){
+        if(sibling===branch||sibling.inert)continue;
+        if(!session.inertNodes.has(sibling))session.inertNodes.set(sibling,sibling.inert);
+        sibling.inert=true;
+      }
+    }
+    const focused=doc.activeElement;
+    if(initial||!panel.contains(focused)||focused.closest('[hidden]')){
+      const previous=session.lastFocused;
+      const target=!initial&&previous?.isConnected&&panel.contains(previous)&&!previous.disabled&&!previous.closest('[hidden]')?previous:setupFocusTarget(panel);
+      target.focus({preventScroll:true});
+    }
+    session.lastFocused=panel.contains(doc.activeElement)?doc.activeElement:null;
+  }
+  function trapSetupTab(event){
+    if(event.key!=='Tab'||modal!=='settings'||!setupFocusSession)return;
+    const panel=app.querySelector('.overlay .dialog');if(!panel)return;
+    const controls=[...panel.querySelectorAll('button,input:not([type="hidden"]),select,textarea,a[href],summary,[tabindex]')]
+      .filter(node=>!node.disabled&&node.tabIndex>=0&&!node.closest('[hidden],[inert]')&&node.getClientRects().length);
+    const active=app.ownerDocument.activeElement,first=controls[0],last=controls.at(-1);
+    if(!first){event.preventDefault();panel.focus({preventScroll:true});return;}
+    if(!panel.contains(active)||event.shiftKey&&(active===first||active===panel||active===setupFocusTarget(panel))){
+      event.preventDefault();(event.shiftKey?last:first).focus({preventScroll:true});
+    }else if(!event.shiftKey&&active===last){event.preventDefault();first.focus({preventScroll:true});}
+  }
   // Preserve the menu's viewport independently of the selected rule values.
   function rememberVariationsScroll() {
     const scrollArea = app && app.querySelector && app.querySelector('.variations-content');
@@ -2744,29 +2803,30 @@
     return 'class="'+classes+(disabled?' is-inactive':'')+(rulesFieldIssues.has(key)?' has-rule-conflict':'')+'" data-rule-key="'+key+'"';
   }
   function ruleLabel(key,title){return escapeHtml(title)+(rulesFieldIssues.has(key)?' '+ruleWarningIcon():'');}
-  function ruleControlAttributes(key){
+  function ruleControlAttributes(key,description=''){
     const issues=rulesFieldIssues.get(key);
-    return issues?' aria-describedby="rule-issues-'+key+'"'+(issues.some(issue=>issue.severity!=='warning')?' aria-invalid="true"':''):'';
+    const describedBy=[description,issues?'rule-issues-'+key:''].filter(Boolean).join(' ');
+    return (describedBy?' aria-describedby="'+describedBy+'"':'')+(issues?.some(issue=>issue.severity!=='warning')?' aria-invalid="true"':'');
   }
   function ruleIssueNote(key){
     const issues=rulesFieldIssues.get(key);
     return issues?'<div class="rule-conflict-message" id="rule-issues-'+key+'" data-rule-issues="'+key+'">'+issues.map(issue=>'<p>'+escapeHtml(issue.message)+'</p>').join('')+'</div>':'';
   }
   function ruleInfo(key,title){
-    return '<button type="button" class="var-info rules-info" data-action="info-setting" data-key="'+key+'" aria-label="Explain '+escapeHtml(title)+'" aria-expanded="'+(detailSetting===key)+'">ⓘ</button>';
+    return '<button type="button" class="var-info rules-info" data-action="info-setting" data-key="'+key+'" aria-label="Explain '+escapeHtml(title)+'" aria-expanded="'+(detailSetting===key)+'"'+(detailSetting===key?' aria-controls="rule-help-'+key+'"':'')+'>ⓘ</button>';
   }
   function ruleExplanation(key,options=[],rules=draft){
     if(detailSetting!==key)return '';
     // A single available arrangement is fixed, not an inactive gameplay rule.
     const inactive=key!=='teamMode'&&E.ruleActivity(rules).disabled[key];
-    return '<div class="inline-setting-info rule-option-help">'+(inactive?'<p class="inactive-rule-note"><b>Inactive:</b> this setting has no effect under the current configuration. Your preference is retained.</p>':'')+helpFor(key,options,rules).map(([label,description])=>'<p><b>'+escapeHtml(label)+'</b> — '+escapeHtml(description)+'</p>').join('')+'</div>';
+    return '<div class="inline-setting-info rule-option-help" id="rule-help-'+key+'">'+(inactive?'<p class="inactive-rule-note"><b>Inactive:</b> this setting has no effect under the current configuration. Your preference is retained.</p>':'')+helpFor(key,options,rules).map(([label,description])=>'<p><b>'+escapeHtml(label)+'</b> — '+escapeHtml(description)+'</p>').join('')+'</div>';
   }
   function ruleSwitch(key,title,disabled=false,hint=''){
     disabled=disabled||!!draft.presetBlocker||!!E.ruleActivity(draft).disabled[key];
     const checked=key==='buildObligation'?!draft.buildAnything:!!draft[key];
-    return '<div '+ruleRowAttributes(key,'rules-setting rules-switch',disabled)+'><div class="rules-setting-label"><span class="rules-label">'+ruleLabel(key,title)+'</span>'+
-      (hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</div>'+ruleInfo(key,title)+
-      '<label class="var-toggle"><input type="checkbox" data-setting="'+key+'" '+(checked?'checked ':'')+(disabled?'disabled ':'')+'aria-label="'+escapeHtml(title)+'"'+ruleControlAttributes(key)+'><i></i></label>'+
+    return '<div '+ruleRowAttributes(key,'rules-setting rules-switch',disabled)+'><label class="rules-setting-label" for="rule-'+key+'"><span class="rules-label">'+ruleLabel(key,title)+'</span>'+
+      (hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</label>'+ruleInfo(key,title)+
+      '<label class="var-toggle"><input type="checkbox" id="rule-'+key+'" data-setting="'+key+'" '+(checked?'checked ':'')+(disabled?'disabled ':'')+'aria-label="'+escapeHtml(title)+'"'+ruleControlAttributes(key)+'><i aria-hidden="true"></i></label>'+
       ruleIssueNote(key)+ruleExplanation(key)+'</div>';
   }
   function ruleValue(key){
@@ -2788,11 +2848,16 @@
     disabled=disabled||!!draft.presetBlocker||!!activity.disabled[key];
     const value=ruleValue(key);
     const choices=options.some(option=>String(Array.isArray(option)?option[0]:option)===String(value))||value==null?options:[...options,[value,String(value)]];
+    const selected=choices.find(option=>String(Array.isArray(option)?option[0]:option)===String(value))??choices[0];
+    const selectedLabel=Array.isArray(selected)?selected[1]:selected;
     return '<div '+ruleRowAttributes(key,'rules-setting rules-select',disabled)+'><label class="rules-setting-label" for="rule-'+key+'"><span class="rules-label">'+ruleLabel(key,title)+'</span>'+
       (hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</label>'+ruleInfo(key,title)+
-      '<select id="rule-'+key+'" data-setting="'+key+'" aria-label="'+escapeHtml(title)+'" '+(disabled?'disabled':'')+ruleControlAttributes(key)+'>'+
+      ruleSelectControl('<select id="rule-'+key+'" data-setting="'+key+'" aria-label="'+escapeHtml(title)+'" '+(disabled?'disabled':'')+ruleControlAttributes(key)+'>'+
       choices.map(option=>{const pair=Array.isArray(option)?option:[option,option];const blocked=key==='forcedCapture'&&!activity.forcedOptions.includes(pair[0]);return '<option value="'+escapeHtml(pair[0]===null?'none':pair[0])+'" '+(String(value)===String(pair[0])?'selected':'')+(blocked?' disabled':'')+'>'+escapeHtml(pair[1])+'</option>';}).join('')+
-      '</select>'+ruleIssueNote(key)+ruleExplanation(key,options)+'</div>';
+      '</select>',selectedLabel)+ruleIssueNote(key)+ruleExplanation(key,options)+'</div>';
+  }
+  function ruleSelectControl(control,label){
+    return '<div class="rules-select-control">'+control+'<span class="rules-select-value" aria-hidden="true">'+escapeHtml(label??'')+'</span></div>';
   }
   function ruleGroup(title,content){
     return '<h4 class="rules-subheading">'+title+'</h4><div class="rules-group">'+content+'</div>';
@@ -2875,7 +2940,7 @@
   function playerCountSetting(){
     const n=draft.playerCount,counts=draftPlayerCounts(),disabled=!!draft.presetBlocker||counts.length===1;
     return '<div '+ruleRowAttributes('playerCount','rules-setting rules-select player-count-setting',disabled)+'><label class="rules-setting-label" for="rule-playerCount"><span class="rules-label">'+ruleLabel('playerCount','Number of players')+'</span>'+(draftPreset!=='custom'?'<small>Eligible for this preset</small>':'')+'</label>'+ruleInfo('playerCount','Number of players')+
-      '<select id="rule-playerCount" data-setting="playerCount" aria-label="Number of players" '+(disabled?'disabled':'')+ruleControlAttributes('playerCount')+'>'+counts.map(v=>'<option value="'+v+'" '+(v===n?'selected':'')+'>'+v+' players</option>').join('')+'</select>'+ruleIssueNote('playerCount')+ruleExplanation('playerCount')+'</div>';
+      ruleSelectControl('<select id="rule-playerCount" data-setting="playerCount" aria-label="Number of players" '+(disabled?'disabled':'')+ruleControlAttributes('playerCount')+'>'+counts.map(v=>'<option value="'+v+'" '+(v===n?'selected':'')+'>'+v+' players</option>').join('')+'</select>',n+' players')+ruleIssueNote('playerCount')+ruleExplanation('playerCount')+'</div>';
   }
   // A polar rectangle is a fixed radial band and fixed angular interval.
   // All seats keep exactly the same shape at every player count; only
@@ -2976,7 +3041,7 @@
     const included=new Set(E.makeDeck(draft).map(E.cardKey));
     const current=card?E.cardKey(card):'';
     const cell=(key,label,red)=>'<button type="button" class="value-card-choice'+(red?' red-card':'')+(current===key?' selected':'')+'" data-action="value-card" data-value="'+key+'" aria-pressed="'+(current===key)+'" '+(included.has(key)&&!draft.presetBlocker?'':'disabled')+'>'+label+'</button>';
-    return '<div class="value-picker-scroll"><div class="value-card-grid" role="group" aria-label="Select a card for value assignment">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'">'+suitGlyph[s]+'</b>').join('')+
+    return '<div class="value-picker-scroll" id="value-card-options"><div class="value-card-grid" role="group" aria-label="Select a card for value assignment">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'">'+suitGlyph[s]+'</b>').join('')+
       rankOrder.flatMap(rank=>suitOrder.map(s=>cell(s+rank,rankLabel(rank)+suitGlyph[s],s==='H'||s==='D'))).join('')+
       '<div class="value-joker-row">'+E.allCards(draft).filter(card=>card.suit==='X').map(joker=>cell(E.cardKey(joker),escapeHtml(E.cardName(joker)),isRed(joker))).join('')+'</div></div></div>';
   }
@@ -2987,9 +3052,9 @@
     const option=(v,label,current,off=false)=>'<option value="'+v+'" '+(String(v)===String(current)?'selected ':'')+(off?'disabled':'')+'>'+label+'</option>';
     const numbers=Array.from({length:30},(_,i)=>i+1);
     return '<div '+ruleRowAttributes('cardValueOverrides','custom-value-editor')+'><div class="custom-value-heading"><b class="rules-label">'+ruleLabel('cardValueOverrides','Individual card values')+'</b>'+ruleInfo('customValues','Individual card values')+'</div>'+
-      '<div class="card-value-equation"><div><label>Card</label><button type="button" class="value-picker-button" data-action="toggle-value-picker" aria-expanded="'+valuePickerOpen+'" '+(disabled?'disabled':'')+'>'+(card?escapeHtml(E.cardName(card)):'—')+' <span aria-hidden="true">▾</span></button></div><span class="equation-symbol">=</span>'+
-      '<div><label for="value-primary">Primary</label><select id="value-primary" data-setting="primaryValue" aria-label="Primary card value" '+(disabled?'disabled':'')+'>'+option('rank','Rank only',first)+numbers.map(n=>option(n,String(n),first)).join('')+'</select></div><span class="equation-symbol">,</span>'+
-      '<div><label for="value-secondary">Secondary</label><select id="value-secondary" data-setting="secondaryValue" aria-label="Secondary card value" '+(disabled||first==='rank'?'disabled':'')+'>'+option('none','None',second)+numbers.map(n=>option(n,String(n),second,n===first)).join('')+'</select></div></div>'+
+      '<div class="card-value-equation"><div><label for="value-card-picker">Card</label><button type="button" id="value-card-picker" class="value-picker-button" data-action="toggle-value-picker" aria-label="Choose card. Current card: '+escapeHtml(card?E.cardName(card):'none')+'" aria-expanded="'+valuePickerOpen+'"'+(valuePickerOpen?' aria-controls="value-card-options"':'')+' '+(disabled?'disabled':'')+'>'+(card?escapeHtml(E.cardName(card)):'—')+' <span aria-hidden="true">▾</span></button></div><span class="equation-symbol">=</span>'+
+      '<div><label for="value-primary">Primary</label>'+ruleSelectControl('<select id="value-primary" data-setting="primaryValue" aria-label="Primary card value" '+(disabled?'disabled':'')+'>'+option('rank','Rank only',first)+numbers.map(n=>option(n,String(n),first)).join('')+'</select>',first==='rank'?'Rank only':first)+'</div><span class="equation-symbol">,</span>'+
+      '<div><label for="value-secondary">Secondary</label>'+ruleSelectControl('<select id="value-secondary" data-setting="secondaryValue" aria-label="Secondary card value" '+(disabled||first==='rank'?'disabled':'')+'>'+option('none','None',second)+numbers.map(n=>option(n,String(n),second,n===first)).join('')+'</select>',second==='none'?'None':second)+'</div></div>'+
       ruleIssueNote('cardValueOverrides')+ruleExplanation('customValues')+renderValuePicker(card)+'</div>';
   }
   function renderPointEditor(){
@@ -3131,18 +3196,18 @@
     presetFocusIndex=Math.min(presetFocusIndex,Math.max(0,choices.length-1));
     const current=presetPickerEntries().find(p=>p.id===draftPreset),label=current?.label||'Custom rules';
     const filters=presetFilterOpen?'<div class="preset-filter-options" id="preset-count-filters"><span>Eligible player counts</span><div class="preset-count-checks">'+[2,3,4,5,6].map(n=>'<label><input type="checkbox" data-setting="presetCountFilter" value="'+n+'" '+(presetFilters.includes(n)?'checked':'')+'><span>'+n+'</span></label>').join('')+'</div><div class="preset-filter-note">Match any selected count. Filters do not change the game.</div>'+(presetFilters.length?'<button type="button" data-action="preset-clear-filters" class="rules-reset">Clear filters</button>':'')+'</div>':'';
-    const list=presetPickerOpen?'<div id="preset-results" class="preset-results" role="listbox" aria-label="Game presets">'+(choices.length?choices.map((p,i)=>'<button type="button" role="option" id="preset-option-'+i+'" class="preset-option'+(i===presetFocusIndex?' is-focused':'')+'" data-action="choose-preset" data-value="'+escapeHtml(p.id)+'" aria-selected="'+(p.id===draftPreset)+'"><span>'+escapeHtml(p.label)+'</span>'+(p.status==='preview'?'<small>Research preview</small>':p.saved?'<small>Saved variant</small>':'')+'</button>').join(''):'<p class="preset-empty">No presets match these filters.</p>')+'</div>':'';
+    const list=presetPickerOpen?'<div id="preset-results" class="preset-results" role="listbox" aria-label="Game presets">'+(choices.length?choices.map((p,i)=>'<button type="button" role="option" tabindex="-1" id="preset-option-'+i+'" class="preset-option'+(i===presetFocusIndex?' is-focused':'')+'" data-action="choose-preset" data-value="'+escapeHtml(p.id)+'" aria-selected="'+(p.id===draftPreset)+'"><span>'+escapeHtml(p.label)+'</span>'+(p.status==='preview'?'<small>Research preview</small>':p.saved?'<small>Saved variant</small>':'')+'</button>').join(''):'<p class="preset-empty" role="status">No presets match these filters.</p>')+'</div>':'';
     return '<div '+ruleRowAttributes('preset','preset-picker')+'><label for="preset-search" class="rules-main-label rules-label">'+ruleLabel('preset','Game preset')+'</label><input type="hidden" id="variation-picker" data-setting="preset" value="'+escapeHtml(draftPreset)+'">'+
-      '<div class="preset-search-row"><div class="preset-search-control"><input id="preset-search" type="search" role="combobox" autocomplete="off" autocapitalize="off" spellcheck="false" data-setting="presetSearch" aria-label="Search game presets" aria-autocomplete="list" aria-expanded="'+presetPickerOpen+'" aria-controls="preset-results"'+(presetPickerOpen&&choices.length?' aria-activedescendant="preset-option-'+presetFocusIndex+'"':'')+' placeholder="'+escapeHtml(label)+'" value="'+escapeHtml(presetSearch)+'"><button type="button" class="preset-open" data-action="toggle-preset-picker" aria-label="'+(presetPickerOpen?'Close':'Open')+' preset list" aria-expanded="'+presetPickerOpen+'"><span aria-hidden="true">⌄</span></button></div><button type="button" class="preset-filter-toggle'+(presetFilters.length?' has-filter':'')+'" data-action="toggle-preset-filter" aria-expanded="'+presetFilterOpen+'" aria-controls="preset-count-filters">Players'+(presetFilters.length?' · '+presetFilters.join(', '):'')+'</button></div>'+filters+list+ruleIssueNote('preset')+
+      '<div class="preset-search-row"><div class="preset-search-control'+(presetPickerOpen?' is-open':'')+'">'+(!presetPickerOpen?'<span class="preset-current-value" aria-hidden="true">'+escapeHtml(label)+'</span>':'')+'<input id="preset-search" type="search" role="combobox" autocomplete="off" autocapitalize="off" spellcheck="false" data-setting="presetSearch" aria-label="Search game presets"'+ruleControlAttributes('preset','preset-current-selection')+' aria-autocomplete="list" aria-expanded="'+presetPickerOpen+'"'+(presetPickerOpen?' aria-controls="preset-results"':'')+(presetPickerOpen&&choices.length?' aria-activedescendant="preset-option-'+presetFocusIndex+'"':'')+' placeholder="'+escapeHtml(label)+'" value="'+escapeHtml(presetSearch)+'"><button type="button" class="preset-open" data-action="toggle-preset-picker" aria-label="'+(presetPickerOpen?'Close':'Open')+' preset list" aria-expanded="'+presetPickerOpen+'"><span aria-hidden="true">⌄</span></button></div><button type="button" class="preset-filter-toggle'+(presetFilters.length?' has-filter':'')+'" data-action="toggle-preset-filter" aria-expanded="'+presetFilterOpen+'"'+(presetFilterOpen?' aria-controls="preset-count-filters"':'')+'>Players'+(presetFilters.length?' · '+presetFilters.join(', '):'')+'</button></div><p id="preset-current-selection" class="preset-current-selection'+(presetPickerOpen?'':' sr-only')+'">Selected: '+escapeHtml(label)+'</p>'+filters+list+ruleIssueNote('preset')+
       '<p class="preset-description">'+escapeHtml(saved?'Saved on this device. Edit the rules and update or save a new copy.':chosen?chosen.note:'Your own combination of fishing-game mechanics.')+'</p>'+
       (draft.presetBlocker?'<div class="preset-preview-note" role="note"><b>Research preview — not playable yet</b><p>'+escapeHtml(draft.presetBlocker)+'</p>'+
       (chosen?.partial?'<button type="button" class="rules-reset" data-action="use-partial-preset">Use available mechanics as Custom</button>':'')+'</div>':'')+renderVariantControls()+'</div>';
   }
   function renderDifficulty(){
     const levels=E.DIFFICULTY_INFO;
-    return '<div class="difficulty-heading"><h3>DIFFICULTY</h3><button type="button" class="var-info" data-action="difficulty-info" aria-label="Explain all CPU difficulty levels" aria-expanded="'+difficultyInfoOpen+'">ⓘ</button></div>'+
+    return '<div class="difficulty-heading"><h3>DIFFICULTY</h3><button type="button" class="var-info" data-action="difficulty-info" aria-label="Explain all CPU difficulty levels" aria-expanded="'+difficultyInfoOpen+'"'+(difficultyInfoOpen?' aria-controls="difficulty-explanations"':'')+'>ⓘ</button></div>'+
       '<div class="pill-row diff-row">'+levels.map(([key,title])=>'<button type="button" class="pill-choice '+(draft.difficulty===key?'selected':'')+'" data-action="setup-difficulty" data-value="'+key+'" aria-pressed="'+(draft.difficulty===key)+'">'+title+'</button>').join('')+'</div>'+
-      (difficultyInfoOpen?'<div class="difficulty-explanations">'+levels.map(([key,title,desc])=>'<div class="'+(key===draft.difficulty?'current':'')+'"><b>'+title+'</b><p>'+escapeHtml(desc)+'</p></div>').join('')+'<p class="difficulty-footnote">CPU uses its hand and public information, not the actual hidden human hand or future stock order. '+(E.captureFamilyEnabled?.(draft)?'For this family, Hard and Expert currently use tactical move scoring. Multi-turn search is available in the ordinary capture and building families.':'Search may stop early to keep the app responsive.')+'</p></div>':'');
+      (difficultyInfoOpen?'<div class="difficulty-explanations" id="difficulty-explanations">'+levels.map(([key,title,desc])=>'<div class="'+(key===draft.difficulty?'current':'')+'"><b>'+title+'</b><p>'+escapeHtml(desc)+'</p></div>').join('')+'<p class="difficulty-footnote">CPU uses its hand and public information, not the actual hidden human hand or future stock order. '+(E.captureFamilyEnabled?.(draft)?'For this family, Hard and Expert currently use tactical move scoring. Multi-turn search is available in the ordinary capture and building families.':'Search may stop early to keep the app responsive.')+'</p></div>':'');
   }
   function activeRulesTab(){return RULE_TABS.some(([key])=>key===rulesSection)?rulesSection:'players';}
   function renderRuleTabs(){
@@ -3197,7 +3262,7 @@
     const data=' id="'+escapeHtml(id)+'" data-setting="'+(index!=null?'openingRequirement':'openingField')+'" data-step="'+escapeHtml(step.id)+'" data-field="'+key+'"'+(index!=null?' data-index="'+index+'"':'')+ruleControlAttributes('openingSequence');
     const disabled=draft.presetBlocker?' disabled':'';
     let control;
-    if(options)control='<select'+data+disabled+' aria-label="'+escapeHtml(label)+'">'+options.map(([v,t])=>'<option value="'+escapeHtml(v)+'" '+(String(v)===String(value)?'selected':'')+'>'+escapeHtml(t)+'</option>').join('')+'</select>';
+    if(options)control=ruleSelectControl('<select'+data+disabled+' aria-label="'+escapeHtml(label)+'">'+options.map(([v,t])=>'<option value="'+escapeHtml(v)+'" '+(String(v)===String(value)?'selected':'')+'>'+escapeHtml(t)+'</option>').join('')+'</select>',(options.find(([v])=>String(v)===String(value))||options[0])?.[1]);
     else if(extra.checkbox)control='<label class="sequence-check"><input type="checkbox"'+data+disabled+(value?' checked':'')+'><span>'+escapeHtml(label)+'</span></label>';
     else control='<input'+data+disabled+' type="'+(extra.text?'text':'number')+'" '+(extra.text?'autocomplete="off"':'inputmode="numeric" step="1" min="'+(extra.min??0)+'" max="'+(extra.max??Math.max(1,E.makeDeck(draft).length))+'"')+' value="'+escapeHtml(value??'')+'" aria-label="'+escapeHtml(label)+'"'+(extra.placeholder?' placeholder="'+escapeHtml(extra.placeholder)+'"':'')+'>';
     return '<div class="sequence-field" data-sequence-field="'+escapeHtml(id)+'">'+(!extra.checkbox?'<label for="'+escapeHtml(id)+'">'+escapeHtml(label)+'</label>':'')+control+(extra.help?'<small>'+escapeHtml(extra.help)+'</small>':'')+'</div>';
@@ -3239,7 +3304,7 @@
     let html=openingField(step,'to','Players receiving cards',[['all','All players'],['opener','Opening player only'],['others','All other players'],['dealer','Dealer only'],['cutter','Cutter only'],['bidder','Bidder only'],['chosen','Choose players…'],['none','None — table only']]);
     if(step.to==='chosen')html+='<div class="sequence-player-checks">'+Array.from({length:draft.playerCount},(_,seat)=>'<label><input type="checkbox" data-setting="openingRecipient" data-step="'+escapeHtml(step.id)+'" data-seat="'+seat+'" '+((step.chosen||[]).includes(seat)?'checked':'')+'><span>'+(seat===0?'You':'CPU '+seat)+'</span></label>').join('')+'</div>';
     const allocation=OPENING_ALLOCATIONS.find(([key])=>key===step.pattern)||OPENING_ALLOCATIONS[0];
-    html+='<div class="sequence-field"><label id="allocation-label-'+escapeHtml(step.id)+'">Allocation</label><details class="sequence-allocation" id="allocation-'+escapeHtml(step.id)+'"><summary aria-labelledby="allocation-label-'+escapeHtml(step.id)+'"><span>'+allocation[1]+'</span><span aria-hidden="true">⌄</span></summary><div class="sequence-allocation-options">'+OPENING_ALLOCATIONS.map(([key,label,description])=>'<label><input type="radio" data-setting="openingField" data-step="'+escapeHtml(step.id)+'" data-field="pattern" name="allocation-'+escapeHtml(step.id)+'" value="'+key+'" '+(step.pattern===key?'checked':'')+'><span><b>'+label+'</b><small>'+description+'</small></span></label>').join('')+'</div></details></div>';
+    html+='<div class="sequence-field"><label id="allocation-label-'+escapeHtml(step.id)+'">Allocation</label><details class="sequence-allocation" id="allocation-'+escapeHtml(step.id)+'"><summary aria-labelledby="allocation-label-'+escapeHtml(step.id)+' allocation-value-'+escapeHtml(step.id)+'"><span id="allocation-value-'+escapeHtml(step.id)+'">'+allocation[1]+'</span><span aria-hidden="true">⌄</span></summary><div class="sequence-allocation-options">'+OPENING_ALLOCATIONS.map(([key,label,description])=>'<label><input type="radio" data-setting="openingField" data-step="'+escapeHtml(step.id)+'" data-field="pattern" name="allocation-'+escapeHtml(step.id)+'" value="'+key+'" '+(step.pattern===key?'checked':'')+'><span><b>'+label+'</b><small>'+description+'</small></span></label>').join('')+'</div></details></div>';
     html+='<div class="sequence-number-row">'+(fixedHands&&step.to!=='none'?openingField(step,'hand','Cards per player',null):'')+(tableFixed?openingField(step,'table','Cards to table',null):'')+'</div>';
     if(fixedHands&&step.to!=='none'&&(index>0||step.basis==='total'||stepRequirements(step).some(r=>r.action==='move')))html+=openingField(step,'basis','Player quantity means',[['more','Deal this many more'],['total','Complete this total allotment']],{help:step.basis==='total'?'Earlier opening cards count, including any already played.':'Add cards to the selected hands.'});
     if(split)html+=openingField(step,'remainder','If cards won’t divide evenly',[['stock','Keep in stock'],['table','Add to table'],['uneven','Give out one extra each']],{help:step.remainder==='uneven'?'Extra cards follow the dealing order.':'Shares are additional cards for each selected player.'});
@@ -3263,7 +3328,7 @@
   }
   function renderReplenishment(){
     const refill=replenishmentRules(),locked=refill.when==='legacy';
-    const field=(key,label,options)=>'<div class="sequence-field"><label for="replenishment-'+key+'">'+label+'</label><select id="replenishment-'+key+'" data-setting="replenishmentField" data-field="'+key+'" '+(draft.presetBlocker?'disabled':'')+ruleControlAttributes('replenishment')+'>'+options.map(([v,t])=>'<option value="'+v+'" '+(String(v)===String(refill[key])?'selected':'')+'>'+t+'</option>').join('')+'</select></div>';
+    const field=(key,label,options)=>'<div class="sequence-field"><label for="replenishment-'+key+'">'+label+'</label>'+ruleSelectControl('<select id="replenishment-'+key+'" data-setting="replenishmentField" data-field="'+key+'" '+(draft.presetBlocker?'disabled':'')+ruleControlAttributes('replenishment')+'>'+options.map(([v,t])=>'<option value="'+v+'" '+(String(v)===String(refill[key])?'selected':'')+'>'+t+'</option>').join('')+'</select>',(options.find(([v])=>String(v)===String(refill[key]))||options[0])?.[1])+'</div>';
     const summary=locked?refill.label:refill.when==='never'?'No further cards dealt':refill.when==='turn'?'After each turn · fill hand to '+refill.count:refill.count+' each when all hands are empty';
     let body=locked?'<p class="sequence-help">'+escapeHtml(refill.label||'The named turn protocol controls subsequent cards.')+'</p>':field('when','When to replenish',[['empty','When all hands are empty'],['turn','After each player’s turn'],['never','Never']]);
     if(!locked&&refill.when!=='never')body+='<div class="sequence-field"><label for="replenishment-count">'+(refill.when==='turn'?'Fill the player’s hand to':'Cards per player')+'</label><input id="replenishment-count" type="number" inputmode="numeric" min="1" max="'+Math.max(1,E.makeDeck(draft).length)+'" step="1" data-setting="replenishmentField" data-field="count" value="'+refill.count+'" '+(draft.presetBlocker?'disabled':'')+ruleControlAttributes('replenishment')+'></div>';
@@ -3431,8 +3496,8 @@
       return '<div class="rules-issue"><span class="rule-'+(issue.severity==='warning'?'warning':'error')+'">'+escapeHtml((issue.severity==='unavailable'?'Not available: ':'')+issue.message)+'</span><div class="rules-issue-links">'+controls+'</div></div>';
     }).join('')+(validation.unavailable.length?'<button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button>':'')+'</div>':'';
     return '<div class="rules-footer">'+(dealFailure?'<p class="deal-failure" role="alert">'+escapeHtml(dealFailure)+'</p>':'')+'<div class="rules-status-line '+(count?'status-blocked':issues.length?'status-warning':'status-ready')+'" role="status">'+
-      (issues.length?'<button class="rules-status-button" type="button" data-action="rules-issues" aria-expanded="'+rulesIssuesOpen+'"><span aria-hidden="true">'+(count?'!':'⚠')+'</span> '+status+' <span aria-hidden="true">'+(rulesIssuesOpen?'▴':'▾')+'</span></button>':'<span><span aria-hidden="true">✓</span> '+status+'</span>')+
-      '<small>Static check</small></div>'+detail+(settingsOrigin==='game'?'<p class="rules-replace-note">Starting a game replaces the current match.</p>':'')+
+      (issues.length?'<button class="rules-status-button" type="button" data-action="rules-issues" aria-expanded="'+rulesIssuesOpen+'"'+(rulesIssuesOpen?' aria-controls="rules-issues"':'')+'><span aria-hidden="true">'+(count?'!':'⚠')+'</span> '+status+' <span aria-hidden="true">'+(rulesIssuesOpen?'▴':'▾')+'</span></button>':'<span><span aria-hidden="true">✓</span> '+status+'</span>')+
+      '</div>'+detail+(settingsOrigin==='game'?'<p class="rules-replace-note">Starting a game replaces the current match.</p>':'')+
       '<div class="dialog-actions"><button type="button" data-action="close" class="action-btn">Cancel</button><button type="button" data-action="apply-settings" class="action-btn primary" '+(validation.playable?'':'disabled')+'>Start Game</button></div></div>';
   }
   function renderCpuPlaytestOptions(){
@@ -3446,7 +3511,7 @@
     if(!draft)draft=E.normalizeRules(game.rules);
     if(deckEditorCounts)return renderDeckCustomizer();
     refreshRulesValidation();
-    return '<div class="dialog-head rules-header"><div><p class="rules-eyebrow">'+escapeHtml(playerHeader())+'</p><h2>'+(settingsOrigin==='newgame'?'New Game':'Game Setup')+'</h2></div><button type="button" data-action="close" class="icon-close" aria-label="Close">×</button></div>'+
+    return '<div class="dialog-head rules-header"><div><p class="rules-eyebrow">'+escapeHtml(playerHeader())+'</p><h2 id="setup-dialog-title" tabindex="-1">'+(settingsOrigin==='newgame'?'New Game':'Game Setup')+'</h2></div><button type="button" data-action="close" class="icon-close" aria-label="Close game setup">×</button></div>'+
       '<div class="dialog-content variations-content unified-setup rules-content">'+renderPresetPicker()+renderAllRules()+'</div>'+rulesFooter();
   }
 
@@ -3852,6 +3917,7 @@
   }
   // All setup entry points share a single draft and scrollable dialog.
   function openSettings(origin = screen) {
+    if(app.ownerDocument)beginSetupFocus();
     deckEditorCounts=null;dealFailure='';
     closePresetPicker();presetFilters=[];openingEditorId=null;
     variationsScrollTop = 0; detailSetting = ''; settingsOrigin = origin; rulesSection=''; rulesIssuesOpen=false; labResult=null; difficultyInfoOpen=false; valueCardKey='S1';valuePickerOpen=false;deckChecklistScroll=0;
@@ -3884,6 +3950,7 @@
     customDraft = draftPreset === 'custom' ? cloneVariantRules(draft) : customRules ? cloneVariantRules(customRules) : null;
     rulesTabScroll=new Map();matchLengthChoices={deals:draft.matchDeals||1,rounds:draft.dealsPerPlayer||1};nonBiddingDeal=draft.dealMode==='bid'?'batch':draft.dealMode;
     modal = 'settings'; render('overlay');
+    if(app.ownerDocument)syncSetupFocus(true);
   }
   function selectVariation(key) {
     const saved=savedVariant(key),entry=builtinPresetEntry(key);
@@ -4121,6 +4188,10 @@
     // and avoids replacing a tapped Start button during a blur event.
     const picker=app.querySelector('#variation-picker');
     if(picker)picker.value='custom';
+    const search=app.querySelector('#preset-search');if(search)search.placeholder='Custom rules';
+    const visiblePreset=app.querySelector('.preset-current-value');if(visiblePreset)visiblePreset.textContent='Custom rules';
+    const selected=app.querySelector('#preset-current-selection');if(selected)selected.textContent='Selected: Custom rules';
+    for(const option of app.querySelectorAll('.preset-option'))option.setAttribute('aria-selected',String(option.dataset.value==='custom'));
     const desc=app.querySelector('.preset-description');if(desc)desc.textContent='Your own combination of fishing-game mechanics.';
     const summary=app.querySelector('#rules-area-deal .rules-page-heading small');
     if(summary)summary.textContent=dealLabel();
@@ -4163,7 +4234,9 @@
       if(issues.length)row.insertAdjacentHTML('beforeend',ruleIssueNote(key));
       for(const control of row.querySelectorAll('[data-setting],[data-action="cycle-team-mode"]')){
         if(control.closest('[data-rule-key]')!==row)continue;
-        if(issues.length)control.setAttribute('aria-describedby','rule-issues-'+key);
+        const descriptions=(control.getAttribute('aria-describedby')||'').split(/\s+/).filter(id=>id&&!id.startsWith('rule-issues-'));
+        if(issues.length)descriptions.push('rule-issues-'+key);
+        if(descriptions.length)control.setAttribute('aria-describedby',[...new Set(descriptions)].join(' '));
         else control.removeAttribute('aria-describedby');
         if(issues.some(issue=>issue.severity!=='warning'))control.setAttribute('aria-invalid','true');
         else control.removeAttribute('aria-invalid');
@@ -4292,6 +4365,7 @@
     }
   });
   app.addEventListener('focusin',ev=>{
+    if(app.ownerDocument)syncSetupFocus();
     if(modal==='settings'&&ev.target?.dataset?.setting==='presetSearch'&&!presetPickerOpen){presetPickerOpen=true;render('overlay');}
   });
   app.addEventListener('keydown',ev=>{
@@ -4299,10 +4373,13 @@
     if(modal==='settings'&&target?.dataset?.setting==='presetSearch'){
       const options=visiblePresetEntries();
       if(['ArrowDown','ArrowUp'].includes(ev.key)){
-        ev.preventDefault();presetPickerOpen=true;presetFocusIndex=Math.max(0,Math.min(options.length-1,presetFocusIndex+(ev.key==='ArrowDown'?1:-1)));render('overlay');
+        ev.preventDefault();
+        presetFocusIndex=presetPickerOpen?Math.max(0,Math.min(options.length-1,presetFocusIndex+(ev.key==='ArrowDown'?1:-1))):ev.key==='ArrowUp'?Math.max(0,options.length-1):0;
+        presetPickerOpen=true;render('overlay');
         app.querySelector('#preset-option-'+presetFocusIndex)?.scrollIntoView?.({block:'nearest'});return;
       }
       if(ev.key==='Enter'&&presetPickerOpen){ev.preventDefault();if(options[presetFocusIndex])selectVariation(options[presetFocusIndex].id);return;}
+      if(ev.key==='Tab'&&presetPickerOpen){closePresetPicker();render('overlay');}
     }
     if(modal==='settings'&&ev.key==='Enter'){
       if(target?.dataset?.setting==='variantName'){ev.preventDefault();variantNameText=target.value;completeVariantEditor();}
@@ -4311,6 +4388,9 @@
     }
   });
   app.addEventListener('click', event => {
+    if(modal==='settings'&&(presetPickerOpen||presetFilterOpen)&&!event.target.closest('.preset-picker')){
+      closePresetPicker();render('overlay');
+    }
     const node = event.target.closest('[data-action]');
     if (!node) return;
     const action = node.dataset.action;
@@ -4498,6 +4578,8 @@
     if (action === 'hint') return suggestMove();
   });
   document.addEventListener('keydown', ev => {
+    if(app.ownerDocument)trapSetupTab(ev);
+    if(ev.defaultPrevented)return;
     if(ev.key==='Escape'&&modal==='settings'&&(presetPickerOpen||presetFilterOpen)){
       ev.preventDefault();closePresetPicker();render('overlay');return;
     }

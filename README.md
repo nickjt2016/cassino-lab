@@ -6,7 +6,17 @@ A single-player browser card game based on classic **Cassino**, designed as the 
 
 Once GitHub Pages is enabled, open **https://nickjt2016.github.io/cassino-lab/** on Android, desktop, or another modern browser. This is a hosted browser app: updates to `index.html` will be published at the same URL.
 
-Current release: **v0.13.0**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
+Current release: **v0.13.1**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
+
+## v0.13.1 — clearer, consistent rule controls
+
+The rules menu now uses one visual system across ordinary settings, opening sequences, replenishment, card values, and deck customization. It retains the green-and-cream theme while increasing primary labels to 14px, field values to 16px, and most supporting text to 13px. Help, switch, disclosure, and action controls have larger touch targets. Inactive settings use readable muted text and distinct surfaces. Rule conflicts retain red labels, borders, and exclamation marks.
+
+Select controls use the native browser selector with a wrapping display of the selected value. This fixes clipped choices and the player-count control's horizontal overflow. Closed preset names also wrap. Category tabs scroll with the content and use three columns on narrow phones and four on wider screens. Difficulty remains one row of four choices. Card-value boxes align even when a choice spans two lines.
+
+Numeric edits immediately identify the draft as Custom rules. Tapping a switch's title now toggles it. Preset results use arrow keys and Enter without adding the entire catalog to the Tab order. Setup contains keyboard focus, makes the background inert, and restores the invoking control when canceled or closed. Expanded help and conflict messages retain their accessible relationships. The footer uses plain conflict status without the technical “Static check” label.
+
+The engine, preset definitions, game mechanics, and saved-match format are unchanged. Release verification: **638 automated tests passed**, with zero failures or skips. Browser verification covered all ten tabs at 320×640, 390×844, 844×390, and 1024×768 with no horizontal overflow. Interaction checks covered keyboard focus, search selection, typing numeric values, tapping switch labels, wrapping card values, staged deck Apply/Cancel, and expanded dealing requirements.
 
 ## v0.13.0 — searchable presets and opening sequences
 

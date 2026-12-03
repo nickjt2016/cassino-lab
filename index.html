@@ -1944,6 +1944,804 @@ html,body,#app{background:#005d0b;color:#fff}
 @media(hover:hover){.preset-option:hover,.sequence-step-actions button:not(:disabled):hover,.sequence-add button:not(:disabled):hover{background:#e8eddf}}
 @media(max-width:350px){.preset-filter-toggle{font-size:11px;padding-inline:6px}.preset-search-control input{padding-left:9px}.sequence-step-body{padding:9px}.sequence-field>label{font-size:11px}.sequence-requirement{padding:8px}.sequence-step-toggle{padding:9px;gap:7px}}
 
+/* Rules setup: one visual system for ordinary rules, dealing and deck editors.
+   Kept separate from the table styles so gameplay layout is unaffected. */
+.dialog:has(.rules-content),
+.dialog:has(.deck-customizer-content) {
+  --rules-paper: #f9f5e9;
+  --rules-card: #fffdf6;
+  --rules-control: #f3eedf;
+  --rules-border: #cbbf9f;
+  --rules-divider: #e2dac7;
+  --rules-ink: #2b3026;
+  --rules-muted: #625e50;
+  --rules-green: #195b40;
+  --rules-green-soft: #e8efe2;
+  --rules-focus: #195b40;
+  --rules-error: #a12f2b;
+  --rules-error-soft: #fff0ea;
+  --rules-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'%3E%3Cpath d='m3 3 5 4 5-4' fill='none' stroke='%233d5747' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  position: relative;
+  width: min(100%, 540px);
+  max-width: 540px;
+  max-height: 94dvh;
+  border: 1px solid #c9b67d;
+  border-radius: 18px;
+  background: var(--rules-paper);
+  color: var(--rules-ink);
+  font: 400 1rem/1.5 system-ui, sans-serif;
+}
+
+.dialog:has(.rules-content) .rules-header,
+.dialog:has(.deck-customizer-content) .deck-customizer-head {
+  padding: 16px 66px 12px 18px;
+  border-bottom: 1px solid var(--rules-divider);
+}
+.dialog:has(.rules-content) .rules-header h2,
+.dialog:has(.deck-customizer-content) .deck-customizer-head h2 {
+  margin: 3px 0 0;
+  color: #164d36;
+  font-size: 1.75rem;
+  line-height: 1.15;
+  text-align: left;
+}
+.dialog:has(.rules-content) .rules-eyebrow,
+.dialog:has(.deck-customizer-content) .rules-eyebrow {
+  margin: 0;
+  color: var(--rules-muted);
+  font-size: .75rem;
+  line-height: 1.4;
+  letter-spacing: .035em;
+}
+.dialog:has(.rules-content) .icon-close,
+.dialog:has(.deck-customizer-content) .icon-close {
+  top: 13px;
+  right: 13px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--rules-border);
+  border-radius: 9px;
+  background: var(--rules-control);
+  color: var(--rules-green);
+  font-size: 1.65rem;
+}
+.rules-content,
+.deck-customizer-content {
+  min-width: 0;
+  padding: 14px 16px 18px;
+  color: var(--rules-ink);
+  scrollbar-gutter: stable;
+}
+.rules-content :is(button, input, select, summary),
+.deck-customizer-content :is(button, input, select, summary) {
+  touch-action: manipulation;
+  accent-color: var(--rules-green);
+}
+.dialog:has(.rules-content) :is(button, input, select, summary):focus-visible,
+.dialog:has(.deck-customizer-content) :is(button, input, select, summary):focus-visible {
+  outline: 3px solid var(--rules-focus);
+  outline-offset: 2px;
+}
+.rules-content :is(.rules-setting-label, .rules-select-control, .rules-setting input,
+  .rules-setting select, .sequence-field, .sequence-step, .sequence-refill,
+  .rules-group, .rules-page-body, .preset-picker, .preset-search-row) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Preset selection stays visually separate from the rules it configures. */
+.rules-content .preset-picker { padding: 0; }
+.rules-content .rules-main-label {
+  margin: 0 0 7px;
+  color: var(--rules-muted);
+  font-size: .8125rem;
+  line-height: 1.4;
+  letter-spacing: .045em;
+}
+.rules-content .preset-search-row { gap: 8px; }
+.rules-content .preset-search-control {
+  position: relative;
+  border-color: var(--rules-border);
+  border-radius: 9px;
+  background: var(--rules-card);
+}
+.rules-content .preset-search-control:focus-within {
+  outline: 3px solid var(--rules-focus);
+  outline-offset: 2px;
+}
+.rules-content .preset-search-control input {
+  min-height: 48px;
+  color: var(--rules-green);
+  font-size: 1rem;
+  padding-left: 12px;
+}
+.rules-content .preset-search-control input:focus-visible { outline: none; }
+.rules-content .preset-search-control:not(.is-open) input {
+  position: absolute;
+  inset: 0 44px 0 0;
+  z-index: 1;
+  width: calc(100% - 44px);
+  height: 100%;
+  opacity: 0;
+  cursor: text;
+}
+.rules-content .preset-current-value {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 11px 5px 11px 12px;
+  color: var(--rules-green);
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.rules-content .preset-search-control .preset-open {
+  flex-basis: 44px;
+  width: 44px;
+  background: var(--rules-chevron) center / 16px 10px no-repeat;
+}
+.rules-content .preset-open > span { visibility: hidden; }
+.rules-content .preset-open[aria-expanded="true"] { transform: rotate(180deg); }
+.rules-content .preset-filter-toggle {
+  min-height: 48px;
+  padding: 8px 11px;
+  border-color: var(--rules-border);
+  background: var(--rules-control);
+  color: #375440;
+  font-size: .875rem;
+}
+.rules-content .preset-filter-toggle.has-filter,
+.rules-content .preset-count-checks label:has(input:checked) {
+  border-color: var(--rules-green);
+  background: var(--rules-green-soft);
+  color: var(--rules-green);
+}
+.rules-content .preset-current-selection,
+.rules-content .preset-description,
+.rules-content .saved-variant-source,
+.rules-content .variant-message,
+.rules-content .preset-filter-note {
+  margin: 8px 0 0;
+  color: var(--rules-muted);
+  font-size: .8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.rules-content .preset-current-selection { color: #32523d; }
+.rules-content .preset-filter-options {
+  padding: 12px;
+  border-color: var(--rules-border);
+  background: var(--rules-control);
+  color: var(--rules-ink);
+  font-size: .875rem;
+}
+.rules-content .preset-count-checks label { min-height: 44px; }
+.rules-content .preset-count-checks input { width: 18px; height: 18px; }
+.rules-content .preset-results {
+  max-height: min(320px, 40dvh);
+  border-color: var(--rules-border);
+  background: var(--rules-card);
+}
+.rules-content .preset-option {
+  min-height: 48px;
+  padding: 11px 12px;
+  border-bottom-color: var(--rules-divider);
+  font-size: .9375rem;
+}
+.rules-content .preset-option small {
+  max-width: 90px;
+  color: var(--rules-muted);
+  font-size: .75rem;
+  line-height: 1.35;
+}
+.rules-content .preset-option.is-focused { background: var(--rules-green-soft); }
+.rules-content .preset-option[aria-selected="true"] {
+  color: var(--rules-green);
+  box-shadow: inset 3px 0 var(--rules-green);
+}
+.rules-content .preset-empty { font-size: .875rem; color: var(--rules-muted); }
+.rules-content .saved-variant-controls { margin: 10px 0 0; }
+.rules-content .saved-variant-actions { gap: 8px; }
+.rules-content .rules-reset,
+.rules-content .saved-variant-actions .rules-reset {
+  min-height: 44px;
+  padding: 8px 11px;
+  border-color: var(--rules-border);
+  border-radius: 8px;
+  color: #42523b;
+  font-size: .8125rem;
+  line-height: 1.35;
+  white-space: normal;
+}
+.rules-content .variant-editor {
+  gap: 9px;
+  padding: 12px;
+  background: var(--rules-card);
+  border-color: var(--rules-border);
+}
+.rules-content .variant-editor > label { font-size: .875rem; }
+.rules-content .variant-editor input { min-height: 44px; font-size: 1rem; }
+.rules-content .variant-editor .variant-save-primary {
+  border-color: var(--rules-green);
+  background: var(--rules-green);
+  color: #fffdf6;
+}
+.rules-content .saved-variant-actions .variant-delete,
+.rules-content .variant-message.variant-error { color: var(--rules-error); }
+
+/* Categories scroll with the page. Selected, focused and conflicted are
+   intentionally different states and retain the user's red warning markers. */
+.rules-content .all-rules-heading { margin: 12px 0 4px; }
+.rules-content :is(.all-rules-heading, .difficulty-heading) h3 {
+  margin: 0;
+  color: var(--rules-muted);
+  font-size: .8125rem;
+  line-height: 1.4;
+  letter-spacing: .045em;
+}
+.rules-content .rules-tabs {
+  position: static;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin: 0 0 13px;
+  padding: 4px 0 12px;
+  background: transparent;
+  border-bottom-color: var(--rules-border);
+}
+.rules-content .rules-tab {
+  min-height: 44px;
+  padding: 7px 6px;
+  border-color: var(--rules-border);
+  border-radius: 8px;
+  background: var(--rules-card);
+  color: #474c3d;
+  font-size: .875rem;
+  line-height: 1.25;
+}
+.rules-content .rules-tab.selected {
+  border-color: var(--rules-green);
+  background: var(--rules-green);
+  color: #fffdf6;
+  box-shadow: inset 0 -3px 0 #103e2c;
+}
+.rules-content #rules-tab-lab { grid-column: span 2; }
+.rules-content .rules-page-heading { gap: 5px; margin-bottom: 13px; padding: 0; }
+.rules-content .rules-page-heading h3 {
+  color: #254e37;
+  font-size: 1.125rem;
+  font-weight: 750;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.rules-content .rules-page-heading small {
+  color: var(--rules-muted);
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+.rules-content :is(.rules-subheading, .sequence-section-heading) {
+  margin: 18px 0 7px;
+  color: #535d48;
+  font-size: .8125rem;
+  font-weight: 750;
+  line-height: 1.4;
+  letter-spacing: .045em;
+}
+.rules-content .rules-page-body > :is(.rules-subheading, .opening-sequence):first-child,
+.rules-content .opening-sequence > .sequence-section-heading:first-child { margin-top: 0; }
+.rules-content .rules-group {
+  margin-bottom: 0;
+  padding: 0 12px;
+  border-color: var(--rules-border);
+  border-radius: 10px;
+  background: var(--rules-card);
+}
+
+/* Full-width select values wrap in an overlay while the real native select
+   remains the focusable, keyboard-operable control and owns the native popup. */
+.rules-content .rules-setting {
+  grid-template-columns: minmax(0, 1fr) 44px minmax(0, auto);
+  gap: 4px 6px;
+  min-height: 64px;
+  padding: 9px 0;
+  border-bottom-color: var(--rules-divider);
+}
+.rules-content .rules-setting-label { gap: 4px; }
+.rules-content .rules-label {
+  color: var(--rules-ink);
+  font-size: .875rem;
+  line-height: 1.4;
+  font-weight: 650;
+  overflow-wrap: normal;
+}
+.rules-content label.rules-setting-label { cursor: pointer; }
+.rules-content .rules-setting-label small {
+  color: var(--rules-muted);
+  font-size: .8125rem;
+  line-height: 1.4;
+}
+.rules-content .rules-info,
+.rules-content .difficulty-heading .var-info {
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 8px;
+  color: #5c6950;
+  font-size: 1.25rem;
+}
+.rules-content .rules-info[aria-expanded="true"],
+.rules-content .difficulty-heading .var-info[aria-expanded="true"] {
+  background: var(--rules-green-soft);
+  color: var(--rules-green);
+}
+.rules-content .rules-select,
+.rules-content .player-count-setting,
+.rules-content .deck-options [data-rule-key="deckPreset"] {
+  grid-template-columns: minmax(0, 1fr) 44px;
+}
+.rules-content .rules-select > select,
+.rules-content .rules-setting > .rules-select-control {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+.rules-content .rules-select-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--rules-border);
+  border-radius: 8px;
+  background: var(--rules-control);
+  color: #294c37;
+}
+.rules-content .rules-select-control::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 13px;
+  width: 16px;
+  height: 10px;
+  background: var(--rules-chevron) center / contain no-repeat;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.rules-content .rules-select-value {
+  display: block;
+  width: 100%;
+  padding: 11px 39px 11px 12px;
+  color: inherit;
+  font: 500 1rem/1.4 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.rules-content .rules-select-control > select {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  min-height: 44px;
+  margin: 0;
+  opacity: 1;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  cursor: pointer;
+  font-size: 1rem;
+}
+.rules-content .rules-select-control > select :is(option, optgroup) {
+  background: var(--rules-card);
+  color: var(--rules-ink);
+}
+.rules-content .rules-select-control > select option:disabled { color: #747469; }
+.rules-content .rules-select-control > select:focus-visible { outline: none; }
+.rules-content .rules-select-control:focus-within {
+  outline: 3px solid var(--rules-focus);
+  outline-offset: 2px;
+}
+.rules-content .rules-select-control:has(select:disabled) {
+  background: #eae7dc;
+  color: #65675b;
+  border-color: #d1cbbc;
+}
+.rules-content .rules-select-control > select:disabled { opacity: 1; cursor: not-allowed; }
+.rules-content .rules-select-control:has(select:disabled)::after { opacity: .65; }
+.rules-content .rules-select > select,
+.rules-content .sequence-field > select {
+  min-height: 46px;
+  padding: 10px 37px 10px 12px;
+  border: 1px solid var(--rules-border);
+  border-radius: 8px;
+  appearance: none;
+  background: var(--rules-chevron) right 12px center / 16px 10px no-repeat var(--rules-control);
+  color: #294c37;
+  font-size: 1rem;
+}
+.rules-content .rules-switch { grid-template-columns: minmax(0, 1fr) 44px 50px; }
+.rules-content .rules-switch .var-toggle { width: 50px; height: 44px; flex-basis: 50px; }
+.rules-content .rules-switch .var-toggle i {
+  width: 48px;
+  height: 28px;
+  border-color: #a8a18b;
+  background: #e5e0ce;
+}
+.rules-content .rules-switch .var-toggle i::after {
+  width: 20px;
+  height: 20px;
+  background: #7b7b68;
+}
+.rules-content .rules-switch .var-toggle input:checked + i {
+  border-color: var(--rules-green);
+  background: var(--rules-green);
+}
+.rules-content .rules-switch .var-toggle input:checked + i::after {
+  background: #fffdf6;
+  transform: translateX(20px);
+}
+.rules-content .rules-switch .var-toggle input:focus-visible + i {
+  outline: 3px solid var(--rules-focus);
+  outline-offset: 3px;
+}
+.rules-content .rules-number { grid-template-columns: minmax(0, 1fr) 44px 76px; }
+.rules-content .rules-number input,
+.rules-content .hand-slider-setting .hand-size-number {
+  width: 76px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  border-color: var(--rules-border);
+  border-radius: 8px;
+  background: var(--rules-control);
+  color: #294c37;
+  font-size: 1rem;
+}
+.rules-content .hand-slider-setting { grid-template-columns: minmax(0, 1fr) 44px 76px; }
+.rules-content .hand-slider-control input[type="range"] { min-height: 44px; }
+.rules-content .hand-size-bounds { font-size: .75rem; color: var(--rules-muted); }
+.rules-content .team-mode-setting { grid-template-columns: minmax(0, 1fr) 44px minmax(104px, 150px); }
+.rules-content .team-mode-setting .team-cycle-control {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px;
+  border-color: var(--rules-border);
+  border-radius: 8px;
+  background: var(--rules-control);
+  font-size: 1rem;
+}
+.rules-content .team-cycle-control > span { min-width: 0; overflow-wrap: anywhere; }
+.rules-content .rules-setting.is-inactive .rules-setting-label,
+.rules-content .rules-setting.is-inactive .var-toggle,
+.rules-content .build-range-editor.is-inactive,
+.rules-content .hand-slider-setting.is-inactive .hand-slider-control { opacity: 1; }
+.rules-content .rules-setting.is-inactive :is(.rules-label, .rules-setting-label small) { color: #6c6c60; }
+.rules-content .rules-setting.is-inactive label.rules-setting-label { cursor: default; }
+.rules-content .rules-setting.is-inactive .var-toggle i { border-color: #bab6a7; background: #eae7dc; }
+.rules-content .rules-setting.is-inactive .var-toggle i::after { background: #969787; }
+.rules-content .rules-setting.is-inactive .var-toggle input:checked + i { border-color: #70846b; background: #70846b; }
+.rules-content .rules-setting.is-inactive .var-toggle input:checked + i::after { background: #f7f5ed; }
+.rules-content :is(input:not([type="checkbox"]):not([type="radio"]), select, button):disabled { opacity: 1; }
+.rules-content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select):disabled {
+  background-color: #eae7dc;
+  color: #65675b;
+  border-color: #d1cbbc;
+}
+.rules-content .var-toggle input:disabled { opacity: 0; background: transparent; border: 0; }
+.rules-content .rules-select-control > select:disabled {
+  opacity: 1;
+  background: transparent;
+  color: transparent;
+  border-color: transparent;
+}
+.rules-content button:disabled { color: #747469; background-color: #eae7dc; border-color: #d1cbbc; box-shadow: none; }
+.rules-content :is(.inline-setting-info, .rule-option-help, .difficulty-explanations) {
+  background: var(--rules-green-soft);
+  color: #414d3a;
+  border-radius: 8px;
+}
+.rules-content .rules-setting .inline-setting-info { padding: 12px; margin-top: 4px; }
+.rules-content .rule-option-help p,
+.rules-content .difficulty-explanations p,
+.rules-content .rules-description,
+.rules-content .rules-lab-result {
+  color: #525e48;
+  font-size: .875rem;
+  line-height: 1.55;
+}
+.rules-content .rule-option-help b { color: #30432e; }
+.rules-content .rule-option-help p + p { padding-top: 9px; border-top-color: #cbd5be; }
+.rules-content .player-difficulty { padding-top: 4px; margin-top: 16px; }
+.rules-content .difficulty-heading { margin: 0 0 4px; }
+.rules-content .diff-row { gap: 4px; padding: 4px; border-radius: 10px; background: #e8e2d0; }
+.rules-content .diff-row .pill-choice { min-width: 0; min-height: 44px; padding: 8px 3px; border-radius: 7px; font-size: .875rem; }
+.rules-content .diff-row .pill-choice.selected { background: var(--rules-green); color: #fffdf6; }
+.rules-content .difficulty-explanations { padding: 0 12px; border-color: var(--rules-border); }
+.rules-content .difficulty-explanations b { font-size: .875rem; }
+.rules-content .player-setup-group .setup-table-figure { padding: 12px 0; }
+.rules-content .setup-table-svg .setup-seat text { font-size: 14px; }
+
+/* The sequence editor uses the same fields, disclosure affordance and spacing. */
+.rules-content :is(.sequence-step, .sequence-refill, .sequence-legacy-settings) {
+  border-color: var(--rules-border);
+  border-radius: 10px;
+  background: var(--rules-card);
+}
+.rules-content .sequence-step { margin-bottom: 10px; }
+.rules-content .sequence-step-heading:has([aria-expanded="true"]),
+.rules-content .sequence-refill details[open] > summary { background: var(--rules-green-soft); }
+.rules-content .sequence-step-toggle { min-height: 58px; padding: 12px; gap: 10px; }
+.rules-content :is(.sequence-step-toggle b, .sequence-refill summary b) { font-size: .9375rem; line-height: 1.4; }
+.rules-content :is(.sequence-step-toggle small, .sequence-begin small, .sequence-refill summary small) {
+  color: var(--rules-muted);
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+.rules-content .sequence-number { width: 28px; height: 28px; flex-basis: 28px; font-size: .8125rem; }
+.rules-content .sequence-step-toggle[aria-expanded="true"] .sequence-number { background: var(--rules-green); }
+.rules-content .sequence-step-actions { margin-right: 7px; }
+.rules-content .sequence-step-actions > summary { width: 44px; min-height: 44px; }
+.rules-content .sequence-step-actions > div { min-width: 154px; border-color: var(--rules-border); background: var(--rules-card); }
+.rules-content .sequence-step-actions button,
+.rules-content .sequence-add button { min-height: 44px; padding: 10px; font-size: .875rem; }
+.rules-content .sequence-step-actions button:last-child { color: var(--rules-error); }
+.rules-content .sequence-step-body { padding: 12px; }
+.rules-content .sequence-field { margin-bottom: 14px; gap: 7px; }
+.rules-content .sequence-field > label,
+.rules-content .sequence-field > label.sequence-check {
+  color: #414a38;
+  font-size: .875rem;
+  line-height: 1.4;
+}
+.rules-content .sequence-field > input {
+  min-height: 46px;
+  padding: 10px 12px;
+  border-color: var(--rules-border);
+  border-radius: 8px;
+  background: var(--rules-control);
+  color: #294c37;
+  font-size: 1rem;
+}
+.rules-content :is(.sequence-field > small, .sequence-help, .sequence-calculation) {
+  color: var(--rules-muted);
+  font-size: .8125rem;
+  line-height: 1.55;
+}
+.rules-content .sequence-check { min-height: 44px; }
+.rules-content .sequence-player-checks { gap: 8px; }
+.rules-content .sequence-player-checks label { min-height: 44px; padding: 9px; font-size: .875rem; }
+.rules-content .sequence-player-checks label:has(input:checked) {
+  border-color: var(--rules-green);
+  background: var(--rules-green-soft);
+}
+.rules-content :is(.sequence-check, .sequence-player-checks, .sequence-allocation-options) input { width: 19px; height: 19px; }
+.rules-content .sequence-allocation { border-color: var(--rules-border); border-radius: 8px; background: var(--rules-control); }
+.rules-content :is(.sequence-allocation, .sequence-requirements, .sequence-card-source, .sequence-add, .sequence-legacy-settings) > summary,
+.rules-content .sequence-refill summary {
+  min-height: 48px;
+  padding: 12px;
+  color: #34513b;
+  font-size: .875rem;
+  line-height: 1.4;
+}
+.rules-content :is(.sequence-card-source, .sequence-requirements) > summary { padding-inline: 2px; }
+.rules-content :is(.sequence-card-source, .sequence-requirements) > summary small {
+  color: var(--rules-muted);
+  font-size: .8125rem;
+  line-height: 1.4;
+}
+.rules-content :is(.sequence-allocation, .sequence-requirements, .sequence-card-source, .sequence-add, .sequence-legacy-settings) > summary > span[aria-hidden="true"]:last-child,
+.rules-content .sequence-refill summary > span[aria-hidden="true"]:last-child,
+.rules-content .sequence-step-toggle > span[aria-hidden="true"]:last-child {
+  width: 16px;
+  height: 10px;
+  flex: 0 0 16px;
+  font-size: 0;
+  background: var(--rules-chevron) center / contain no-repeat;
+}
+.rules-content details[open] > summary > span[aria-hidden="true"]:last-child,
+.rules-content .sequence-step-toggle[aria-expanded="true"] > span[aria-hidden="true"]:last-child { transform: rotate(180deg); }
+.rules-content .sequence-allocation-options { padding: 5px; }
+.rules-content .sequence-allocation-options > label { min-height: 48px; padding: 12px 8px; }
+.rules-content .sequence-allocation-options > label:has(input:checked) { background: var(--rules-green-soft); }
+.rules-content .sequence-allocation-options b { font-size: .875rem; line-height: 1.4; }
+.rules-content .sequence-allocation-options small { color: var(--rules-muted); font-size: .8125rem; line-height: 1.5; }
+.rules-content .sequence-requirement { padding: 12px; background: #f3efdf; border-color: var(--rules-border); }
+.rules-content .sequence-requirement-heading { font-size: .875rem; margin-bottom: 12px; }
+.rules-content .sequence-requirement-heading .rules-reset { min-height: 44px; padding: 8px; font-size: .8125rem; color: var(--rules-error); }
+.rules-content .sequence-calculation { padding: 11px; background: var(--rules-green-soft); color: #41563b; }
+.rules-content .sequence-add { margin: 12px 0; background: var(--rules-control); border-color: #a7ae90; }
+.rules-content .sequence-begin { padding: 4px 2px 18px; }
+.rules-content .sequence-begin b { font-size: .875rem; }
+.rules-content .sequence-refill summary { min-height: 64px; }
+
+/* Compact card editors retain the four suits and the user's three-box equation. */
+.rules-content .customize-deck-button {
+  min-height: 68px;
+  padding: 12px;
+  border-color: var(--rules-border);
+  background: var(--rules-control);
+  color: var(--rules-green);
+  font-size: .9375rem;
+}
+.rules-content .customize-deck-button small { color: var(--rules-muted); font-size: .8125rem; line-height: 1.45; }
+.rules-content :is(.custom-value-editor, .card-point-editor) {
+  margin: 10px 0 12px;
+  padding: 12px;
+  border-color: var(--rules-border);
+  border-radius: 9px;
+  background: var(--rules-control);
+}
+.rules-content .custom-value-heading { gap: 8px; margin-bottom: 8px; }
+.rules-content .custom-value-heading b { color: #34513b; font-size: .875rem; }
+.rules-content .custom-value-heading .rules-info { min-height: 44px; }
+.rules-content .card-value-equation { grid-template-columns: minmax(0, 1fr) 10px minmax(0, 1.15fr) 7px minmax(0, 1fr); gap: 4px; align-items: stretch; }
+.rules-content .card-value-equation > div { display: flex; flex-direction: column; align-items: stretch; }
+.rules-content .card-value-equation > div > :is(.rules-select-control, .value-picker-button) { flex: 1; min-height: 46px; }
+.rules-content .card-value-equation .rules-select-control { background: var(--rules-card); }
+.rules-content .card-value-equation .rules-select-value { padding: 10px 20px 10px 6px; font-size: 1rem; text-align: center; overflow-wrap: normal; }
+.rules-content .card-value-equation .rules-select-control::after { right: 5px; width: 12px; height: 8px; }
+.rules-content .card-value-equation label { font-size: .75rem; line-height: 1.4; color: var(--rules-muted); }
+.rules-content .card-value-equation > div > select,
+.rules-content .value-picker-button {
+  min-height: 46px;
+  padding: 7px 3px;
+  border-color: var(--rules-border);
+  border-radius: 7px;
+  background: var(--rules-card);
+  color: #294c37;
+  font-size: .875rem;
+}
+.rules-content .equation-symbol { display: flex; align-items: center; justify-content: center; align-self: stretch; padding-top: 21px; line-height: 1; }
+.rules-content .value-card-choice { min-height: 44px; font-size: 1rem; }
+.rules-content .value-joker-row .value-card-choice { min-height: 44px; font-size: .75rem; white-space: normal; }
+.rules-content .value-card-choice.selected { background: var(--rules-green-soft); border-color: var(--rules-green); }
+.rules-content .value-card-choice:disabled { opacity: 1; color: #77776b !important; background: #eae7dc; }
+.rules-content .card-grid-suit { font-size: 1.25rem; background: var(--rules-control); }
+.rules-content .card-point-editor label { font-size: .875rem; color: #414a38; }
+.rules-content .card-point-editor :is(input, select) { min-height: 44px; padding: 9px; font-size: 1rem; background: var(--rules-card); border-color: var(--rules-border); }
+.rules-content .card-point-editor p { font-size: .8125rem; line-height: 1.5; color: var(--rules-muted); }
+.rules-content .build-range-editor { gap: 10px; padding: 12px 0; }
+.rules-content .build-bound > label { font-size: .8125rem; line-height: 1.4; }
+.rules-content .build-range-editor > small { font-size: .8125rem; line-height: 1.45; color: var(--rules-muted); }
+.rules-content .build-bound-combo { border-color: var(--rules-border); border-radius: 8px; background: var(--rules-control); }
+.rules-content .build-bound-combo :is(input, select) { min-height: 44px; font-size: 1rem; }
+.rules-content .build-bound-combo select { flex-basis: 46px; width: 46px; font-size: .875rem; }
+.rules-content .build-bound-combo:focus-within { outline: 3px solid var(--rules-focus); outline-offset: 2px; }
+.rules-content .build-bound-combo :is(input, select):focus-visible { outline: none; }
+.deck-customizer-content .deck-customizer-toolbar { align-items: stretch; gap: 12px; margin: 0 0 14px; }
+.deck-customizer-content .deck-customizer-toolbar p { font-size: .875rem; line-height: 1.5; color: var(--rules-muted); }
+.deck-customizer-content .deck-bulk-button { min-width: 124px; padding: 9px 10px; border-color: #a8b299; background: var(--rules-green-soft); font-size: .875rem; }
+.deck-customizer-content .deck-bulk-button small { font-size: .75rem; color: #52654a; }
+.deck-customizer-content .deck-count-grid { gap: 7px; }
+.deck-customizer-content .deck-count-cell { min-height: 56px; padding: 8px; border-color: var(--rules-border); background: var(--rules-card); }
+.deck-customizer-content .deck-cell-face { font-size: 1.25rem; }
+.deck-customizer-content .deck-cell-count { font-size: .8125rem; padding: 4px 3px; min-width: 24px; }
+.deck-customizer-content .deck-count-cell[data-count="2"] { border-color: var(--rules-green); }
+.deck-customizer-content .deck-count-cell[data-count="2"] .deck-cell-count { background: var(--rules-green); }
+.deck-customizer-content .deck-count-cell.is-excluded { background: #e9e6dc; border-color: #cfccbf; color: #77796c !important; }
+.deck-customizer-content .deck-count-cell.is-excluded .deck-cell-count { background: #dad7cd; color: #666b5c; }
+.deck-customizer-content .deck-count-wide { min-height: 70px; }
+.deck-customizer-content .deck-count-joker:not(.deck-count-wide) { min-height: 76px; }
+
+/* Rule state and primary actions remain visible without overwhelming the page. */
+.dialog:has(.rules-content) .rules-footer,
+.dialog:has(.deck-customizer-content) .deck-customizer-footer {
+  padding: 3px 16px 0;
+  border-top-color: var(--rules-border);
+  background: #f2ecda;
+}
+.dialog:has(.rules-content) .rules-status-line { min-height: 34px; color: #3f5c40; font-size: .8125rem; line-height: 1.4; }
+.dialog:has(.rules-content) .rules-status-button { min-height: 44px; padding: 8px 0; }
+.dialog:has(.rules-content) .rules-footer .dialog-actions,
+.dialog:has(.deck-customizer-content) .deck-customizer-footer .dialog-actions { gap: 9px; padding: 7px 0 12px; }
+.dialog:has(.rules-content) .rules-footer .action-btn,
+.dialog:has(.deck-customizer-content) .deck-customizer-footer .action-btn {
+  min-height: 48px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--rules-border);
+  border-radius: 9px;
+  background: var(--rules-card);
+  color: #35432e;
+  font-size: .9375rem;
+}
+.dialog:has(.rules-content) .rules-footer .action-btn.primary,
+.dialog:has(.deck-customizer-content) .deck-customizer-footer .action-btn.primary {
+  border-color: var(--rules-green);
+  background: var(--rules-green);
+  color: #fffdf6;
+}
+.dialog:has(.rules-content) .rules-footer .action-btn.primary:disabled {
+  opacity: 1;
+  border-color: #c8c9ba;
+  background: #dedfd2;
+  color: #727867;
+  box-shadow: none;
+}
+.dialog:has(.rules-content) .rules-replace-note { margin: 0 0 3px; color: var(--rules-muted); font-size: .75rem; line-height: 1.4; }
+.dialog:has(.rules-content) .rules-issue { align-items: flex-start; gap: 8px; padding: 10px 0; font-size: .8125rem; line-height: 1.45; }
+.dialog:has(.rules-content) .rules-issue button { min-height: 44px; padding: 8px; font-size: .8125rem; border: 1px solid #b8bda3; border-radius: 7px; }
+.dialog:has(.rules-content) .rules-issue-links { flex-basis: 112px; gap: 6px; }
+.dialog:has(.deck-customizer-content) .deck-customizer-footer > p { margin: 5px 0 0; font-size: .8125rem; color: var(--rules-muted); }
+.rules-content .rules-test { min-height: 48px; background: var(--rules-green); color: #fffdf6; border-color: var(--rules-green); font-size: .9375rem; }
+.rules-content .cpu-playtest-options { padding: 12px; gap: 8px; border-color: var(--rules-border); background: var(--rules-card); }
+.rules-content .cpu-playtest-options h3 { font-size: .9375rem; text-transform: none; letter-spacing: 0; }
+.rules-content .cpu-playtest-options p { color: var(--rules-muted); font-size: .875rem; line-height: 1.5; }
+.rules-content .cpu-playtest-options .cpu-test-toggle { min-height: 48px; padding: 10px 12px; font-size: .875rem; }
+.rules-content .cpu-playtest-options .cpu-test-toggle[aria-pressed="true"] { border-color: #a36b27; background: #f8e6bf; }
+.rules-content .rule-conflict-icon { width: 18px; height: 18px; border-color: var(--rules-error); color: var(--rules-error); }
+.rules-content .rules-tab.has-rule-conflict { background: var(--rules-error-soft); border-color: var(--rules-error); color: var(--rules-error); box-shadow: inset 0 0 0 1px var(--rules-error); }
+.rules-content .rules-tab.selected.has-rule-conflict { background: var(--rules-error); border-color: var(--rules-error); color: #fffaf4; box-shadow: inset 0 -3px 0 #6f211e; }
+.rules-content .rules-tab.selected.has-rule-conflict .rule-conflict-icon { background: #fffaf4; border-color: #fffaf4; color: var(--rules-error); }
+.rules-content .rules-setting.has-rule-conflict { background: var(--rules-error-soft); border-bottom-color: #dda298; box-shadow: inset 3px 0 var(--rules-error); padding-inline: 9px; }
+.rules-content .rules-setting.has-rule-conflict :is(.rules-label, .rules-setting-label small) { color: var(--rules-error); }
+.rules-content .has-rule-conflict .rules-select-control,
+.rules-content :is(.sequence-step, .sequence-refill, .build-bound).has-rule-conflict { border-color: var(--rules-error); }
+.rules-content :is(.rule-conflict-message, .rule-error, .sequence-calculation.rule-error),
+.dialog:has(.rules-content) :is(.status-blocked, .rules-footer .rule-error) { color: var(--rules-error); }
+.rules-content .sequence-calculation.rule-error { background: var(--rules-error-soft); }
+.rules-content .rule-conflict-message { font-size: .8125rem; line-height: 1.5; }
+.rules-content .preset-preview-note { font-size: .875rem; line-height: 1.5; }
+
+@media (hover: hover) {
+  .rules-content :is(.rules-info, .rules-reset, .sequence-step-actions > summary):hover:not(:disabled),
+  .rules-content .rules-tab:not(.selected):not(.has-rule-conflict):hover { background: var(--rules-green-soft); color: var(--rules-green); border-color: #829478; }
+  .rules-content .rules-tab.has-rule-conflict:not(.selected):hover { background: #ffe5dd; border-color: var(--rules-error); color: var(--rules-error); }
+}
+@media (max-width: 400px) {
+  .rules-content .rules-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rules-content #rules-tab-lab { grid-column: auto; }
+  .rules-content #rules-tab-troubleshooting { grid-column: 1 / -1; }
+  .rules-content .team-mode-setting { grid-template-columns: minmax(0, 1fr) 44px; }
+  .rules-content .team-mode-setting .team-cycle-control { grid-column: 1 / -1; }
+  .rules-content .rules-group { padding-inline: 10px; }
+  .rules-content .sequence-step-body { padding: 10px; }
+  .rules-content .preset-filter-toggle { padding-inline: 8px; }
+}
+@media (max-width: 350px) {
+  .dialog:has(.rules-content) .rules-header,
+  .dialog:has(.deck-customizer-content) .deck-customizer-head { padding-left: 12px; }
+  .rules-content, .deck-customizer-content { padding-inline: 10px; }
+  .dialog:has(.rules-content) .rules-footer,
+  .dialog:has(.deck-customizer-content) .deck-customizer-footer { padding-inline: 10px; }
+  .rules-content .rules-tabs { gap: 6px; }
+  .rules-content .rules-tab { padding-inline: 4px; font-size: .875rem; }
+  .rules-content .rules-setting { column-gap: 3px; }
+  .rules-content .rules-number,
+  .rules-content .hand-slider-setting { grid-template-columns: minmax(0, 1fr) 44px 66px; }
+  .rules-content .rules-number input,
+  .rules-content .hand-slider-setting .hand-size-number { width: 66px; }
+  .rules-content .custom-value-editor { padding-inline: 8px; }
+  .rules-content .sequence-requirement { padding: 9px; }
+  .deck-customizer-content .deck-count-grid { gap: 5px; }
+  .deck-customizer-content .deck-count-cell { padding-inline: 5px; }
+  .deck-customizer-content .deck-cell-face { font-size: 1.125rem; }
+  .deck-customizer-content .deck-customizer-toolbar { flex-wrap: wrap; }
+  .deck-customizer-content .deck-bulk-button { flex: 1; }
+}
+@media (max-height: 480px) {
+  .dialog:has(.rules-content), .dialog:has(.deck-customizer-content) { max-height: 97dvh; }
+  .dialog:has(.rules-content) .rules-header,
+  .dialog:has(.deck-customizer-content) .deck-customizer-head { padding-top: 9px; padding-bottom: 9px; }
+  .dialog:has(.rules-content) .rules-header h2,
+  .dialog:has(.deck-customizer-content) .deck-customizer-head h2 { font-size: 1.375rem; }
+  .dialog:has(.rules-content) .icon-close,
+  .dialog:has(.deck-customizer-content) .icon-close { top: 7px; }
+  .dialog:has(.rules-content) .rules-footer .dialog-actions,
+  .dialog:has(.deck-customizer-content) .deck-customizer-footer .dialog-actions { padding-block: 4px 7px; }
+  .dialog:has(.rules-content) .rules-footer .action-btn,
+  .dialog:has(.deck-customizer-content) .deck-customizer-footer .action-btn { min-height: 44px; }
+}
+
 </style></head><body><div id="app"></div>
 <script>/* Fishing Lab — dependency-free, deterministic rules engine.
    This file is shared by the browser and the Node.js test suite. */
@@ -8830,7 +9628,7 @@ html,body,#app{background:#005d0b;color:#fff}
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.0';
+  const APP_VERSION = '0.13.1';
   let availableUpdate = null;
   let updateReloading = false;
   let checkingForUpdate = false;
@@ -10740,6 +11538,65 @@ html,body,#app{background:#005d0b;color:#fff}
     }
     for(const {node,top,left} of scroll)if(node===panel||panel.contains(node)){node.scrollTop=top;node.scrollLeft=left;}
   }
+  // Setup owns keyboard focus while it is open. Only background siblings are
+  // inert: the overlay is sometimes nested inside the mounted home screen.
+  let setupFocusSession=null;
+  function beginSetupFocus(){
+    const doc=app.ownerDocument;
+    if(!doc||setupFocusSession)return;
+    setupFocusSession={invoker:doc.activeElement,screen,inertNodes:new Map(),lastFocused:null,observer:null};
+    const Observer=doc.defaultView?.MutationObserver;
+    if(Observer){
+      setupFocusSession.observer=new Observer(()=>syncSetupFocus());
+      setupFocusSession.observer.observe(app,{childList:true,subtree:true});
+    }
+  }
+  function setupFocusTarget(panel){
+    const title=panel.querySelector('#setup-dialog-title,#deck-customizer-title');
+    if(title){title.tabIndex=-1;return title;}
+    return panel;
+  }
+  function syncSetupFocus(initial=false){
+    const session=setupFocusSession,doc=app.ownerDocument;
+    if(!session||!doc)return;
+    const panel=modal==='settings'?app.querySelector('.overlay .dialog'):null;
+    if(!panel){
+      session.observer?.disconnect();
+      for(const [node,wasInert] of session.inertNodes)node.inert=wasInert;
+      setupFocusSession=null;
+      if(!modal&&screen===session.screen&&session.invoker?.isConnected&&!session.invoker.disabled)session.invoker.focus({preventScroll:true});
+      return;
+    }
+    const title=panel.querySelector('#setup-dialog-title,#deck-customizer-title');
+    if(title)panel.setAttribute('aria-labelledby',title.id);
+    panel.tabIndex=-1;
+    const overlay=panel.closest('.overlay');
+    for(let branch=overlay;branch&&branch!==app;branch=branch.parentElement){
+      for(const sibling of branch.parentElement?.children||[]){
+        if(sibling===branch||sibling.inert)continue;
+        if(!session.inertNodes.has(sibling))session.inertNodes.set(sibling,sibling.inert);
+        sibling.inert=true;
+      }
+    }
+    const focused=doc.activeElement;
+    if(initial||!panel.contains(focused)||focused.closest('[hidden]')){
+      const previous=session.lastFocused;
+      const target=!initial&&previous?.isConnected&&panel.contains(previous)&&!previous.disabled&&!previous.closest('[hidden]')?previous:setupFocusTarget(panel);
+      target.focus({preventScroll:true});
+    }
+    session.lastFocused=panel.contains(doc.activeElement)?doc.activeElement:null;
+  }
+  function trapSetupTab(event){
+    if(event.key!=='Tab'||modal!=='settings'||!setupFocusSession)return;
+    const panel=app.querySelector('.overlay .dialog');if(!panel)return;
+    const controls=[...panel.querySelectorAll('button,input:not([type="hidden"]),select,textarea,a[href],summary,[tabindex]')]
+      .filter(node=>!node.disabled&&node.tabIndex>=0&&!node.closest('[hidden],[inert]')&&node.getClientRects().length);
+    const active=app.ownerDocument.activeElement,first=controls[0],last=controls.at(-1);
+    if(!first){event.preventDefault();panel.focus({preventScroll:true});return;}
+    if(!panel.contains(active)||event.shiftKey&&(active===first||active===panel||active===setupFocusTarget(panel))){
+      event.preventDefault();(event.shiftKey?last:first).focus({preventScroll:true});
+    }else if(!event.shiftKey&&active===last){event.preventDefault();first.focus({preventScroll:true});}
+  }
   // Preserve the menu's viewport independently of the selected rule values.
   function rememberVariationsScroll() {
     const scrollArea = app && app.querySelector && app.querySelector('.variations-content');
@@ -11560,29 +12417,30 @@ html,body,#app{background:#005d0b;color:#fff}
     return 'class="'+classes+(disabled?' is-inactive':'')+(rulesFieldIssues.has(key)?' has-rule-conflict':'')+'" data-rule-key="'+key+'"';
   }
   function ruleLabel(key,title){return escapeHtml(title)+(rulesFieldIssues.has(key)?' '+ruleWarningIcon():'');}
-  function ruleControlAttributes(key){
+  function ruleControlAttributes(key,description=''){
     const issues=rulesFieldIssues.get(key);
-    return issues?' aria-describedby="rule-issues-'+key+'"'+(issues.some(issue=>issue.severity!=='warning')?' aria-invalid="true"':''):'';
+    const describedBy=[description,issues?'rule-issues-'+key:''].filter(Boolean).join(' ');
+    return (describedBy?' aria-describedby="'+describedBy+'"':'')+(issues?.some(issue=>issue.severity!=='warning')?' aria-invalid="true"':'');
   }
   function ruleIssueNote(key){
     const issues=rulesFieldIssues.get(key);
     return issues?'<div class="rule-conflict-message" id="rule-issues-'+key+'" data-rule-issues="'+key+'">'+issues.map(issue=>'<p>'+escapeHtml(issue.message)+'</p>').join('')+'</div>':'';
   }
   function ruleInfo(key,title){
-    return '<button type="button" class="var-info rules-info" data-action="info-setting" data-key="'+key+'" aria-label="Explain '+escapeHtml(title)+'" aria-expanded="'+(detailSetting===key)+'">ⓘ</button>';
+    return '<button type="button" class="var-info rules-info" data-action="info-setting" data-key="'+key+'" aria-label="Explain '+escapeHtml(title)+'" aria-expanded="'+(detailSetting===key)+'"'+(detailSetting===key?' aria-controls="rule-help-'+key+'"':'')+'>ⓘ</button>';
   }
   function ruleExplanation(key,options=[],rules=draft){
     if(detailSetting!==key)return '';
     // A single available arrangement is fixed, not an inactive gameplay rule.
     const inactive=key!=='teamMode'&&E.ruleActivity(rules).disabled[key];
-    return '<div class="inline-setting-info rule-option-help">'+(inactive?'<p class="inactive-rule-note"><b>Inactive:</b> this setting has no effect under the current configuration. Your preference is retained.</p>':'')+helpFor(key,options,rules).map(([label,description])=>'<p><b>'+escapeHtml(label)+'</b> — '+escapeHtml(description)+'</p>').join('')+'</div>';
+    return '<div class="inline-setting-info rule-option-help" id="rule-help-'+key+'">'+(inactive?'<p class="inactive-rule-note"><b>Inactive:</b> this setting has no effect under the current configuration. Your preference is retained.</p>':'')+helpFor(key,options,rules).map(([label,description])=>'<p><b>'+escapeHtml(label)+'</b> — '+escapeHtml(description)+'</p>').join('')+'</div>';
   }
   function ruleSwitch(key,title,disabled=false,hint=''){
     disabled=disabled||!!draft.presetBlocker||!!E.ruleActivity(draft).disabled[key];
     const checked=key==='buildObligation'?!draft.buildAnything:!!draft[key];
-    return '<div '+ruleRowAttributes(key,'rules-setting rules-switch',disabled)+'><div class="rules-setting-label"><span class="rules-label">'+ruleLabel(key,title)+'</span>'+
-      (hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</div>'+ruleInfo(key,title)+
-      '<label class="var-toggle"><input type="checkbox" data-setting="'+key+'" '+(checked?'checked ':'')+(disabled?'disabled ':'')+'aria-label="'+escapeHtml(title)+'"'+ruleControlAttributes(key)+'><i></i></label>'+
+    return '<div '+ruleRowAttributes(key,'rules-setting rules-switch',disabled)+'><label class="rules-setting-label" for="rule-'+key+'"><span class="rules-label">'+ruleLabel(key,title)+'</span>'+
+      (hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</label>'+ruleInfo(key,title)+
+      '<label class="var-toggle"><input type="checkbox" id="rule-'+key+'" data-setting="'+key+'" '+(checked?'checked ':'')+(disabled?'disabled ':'')+'aria-label="'+escapeHtml(title)+'"'+ruleControlAttributes(key)+'><i aria-hidden="true"></i></label>'+
       ruleIssueNote(key)+ruleExplanation(key)+'</div>';
   }
   function ruleValue(key){
@@ -11604,11 +12462,16 @@ html,body,#app{background:#005d0b;color:#fff}
     disabled=disabled||!!draft.presetBlocker||!!activity.disabled[key];
     const value=ruleValue(key);
     const choices=options.some(option=>String(Array.isArray(option)?option[0]:option)===String(value))||value==null?options:[...options,[value,String(value)]];
+    const selected=choices.find(option=>String(Array.isArray(option)?option[0]:option)===String(value))??choices[0];
+    const selectedLabel=Array.isArray(selected)?selected[1]:selected;
     return '<div '+ruleRowAttributes(key,'rules-setting rules-select',disabled)+'><label class="rules-setting-label" for="rule-'+key+'"><span class="rules-label">'+ruleLabel(key,title)+'</span>'+
       (hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</label>'+ruleInfo(key,title)+
-      '<select id="rule-'+key+'" data-setting="'+key+'" aria-label="'+escapeHtml(title)+'" '+(disabled?'disabled':'')+ruleControlAttributes(key)+'>'+
+      ruleSelectControl('<select id="rule-'+key+'" data-setting="'+key+'" aria-label="'+escapeHtml(title)+'" '+(disabled?'disabled':'')+ruleControlAttributes(key)+'>'+
       choices.map(option=>{const pair=Array.isArray(option)?option:[option,option];const blocked=key==='forcedCapture'&&!activity.forcedOptions.includes(pair[0]);return '<option value="'+escapeHtml(pair[0]===null?'none':pair[0])+'" '+(String(value)===String(pair[0])?'selected':'')+(blocked?' disabled':'')+'>'+escapeHtml(pair[1])+'</option>';}).join('')+
-      '</select>'+ruleIssueNote(key)+ruleExplanation(key,options)+'</div>';
+      '</select>',selectedLabel)+ruleIssueNote(key)+ruleExplanation(key,options)+'</div>';
+  }
+  function ruleSelectControl(control,label){
+    return '<div class="rules-select-control">'+control+'<span class="rules-select-value" aria-hidden="true">'+escapeHtml(label??'')+'</span></div>';
   }
   function ruleGroup(title,content){
     return '<h4 class="rules-subheading">'+title+'</h4><div class="rules-group">'+content+'</div>';
@@ -11691,7 +12554,7 @@ html,body,#app{background:#005d0b;color:#fff}
   function playerCountSetting(){
     const n=draft.playerCount,counts=draftPlayerCounts(),disabled=!!draft.presetBlocker||counts.length===1;
     return '<div '+ruleRowAttributes('playerCount','rules-setting rules-select player-count-setting',disabled)+'><label class="rules-setting-label" for="rule-playerCount"><span class="rules-label">'+ruleLabel('playerCount','Number of players')+'</span>'+(draftPreset!=='custom'?'<small>Eligible for this preset</small>':'')+'</label>'+ruleInfo('playerCount','Number of players')+
-      '<select id="rule-playerCount" data-setting="playerCount" aria-label="Number of players" '+(disabled?'disabled':'')+ruleControlAttributes('playerCount')+'>'+counts.map(v=>'<option value="'+v+'" '+(v===n?'selected':'')+'>'+v+' players</option>').join('')+'</select>'+ruleIssueNote('playerCount')+ruleExplanation('playerCount')+'</div>';
+      ruleSelectControl('<select id="rule-playerCount" data-setting="playerCount" aria-label="Number of players" '+(disabled?'disabled':'')+ruleControlAttributes('playerCount')+'>'+counts.map(v=>'<option value="'+v+'" '+(v===n?'selected':'')+'>'+v+' players</option>').join('')+'</select>',n+' players')+ruleIssueNote('playerCount')+ruleExplanation('playerCount')+'</div>';
   }
   // A polar rectangle is a fixed radial band and fixed angular interval.
   // All seats keep exactly the same shape at every player count; only
@@ -11792,7 +12655,7 @@ html,body,#app{background:#005d0b;color:#fff}
     const included=new Set(E.makeDeck(draft).map(E.cardKey));
     const current=card?E.cardKey(card):'';
     const cell=(key,label,red)=>'<button type="button" class="value-card-choice'+(red?' red-card':'')+(current===key?' selected':'')+'" data-action="value-card" data-value="'+key+'" aria-pressed="'+(current===key)+'" '+(included.has(key)&&!draft.presetBlocker?'':'disabled')+'>'+label+'</button>';
-    return '<div class="value-picker-scroll"><div class="value-card-grid" role="group" aria-label="Select a card for value assignment">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'">'+suitGlyph[s]+'</b>').join('')+
+    return '<div class="value-picker-scroll" id="value-card-options"><div class="value-card-grid" role="group" aria-label="Select a card for value assignment">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'">'+suitGlyph[s]+'</b>').join('')+
       rankOrder.flatMap(rank=>suitOrder.map(s=>cell(s+rank,rankLabel(rank)+suitGlyph[s],s==='H'||s==='D'))).join('')+
       '<div class="value-joker-row">'+E.allCards(draft).filter(card=>card.suit==='X').map(joker=>cell(E.cardKey(joker),escapeHtml(E.cardName(joker)),isRed(joker))).join('')+'</div></div></div>';
   }
@@ -11803,9 +12666,9 @@ html,body,#app{background:#005d0b;color:#fff}
     const option=(v,label,current,off=false)=>'<option value="'+v+'" '+(String(v)===String(current)?'selected ':'')+(off?'disabled':'')+'>'+label+'</option>';
     const numbers=Array.from({length:30},(_,i)=>i+1);
     return '<div '+ruleRowAttributes('cardValueOverrides','custom-value-editor')+'><div class="custom-value-heading"><b class="rules-label">'+ruleLabel('cardValueOverrides','Individual card values')+'</b>'+ruleInfo('customValues','Individual card values')+'</div>'+
-      '<div class="card-value-equation"><div><label>Card</label><button type="button" class="value-picker-button" data-action="toggle-value-picker" aria-expanded="'+valuePickerOpen+'" '+(disabled?'disabled':'')+'>'+(card?escapeHtml(E.cardName(card)):'—')+' <span aria-hidden="true">▾</span></button></div><span class="equation-symbol">=</span>'+
-      '<div><label for="value-primary">Primary</label><select id="value-primary" data-setting="primaryValue" aria-label="Primary card value" '+(disabled?'disabled':'')+'>'+option('rank','Rank only',first)+numbers.map(n=>option(n,String(n),first)).join('')+'</select></div><span class="equation-symbol">,</span>'+
-      '<div><label for="value-secondary">Secondary</label><select id="value-secondary" data-setting="secondaryValue" aria-label="Secondary card value" '+(disabled||first==='rank'?'disabled':'')+'>'+option('none','None',second)+numbers.map(n=>option(n,String(n),second,n===first)).join('')+'</select></div></div>'+
+      '<div class="card-value-equation"><div><label for="value-card-picker">Card</label><button type="button" id="value-card-picker" class="value-picker-button" data-action="toggle-value-picker" aria-label="Choose card. Current card: '+escapeHtml(card?E.cardName(card):'none')+'" aria-expanded="'+valuePickerOpen+'"'+(valuePickerOpen?' aria-controls="value-card-options"':'')+' '+(disabled?'disabled':'')+'>'+(card?escapeHtml(E.cardName(card)):'—')+' <span aria-hidden="true">▾</span></button></div><span class="equation-symbol">=</span>'+
+      '<div><label for="value-primary">Primary</label>'+ruleSelectControl('<select id="value-primary" data-setting="primaryValue" aria-label="Primary card value" '+(disabled?'disabled':'')+'>'+option('rank','Rank only',first)+numbers.map(n=>option(n,String(n),first)).join('')+'</select>',first==='rank'?'Rank only':first)+'</div><span class="equation-symbol">,</span>'+
+      '<div><label for="value-secondary">Secondary</label>'+ruleSelectControl('<select id="value-secondary" data-setting="secondaryValue" aria-label="Secondary card value" '+(disabled||first==='rank'?'disabled':'')+'>'+option('none','None',second)+numbers.map(n=>option(n,String(n),second,n===first)).join('')+'</select>',second==='none'?'None':second)+'</div></div>'+
       ruleIssueNote('cardValueOverrides')+ruleExplanation('customValues')+renderValuePicker(card)+'</div>';
   }
   function renderPointEditor(){
@@ -11947,18 +12810,18 @@ html,body,#app{background:#005d0b;color:#fff}
     presetFocusIndex=Math.min(presetFocusIndex,Math.max(0,choices.length-1));
     const current=presetPickerEntries().find(p=>p.id===draftPreset),label=current?.label||'Custom rules';
     const filters=presetFilterOpen?'<div class="preset-filter-options" id="preset-count-filters"><span>Eligible player counts</span><div class="preset-count-checks">'+[2,3,4,5,6].map(n=>'<label><input type="checkbox" data-setting="presetCountFilter" value="'+n+'" '+(presetFilters.includes(n)?'checked':'')+'><span>'+n+'</span></label>').join('')+'</div><div class="preset-filter-note">Match any selected count. Filters do not change the game.</div>'+(presetFilters.length?'<button type="button" data-action="preset-clear-filters" class="rules-reset">Clear filters</button>':'')+'</div>':'';
-    const list=presetPickerOpen?'<div id="preset-results" class="preset-results" role="listbox" aria-label="Game presets">'+(choices.length?choices.map((p,i)=>'<button type="button" role="option" id="preset-option-'+i+'" class="preset-option'+(i===presetFocusIndex?' is-focused':'')+'" data-action="choose-preset" data-value="'+escapeHtml(p.id)+'" aria-selected="'+(p.id===draftPreset)+'"><span>'+escapeHtml(p.label)+'</span>'+(p.status==='preview'?'<small>Research preview</small>':p.saved?'<small>Saved variant</small>':'')+'</button>').join(''):'<p class="preset-empty">No presets match these filters.</p>')+'</div>':'';
+    const list=presetPickerOpen?'<div id="preset-results" class="preset-results" role="listbox" aria-label="Game presets">'+(choices.length?choices.map((p,i)=>'<button type="button" role="option" tabindex="-1" id="preset-option-'+i+'" class="preset-option'+(i===presetFocusIndex?' is-focused':'')+'" data-action="choose-preset" data-value="'+escapeHtml(p.id)+'" aria-selected="'+(p.id===draftPreset)+'"><span>'+escapeHtml(p.label)+'</span>'+(p.status==='preview'?'<small>Research preview</small>':p.saved?'<small>Saved variant</small>':'')+'</button>').join(''):'<p class="preset-empty" role="status">No presets match these filters.</p>')+'</div>':'';
     return '<div '+ruleRowAttributes('preset','preset-picker')+'><label for="preset-search" class="rules-main-label rules-label">'+ruleLabel('preset','Game preset')+'</label><input type="hidden" id="variation-picker" data-setting="preset" value="'+escapeHtml(draftPreset)+'">'+
-      '<div class="preset-search-row"><div class="preset-search-control"><input id="preset-search" type="search" role="combobox" autocomplete="off" autocapitalize="off" spellcheck="false" data-setting="presetSearch" aria-label="Search game presets" aria-autocomplete="list" aria-expanded="'+presetPickerOpen+'" aria-controls="preset-results"'+(presetPickerOpen&&choices.length?' aria-activedescendant="preset-option-'+presetFocusIndex+'"':'')+' placeholder="'+escapeHtml(label)+'" value="'+escapeHtml(presetSearch)+'"><button type="button" class="preset-open" data-action="toggle-preset-picker" aria-label="'+(presetPickerOpen?'Close':'Open')+' preset list" aria-expanded="'+presetPickerOpen+'"><span aria-hidden="true">⌄</span></button></div><button type="button" class="preset-filter-toggle'+(presetFilters.length?' has-filter':'')+'" data-action="toggle-preset-filter" aria-expanded="'+presetFilterOpen+'" aria-controls="preset-count-filters">Players'+(presetFilters.length?' · '+presetFilters.join(', '):'')+'</button></div>'+filters+list+ruleIssueNote('preset')+
+      '<div class="preset-search-row"><div class="preset-search-control'+(presetPickerOpen?' is-open':'')+'">'+(!presetPickerOpen?'<span class="preset-current-value" aria-hidden="true">'+escapeHtml(label)+'</span>':'')+'<input id="preset-search" type="search" role="combobox" autocomplete="off" autocapitalize="off" spellcheck="false" data-setting="presetSearch" aria-label="Search game presets"'+ruleControlAttributes('preset','preset-current-selection')+' aria-autocomplete="list" aria-expanded="'+presetPickerOpen+'"'+(presetPickerOpen?' aria-controls="preset-results"':'')+(presetPickerOpen&&choices.length?' aria-activedescendant="preset-option-'+presetFocusIndex+'"':'')+' placeholder="'+escapeHtml(label)+'" value="'+escapeHtml(presetSearch)+'"><button type="button" class="preset-open" data-action="toggle-preset-picker" aria-label="'+(presetPickerOpen?'Close':'Open')+' preset list" aria-expanded="'+presetPickerOpen+'"><span aria-hidden="true">⌄</span></button></div><button type="button" class="preset-filter-toggle'+(presetFilters.length?' has-filter':'')+'" data-action="toggle-preset-filter" aria-expanded="'+presetFilterOpen+'"'+(presetFilterOpen?' aria-controls="preset-count-filters"':'')+'>Players'+(presetFilters.length?' · '+presetFilters.join(', '):'')+'</button></div><p id="preset-current-selection" class="preset-current-selection'+(presetPickerOpen?'':' sr-only')+'">Selected: '+escapeHtml(label)+'</p>'+filters+list+ruleIssueNote('preset')+
       '<p class="preset-description">'+escapeHtml(saved?'Saved on this device. Edit the rules and update or save a new copy.':chosen?chosen.note:'Your own combination of fishing-game mechanics.')+'</p>'+
       (draft.presetBlocker?'<div class="preset-preview-note" role="note"><b>Research preview — not playable yet</b><p>'+escapeHtml(draft.presetBlocker)+'</p>'+
       (chosen?.partial?'<button type="button" class="rules-reset" data-action="use-partial-preset">Use available mechanics as Custom</button>':'')+'</div>':'')+renderVariantControls()+'</div>';
   }
   function renderDifficulty(){
     const levels=E.DIFFICULTY_INFO;
-    return '<div class="difficulty-heading"><h3>DIFFICULTY</h3><button type="button" class="var-info" data-action="difficulty-info" aria-label="Explain all CPU difficulty levels" aria-expanded="'+difficultyInfoOpen+'">ⓘ</button></div>'+
+    return '<div class="difficulty-heading"><h3>DIFFICULTY</h3><button type="button" class="var-info" data-action="difficulty-info" aria-label="Explain all CPU difficulty levels" aria-expanded="'+difficultyInfoOpen+'"'+(difficultyInfoOpen?' aria-controls="difficulty-explanations"':'')+'>ⓘ</button></div>'+
       '<div class="pill-row diff-row">'+levels.map(([key,title])=>'<button type="button" class="pill-choice '+(draft.difficulty===key?'selected':'')+'" data-action="setup-difficulty" data-value="'+key+'" aria-pressed="'+(draft.difficulty===key)+'">'+title+'</button>').join('')+'</div>'+
-      (difficultyInfoOpen?'<div class="difficulty-explanations">'+levels.map(([key,title,desc])=>'<div class="'+(key===draft.difficulty?'current':'')+'"><b>'+title+'</b><p>'+escapeHtml(desc)+'</p></div>').join('')+'<p class="difficulty-footnote">CPU uses its hand and public information, not the actual hidden human hand or future stock order. '+(E.captureFamilyEnabled?.(draft)?'For this family, Hard and Expert currently use tactical move scoring. Multi-turn search is available in the ordinary capture and building families.':'Search may stop early to keep the app responsive.')+'</p></div>':'');
+      (difficultyInfoOpen?'<div class="difficulty-explanations" id="difficulty-explanations">'+levels.map(([key,title,desc])=>'<div class="'+(key===draft.difficulty?'current':'')+'"><b>'+title+'</b><p>'+escapeHtml(desc)+'</p></div>').join('')+'<p class="difficulty-footnote">CPU uses its hand and public information, not the actual hidden human hand or future stock order. '+(E.captureFamilyEnabled?.(draft)?'For this family, Hard and Expert currently use tactical move scoring. Multi-turn search is available in the ordinary capture and building families.':'Search may stop early to keep the app responsive.')+'</p></div>':'');
   }
   function activeRulesTab(){return RULE_TABS.some(([key])=>key===rulesSection)?rulesSection:'players';}
   function renderRuleTabs(){
@@ -12013,7 +12876,7 @@ html,body,#app{background:#005d0b;color:#fff}
     const data=' id="'+escapeHtml(id)+'" data-setting="'+(index!=null?'openingRequirement':'openingField')+'" data-step="'+escapeHtml(step.id)+'" data-field="'+key+'"'+(index!=null?' data-index="'+index+'"':'')+ruleControlAttributes('openingSequence');
     const disabled=draft.presetBlocker?' disabled':'';
     let control;
-    if(options)control='<select'+data+disabled+' aria-label="'+escapeHtml(label)+'">'+options.map(([v,t])=>'<option value="'+escapeHtml(v)+'" '+(String(v)===String(value)?'selected':'')+'>'+escapeHtml(t)+'</option>').join('')+'</select>';
+    if(options)control=ruleSelectControl('<select'+data+disabled+' aria-label="'+escapeHtml(label)+'">'+options.map(([v,t])=>'<option value="'+escapeHtml(v)+'" '+(String(v)===String(value)?'selected':'')+'>'+escapeHtml(t)+'</option>').join('')+'</select>',(options.find(([v])=>String(v)===String(value))||options[0])?.[1]);
     else if(extra.checkbox)control='<label class="sequence-check"><input type="checkbox"'+data+disabled+(value?' checked':'')+'><span>'+escapeHtml(label)+'</span></label>';
     else control='<input'+data+disabled+' type="'+(extra.text?'text':'number')+'" '+(extra.text?'autocomplete="off"':'inputmode="numeric" step="1" min="'+(extra.min??0)+'" max="'+(extra.max??Math.max(1,E.makeDeck(draft).length))+'"')+' value="'+escapeHtml(value??'')+'" aria-label="'+escapeHtml(label)+'"'+(extra.placeholder?' placeholder="'+escapeHtml(extra.placeholder)+'"':'')+'>';
     return '<div class="sequence-field" data-sequence-field="'+escapeHtml(id)+'">'+(!extra.checkbox?'<label for="'+escapeHtml(id)+'">'+escapeHtml(label)+'</label>':'')+control+(extra.help?'<small>'+escapeHtml(extra.help)+'</small>':'')+'</div>';
@@ -12055,7 +12918,7 @@ html,body,#app{background:#005d0b;color:#fff}
     let html=openingField(step,'to','Players receiving cards',[['all','All players'],['opener','Opening player only'],['others','All other players'],['dealer','Dealer only'],['cutter','Cutter only'],['bidder','Bidder only'],['chosen','Choose players…'],['none','None — table only']]);
     if(step.to==='chosen')html+='<div class="sequence-player-checks">'+Array.from({length:draft.playerCount},(_,seat)=>'<label><input type="checkbox" data-setting="openingRecipient" data-step="'+escapeHtml(step.id)+'" data-seat="'+seat+'" '+((step.chosen||[]).includes(seat)?'checked':'')+'><span>'+(seat===0?'You':'CPU '+seat)+'</span></label>').join('')+'</div>';
     const allocation=OPENING_ALLOCATIONS.find(([key])=>key===step.pattern)||OPENING_ALLOCATIONS[0];
-    html+='<div class="sequence-field"><label id="allocation-label-'+escapeHtml(step.id)+'">Allocation</label><details class="sequence-allocation" id="allocation-'+escapeHtml(step.id)+'"><summary aria-labelledby="allocation-label-'+escapeHtml(step.id)+'"><span>'+allocation[1]+'</span><span aria-hidden="true">⌄</span></summary><div class="sequence-allocation-options">'+OPENING_ALLOCATIONS.map(([key,label,description])=>'<label><input type="radio" data-setting="openingField" data-step="'+escapeHtml(step.id)+'" data-field="pattern" name="allocation-'+escapeHtml(step.id)+'" value="'+key+'" '+(step.pattern===key?'checked':'')+'><span><b>'+label+'</b><small>'+description+'</small></span></label>').join('')+'</div></details></div>';
+    html+='<div class="sequence-field"><label id="allocation-label-'+escapeHtml(step.id)+'">Allocation</label><details class="sequence-allocation" id="allocation-'+escapeHtml(step.id)+'"><summary aria-labelledby="allocation-label-'+escapeHtml(step.id)+' allocation-value-'+escapeHtml(step.id)+'"><span id="allocation-value-'+escapeHtml(step.id)+'">'+allocation[1]+'</span><span aria-hidden="true">⌄</span></summary><div class="sequence-allocation-options">'+OPENING_ALLOCATIONS.map(([key,label,description])=>'<label><input type="radio" data-setting="openingField" data-step="'+escapeHtml(step.id)+'" data-field="pattern" name="allocation-'+escapeHtml(step.id)+'" value="'+key+'" '+(step.pattern===key?'checked':'')+'><span><b>'+label+'</b><small>'+description+'</small></span></label>').join('')+'</div></details></div>';
     html+='<div class="sequence-number-row">'+(fixedHands&&step.to!=='none'?openingField(step,'hand','Cards per player',null):'')+(tableFixed?openingField(step,'table','Cards to table',null):'')+'</div>';
     if(fixedHands&&step.to!=='none'&&(index>0||step.basis==='total'||stepRequirements(step).some(r=>r.action==='move')))html+=openingField(step,'basis','Player quantity means',[['more','Deal this many more'],['total','Complete this total allotment']],{help:step.basis==='total'?'Earlier opening cards count, including any already played.':'Add cards to the selected hands.'});
     if(split)html+=openingField(step,'remainder','If cards won’t divide evenly',[['stock','Keep in stock'],['table','Add to table'],['uneven','Give out one extra each']],{help:step.remainder==='uneven'?'Extra cards follow the dealing order.':'Shares are additional cards for each selected player.'});
@@ -12079,7 +12942,7 @@ html,body,#app{background:#005d0b;color:#fff}
   }
   function renderReplenishment(){
     const refill=replenishmentRules(),locked=refill.when==='legacy';
-    const field=(key,label,options)=>'<div class="sequence-field"><label for="replenishment-'+key+'">'+label+'</label><select id="replenishment-'+key+'" data-setting="replenishmentField" data-field="'+key+'" '+(draft.presetBlocker?'disabled':'')+ruleControlAttributes('replenishment')+'>'+options.map(([v,t])=>'<option value="'+v+'" '+(String(v)===String(refill[key])?'selected':'')+'>'+t+'</option>').join('')+'</select></div>';
+    const field=(key,label,options)=>'<div class="sequence-field"><label for="replenishment-'+key+'">'+label+'</label>'+ruleSelectControl('<select id="replenishment-'+key+'" data-setting="replenishmentField" data-field="'+key+'" '+(draft.presetBlocker?'disabled':'')+ruleControlAttributes('replenishment')+'>'+options.map(([v,t])=>'<option value="'+v+'" '+(String(v)===String(refill[key])?'selected':'')+'>'+t+'</option>').join('')+'</select>',(options.find(([v])=>String(v)===String(refill[key]))||options[0])?.[1])+'</div>';
     const summary=locked?refill.label:refill.when==='never'?'No further cards dealt':refill.when==='turn'?'After each turn · fill hand to '+refill.count:refill.count+' each when all hands are empty';
     let body=locked?'<p class="sequence-help">'+escapeHtml(refill.label||'The named turn protocol controls subsequent cards.')+'</p>':field('when','When to replenish',[['empty','When all hands are empty'],['turn','After each player’s turn'],['never','Never']]);
     if(!locked&&refill.when!=='never')body+='<div class="sequence-field"><label for="replenishment-count">'+(refill.when==='turn'?'Fill the player’s hand to':'Cards per player')+'</label><input id="replenishment-count" type="number" inputmode="numeric" min="1" max="'+Math.max(1,E.makeDeck(draft).length)+'" step="1" data-setting="replenishmentField" data-field="count" value="'+refill.count+'" '+(draft.presetBlocker?'disabled':'')+ruleControlAttributes('replenishment')+'></div>';
@@ -12247,8 +13110,8 @@ html,body,#app{background:#005d0b;color:#fff}
       return '<div class="rules-issue"><span class="rule-'+(issue.severity==='warning'?'warning':'error')+'">'+escapeHtml((issue.severity==='unavailable'?'Not available: ':'')+issue.message)+'</span><div class="rules-issue-links">'+controls+'</div></div>';
     }).join('')+(validation.unavailable.length?'<button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button>':'')+'</div>':'';
     return '<div class="rules-footer">'+(dealFailure?'<p class="deal-failure" role="alert">'+escapeHtml(dealFailure)+'</p>':'')+'<div class="rules-status-line '+(count?'status-blocked':issues.length?'status-warning':'status-ready')+'" role="status">'+
-      (issues.length?'<button class="rules-status-button" type="button" data-action="rules-issues" aria-expanded="'+rulesIssuesOpen+'"><span aria-hidden="true">'+(count?'!':'⚠')+'</span> '+status+' <span aria-hidden="true">'+(rulesIssuesOpen?'▴':'▾')+'</span></button>':'<span><span aria-hidden="true">✓</span> '+status+'</span>')+
-      '<small>Static check</small></div>'+detail+(settingsOrigin==='game'?'<p class="rules-replace-note">Starting a game replaces the current match.</p>':'')+
+      (issues.length?'<button class="rules-status-button" type="button" data-action="rules-issues" aria-expanded="'+rulesIssuesOpen+'"'+(rulesIssuesOpen?' aria-controls="rules-issues"':'')+'><span aria-hidden="true">'+(count?'!':'⚠')+'</span> '+status+' <span aria-hidden="true">'+(rulesIssuesOpen?'▴':'▾')+'</span></button>':'<span><span aria-hidden="true">✓</span> '+status+'</span>')+
+      '</div>'+detail+(settingsOrigin==='game'?'<p class="rules-replace-note">Starting a game replaces the current match.</p>':'')+
       '<div class="dialog-actions"><button type="button" data-action="close" class="action-btn">Cancel</button><button type="button" data-action="apply-settings" class="action-btn primary" '+(validation.playable?'':'disabled')+'>Start Game</button></div></div>';
   }
   function renderCpuPlaytestOptions(){
@@ -12262,7 +13125,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if(!draft)draft=E.normalizeRules(game.rules);
     if(deckEditorCounts)return renderDeckCustomizer();
     refreshRulesValidation();
-    return '<div class="dialog-head rules-header"><div><p class="rules-eyebrow">'+escapeHtml(playerHeader())+'</p><h2>'+(settingsOrigin==='newgame'?'New Game':'Game Setup')+'</h2></div><button type="button" data-action="close" class="icon-close" aria-label="Close">×</button></div>'+
+    return '<div class="dialog-head rules-header"><div><p class="rules-eyebrow">'+escapeHtml(playerHeader())+'</p><h2 id="setup-dialog-title" tabindex="-1">'+(settingsOrigin==='newgame'?'New Game':'Game Setup')+'</h2></div><button type="button" data-action="close" class="icon-close" aria-label="Close game setup">×</button></div>'+
       '<div class="dialog-content variations-content unified-setup rules-content">'+renderPresetPicker()+renderAllRules()+'</div>'+rulesFooter();
   }
 
@@ -12668,6 +13531,7 @@ html,body,#app{background:#005d0b;color:#fff}
   }
   // All setup entry points share a single draft and scrollable dialog.
   function openSettings(origin = screen) {
+    if(app.ownerDocument)beginSetupFocus();
     deckEditorCounts=null;dealFailure='';
     closePresetPicker();presetFilters=[];openingEditorId=null;
     variationsScrollTop = 0; detailSetting = ''; settingsOrigin = origin; rulesSection=''; rulesIssuesOpen=false; labResult=null; difficultyInfoOpen=false; valueCardKey='S1';valuePickerOpen=false;deckChecklistScroll=0;
@@ -12700,6 +13564,7 @@ html,body,#app{background:#005d0b;color:#fff}
     customDraft = draftPreset === 'custom' ? cloneVariantRules(draft) : customRules ? cloneVariantRules(customRules) : null;
     rulesTabScroll=new Map();matchLengthChoices={deals:draft.matchDeals||1,rounds:draft.dealsPerPlayer||1};nonBiddingDeal=draft.dealMode==='bid'?'batch':draft.dealMode;
     modal = 'settings'; render('overlay');
+    if(app.ownerDocument)syncSetupFocus(true);
   }
   function selectVariation(key) {
     const saved=savedVariant(key),entry=builtinPresetEntry(key);
@@ -12937,6 +13802,10 @@ html,body,#app{background:#005d0b;color:#fff}
     // and avoids replacing a tapped Start button during a blur event.
     const picker=app.querySelector('#variation-picker');
     if(picker)picker.value='custom';
+    const search=app.querySelector('#preset-search');if(search)search.placeholder='Custom rules';
+    const visiblePreset=app.querySelector('.preset-current-value');if(visiblePreset)visiblePreset.textContent='Custom rules';
+    const selected=app.querySelector('#preset-current-selection');if(selected)selected.textContent='Selected: Custom rules';
+    for(const option of app.querySelectorAll('.preset-option'))option.setAttribute('aria-selected',String(option.dataset.value==='custom'));
     const desc=app.querySelector('.preset-description');if(desc)desc.textContent='Your own combination of fishing-game mechanics.';
     const summary=app.querySelector('#rules-area-deal .rules-page-heading small');
     if(summary)summary.textContent=dealLabel();
@@ -12979,7 +13848,9 @@ html,body,#app{background:#005d0b;color:#fff}
       if(issues.length)row.insertAdjacentHTML('beforeend',ruleIssueNote(key));
       for(const control of row.querySelectorAll('[data-setting],[data-action="cycle-team-mode"]')){
         if(control.closest('[data-rule-key]')!==row)continue;
-        if(issues.length)control.setAttribute('aria-describedby','rule-issues-'+key);
+        const descriptions=(control.getAttribute('aria-describedby')||'').split(/\s+/).filter(id=>id&&!id.startsWith('rule-issues-'));
+        if(issues.length)descriptions.push('rule-issues-'+key);
+        if(descriptions.length)control.setAttribute('aria-describedby',[...new Set(descriptions)].join(' '));
         else control.removeAttribute('aria-describedby');
         if(issues.some(issue=>issue.severity!=='warning'))control.setAttribute('aria-invalid','true');
         else control.removeAttribute('aria-invalid');
@@ -13108,6 +13979,7 @@ html,body,#app{background:#005d0b;color:#fff}
     }
   });
   app.addEventListener('focusin',ev=>{
+    if(app.ownerDocument)syncSetupFocus();
     if(modal==='settings'&&ev.target?.dataset?.setting==='presetSearch'&&!presetPickerOpen){presetPickerOpen=true;render('overlay');}
   });
   app.addEventListener('keydown',ev=>{
@@ -13115,10 +13987,13 @@ html,body,#app{background:#005d0b;color:#fff}
     if(modal==='settings'&&target?.dataset?.setting==='presetSearch'){
       const options=visiblePresetEntries();
       if(['ArrowDown','ArrowUp'].includes(ev.key)){
-        ev.preventDefault();presetPickerOpen=true;presetFocusIndex=Math.max(0,Math.min(options.length-1,presetFocusIndex+(ev.key==='ArrowDown'?1:-1)));render('overlay');
+        ev.preventDefault();
+        presetFocusIndex=presetPickerOpen?Math.max(0,Math.min(options.length-1,presetFocusIndex+(ev.key==='ArrowDown'?1:-1))):ev.key==='ArrowUp'?Math.max(0,options.length-1):0;
+        presetPickerOpen=true;render('overlay');
         app.querySelector('#preset-option-'+presetFocusIndex)?.scrollIntoView?.({block:'nearest'});return;
       }
       if(ev.key==='Enter'&&presetPickerOpen){ev.preventDefault();if(options[presetFocusIndex])selectVariation(options[presetFocusIndex].id);return;}
+      if(ev.key==='Tab'&&presetPickerOpen){closePresetPicker();render('overlay');}
     }
     if(modal==='settings'&&ev.key==='Enter'){
       if(target?.dataset?.setting==='variantName'){ev.preventDefault();variantNameText=target.value;completeVariantEditor();}
@@ -13127,6 +14002,9 @@ html,body,#app{background:#005d0b;color:#fff}
     }
   });
   app.addEventListener('click', event => {
+    if(modal==='settings'&&(presetPickerOpen||presetFilterOpen)&&!event.target.closest('.preset-picker')){
+      closePresetPicker();render('overlay');
+    }
     const node = event.target.closest('[data-action]');
     if (!node) return;
     const action = node.dataset.action;
@@ -13314,6 +14192,8 @@ html,body,#app{background:#005d0b;color:#fff}
     if (action === 'hint') return suggestMove();
   });
   document.addEventListener('keydown', ev => {
+    if(app.ownerDocument)trapSetupTab(ev);
+    if(ev.defaultPrevented)return;
     if(ev.key==='Escape'&&modal==='settings'&&(presetPickerOpen||presetFilterOpen)){
       ev.preventDefault();closePresetPicker();render('overlay');return;
     }

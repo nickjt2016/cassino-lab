@@ -5,13 +5,13 @@ const source=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
 const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)+from.length));
 const clone=value=>JSON.parse(JSON.stringify(value));
 function memory(){const entries=new Map();return {getItem:key=>entries.get(key)||null,setItem:(key,value)=>entries.set(key,value)};}
-function harness(storage=memory(),current=E.rulesFor()){
+function harness(storage=memory(),current=E.rulesFor(),ui={}){
   const markup=section('  const SETTING_INFO = {','  function renderMenu()');
   const state=section('  function openSettings(',"  app.addEventListener('change'");
-  const h=new Function('E','localStorage','current',`
+  const h=new Function('E','localStorage','current','ui',`
     let game={rules:current},draft=null,draftPreset='classic',customDraft=null,customRules=null;
     let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';
-    const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;
+    const app={querySelector:()=>null,querySelectorAll:()=>[],...ui},render=()=>{},escapeHtml=String;
     ${markup}${state}
     return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,
       steps:()=>JSON.parse(JSON.stringify(openingSteps())),rules:()=>JSON.parse(JSON.stringify(draft)),
@@ -23,7 +23,7 @@ function harness(storage=memory(),current=E.rulesFor()){
       refill:(key,value,type='select-one')=>updateReplenishmentControl({dataset:{field:key},type,value:String(value)}),
       save:saveNamedVariant,variants:()=>JSON.parse(JSON.stringify(savedVariants)),
       difficulty:value=>draft.difficulty=value,game:()=>JSON.parse(JSON.stringify(game))};
-  `)(E,storage,clone(current));
+  `)(E,storage,clone(current),ui);
   h.open('newgame');return h;
 }
 
@@ -50,6 +50,46 @@ test('Preset search stays alphabetic and player filters use OR without changing 
   h.picker('pisti',[2,4]);assert.ok(h.entries().length>0);assert.ok(h.entries().every(entry=>entry.name.includes('Pişti')));
   h.picker('',[]);assert.equal(h.entries().length,P.catalog(E).length+1);
   assert.deepEqual(h.rules(),before);assert.deepEqual(h.game(),match);
+});
+
+test('Editing a number immediately identifies Custom rules without clearing a preset search',()=>{
+  const fields=new Map([
+    ['#variation-picker',{value:'classic'}],
+    ['#preset-search',{placeholder:'Classic Cassino (2)',value:'cass'}],
+    ['.preset-current-value',{textContent:'Classic Cassino (2)'}],
+    ['#preset-current-selection',{textContent:'Selected: Classic Cassino (2)'}],
+    ['.preset-description',{textContent:'Classic rules'}]
+  ]);
+  const options=['classic','custom'].map(value=>({dataset:{value},attributes:{},setAttribute(key,value){this.attributes[key]=value;}}));
+  const search=fields.get('#preset-search'),attributes=new Map([['aria-describedby','preset-current-selection']]);
+  const row={dataset:{ruleKey:'preset'},classList:{toggle(){}},querySelector:()=>null,querySelectorAll:()=>[search],insertAdjacentHTML(){}};
+  Object.assign(search,{getAttribute:key=>attributes.get(key)||null,setAttribute:(key,value)=>attributes.set(key,value),removeAttribute:key=>attributes.delete(key),closest:()=>row});
+  const ui={querySelector:selector=>fields.get(selector)||null,querySelectorAll:selector=>selector==='.preset-option'?options:selector==='[data-rule-key]'?[row]:[]};
+  const h=harness(memory(),E.rulesFor(),ui),match=h.game();
+  fields.get('#preset-search').value='cass';
+  h.set('sameSuitBonus',2,true);
+  assert.equal(h.preset(),'custom');
+  assert.equal(fields.get('#variation-picker').value,'custom');
+  assert.equal(fields.get('#preset-search').placeholder,'Custom rules');
+  assert.equal(fields.get('.preset-current-value').textContent,'Custom rules');
+  assert.equal(fields.get('#preset-current-selection').textContent,'Selected: Custom rules');
+  assert.equal(fields.get('#preset-search').value,'cass','An in-progress search is retained');
+  assert.equal(attributes.get('aria-describedby'),'preset-current-selection','Validation retains the current-preset description');
+  assert.deepEqual(options.map(option=>option.attributes['aria-selected']),['false','true']);
+  assert.deepEqual(h.game(),match,'The current match is not changed by setup edits');
+});
+
+test('Adding and clearing rule conflicts preserves other accessible descriptions',()=>{
+  const attributes=new Map([['aria-describedby','face-values-help']]);
+  const control={getAttribute:key=>attributes.get(key)||null,setAttribute:(key,value)=>attributes.set(key,value),removeAttribute:key=>attributes.delete(key),closest:()=>row};
+  const row={dataset:{ruleKey:'faceMode'},classList:{toggle(){}},querySelector:()=>null,querySelectorAll:()=>[control],insertAdjacentHTML(){}};
+  const h=harness(memory(),E.rulesFor(),{querySelectorAll:selector=>selector==='[data-rule-key]'?[row]:[]});
+  h.set('faceMode','italian');h.set('sameSuitBonus',2,true);
+  assert.equal(attributes.get('aria-describedby'),'face-values-help rule-issues-faceMode');
+  assert.equal(attributes.get('aria-invalid'),'true');
+  h.set('faceMode','classic');h.set('sameSuitBonus',3,true);
+  assert.equal(attributes.get('aria-describedby'),'face-values-help');
+  assert.equal(attributes.has('aria-invalid'),false);
 });
 
 test('Step editing, reordering and deleting preserve one terminal Begin and a single opening turn',()=>{

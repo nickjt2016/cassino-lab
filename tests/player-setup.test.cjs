@@ -112,7 +112,7 @@ test('Arrangement labels and information match the selected player count',()=>{
   assert.deepEqual(labels,expected[n]);
   assert.equal(h.rules().teamMode,'freeForAll');
   const html=h.html();
-  const info=html.match(/<div class="inline-setting-info rule-option-help">([\s\S]*?)<\/div>/)[1];
+  const info=html.match(/<div class="inline-setting-info rule-option-help"[^>]*>([\s\S]*?)<\/div>/)[1];
   assert.deepEqual([...info.matchAll(/<p><b>([^<]+)<\/b>/g)].map(m=>m[1]),expected[n]);
   assert.doesNotMatch(info,/Inactive:/);
   if(n===2)assert.match(info,/one CPU opponent/);
