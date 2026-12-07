@@ -3346,7 +3346,7 @@
     return assignments;
   }
   function visualDealButton(step,action,label,extra='',disabled=false,classes=''){
-    return '<button type="button" class="visual-deal-btn '+classes+'" data-action="opening-visual-'+action+'" data-id="'+escapeHtml(step.id)+'" '+extra+(disabled||draft.presetBlocker?' disabled':'')+'>'+label+'</button>';
+    return '<button type="button" class="visual-deal-btn '+classes+'" data-action="opening-visual-'+action+'" data-id="'+escapeHtml(step.id)+'" '+extra+ruleControlAttributes('openingSequence')+(disabled||draft.presetBlocker?' disabled':'')+'>'+label+'</button>';
   }
   function visualCountDisabled(step,model,group,delta){
     if(group==='table'&&step.pattern==='tableSplit'&&!step.visual?.counts)return delta<0?step.table<=0:step.table>=model.before;
