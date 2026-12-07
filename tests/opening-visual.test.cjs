@@ -1,0 +1,88 @@
+
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const E=require('../src/engine.js'),P=require('../src/preset-options.js');
+globalThis.FishingPresetOptions=P;
+const src=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
+const section=(from,to)=>src.slice(src.indexOf(from),src.indexOf(to,src.indexOf(from)+from.length));
+function harness(storage){
+  const entries=storage||new Map();
+  return new Function('E','entries',`
+    let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;
+    let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';
+    const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;
+    const isRed=c=>['H','D'].includes(c.suit),prettySuit=c=>c.suit;
+    const localStorage={getItem:k=>entries.get(k)||null,setItem:(k,v)=>entries.set(k,v)};
+    ${section('  const SETTING_INFO = {','  function renderMenu()')}
+    ${section('  function openSettings(',"  app.addEventListener('change'")}
+    openSettings('newgame');
+    return {html:renderSettings,steps:openingSteps,rules:()=>draft,act:(action,data)=>openingEditorAction('opening-visual-'+action,{dataset:data}),select:selectVariation,refill:(key,value)=>updateReplenishmentControl({dataset:{field:key},type:'select-one',value}),save:saveNamedVariant,preview:openingPreview};
+  `)(E,entries);
+}
+test('Visual seat and table counters, flipping, and assignment drive the actual deal',()=>{
+  const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
+  assert.match(h.html(),/visual-deal-map/);
+  const initial=h.preview().results[0];
+  act('count',{group:'all',delta:'1'});
+  let plan=h.preview().results[0];
+  assert.equal(plan.toTable,initial.toTable+1);
+  assert.deepEqual(plan.allocation,initial.allocation.map(n=>n+1));
+  act('count',{group:'1',delta:'-1'});
+  plan=h.preview().results[0];
+  assert.equal(plan.allocation[1],initial.allocation[1]);
+  act('select',{group:'table'});assert.match(h.html(),/visual-deal-card-slot/);
+  act('flip',{slot:'table:0'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').up,false);
+  act('pick',{slot:'table:0'});assert.match(h.html(),/visual-stock-grid/);
+  act('assign',{card:'S1'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').card,'S1');
+  act('flip',{slot:'table:0'});act('back');act('deck');assert.match(h.html(),/dealt by step 1/i);
+  act('back-deck');h.refill('when','turn');
+  const state=E.makeState(h.rules(),1,[],1,()=>.5);
+  assert.equal(state.table[0].card.id,'S1');
+  assert.equal(state.stock.length,38);
+  assert.equal(E.checkInvariants(state),null);
+});
+test('Fixed table counter preserves automatic stock split',()=>{
+  const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
+  act('pattern',{value:'tableSplit'});
+  const initial=h.preview().results[0];
+  act('count',{group:'table',delta:'1'});
+  assert.equal(h.steps()[0].pattern,'tableSplit');
+  assert.equal(h.steps()[0].table,initial.toTable+1);
+  assert.ok(h.preview().results[0].allocation.every(n=>n===Math.floor((52-initial.toTable-1)/2)));
+});
+test('Visual opening saves and reloads its explicit card slots',()=>{
+  const storage=new Map(),h=harness(storage),id=h.steps()[0].id;
+  h.act('select',{id,group:'0'});h.act('pick',{id,slot:'0:0'});h.act('assign',{id,card:'D7'});h.act('flip',{id,slot:'0:0'});
+  const expected=JSON.parse(JSON.stringify(h.rules().openingSequence));
+  const saved=h.save('Visual opening test');assert.equal(saved.ok,true);
+  const fresh=harness(storage);fresh.select(saved.id);
+  assert.deepEqual(fresh.rules().openingSequence,expected);
+});
+const base=E.rulesFor();
+const make=openingSequence=>E.normalizeRules({...base,playerCount:2,openingSequence,replenishment:{when:'turn',count:4,final:'equal',schedule:'regular'}});
+test('Individual allocations and publicly exposed cards rotate with dealer',()=>{
+  const r=make([{kind:'deal',id:'d',hand:4,table:4,visual:{counts:[3,5],table:4,slots:{'0:0':{card:'S1',up:true},'table:1':{card:'D7',up:true}}}},{kind:'begin',id:'begin'}]);
+  for(const dealer of [0,1]){
+    const s=E.makeState(r,dealer,[],1,()=>.3),first=(dealer+1)%2;
+    assert.equal(s.players[first].hand.length,3);assert.equal(s.players[dealer].hand.length,5);
+    assert.equal(s.players[first].hand[0].id,'S1');
+    assert.ok(s.players[first].exposedCardIds.includes('S1'));
+    assert.equal(s.table[1].card.id,'D7');
+    assert.equal(s.stock.length,40);assert.equal(E.checkInvariants(s),null);
+  }
+});
+test('A later specified physical card is not taken by an earlier random deal',()=>{
+  const r=make([{kind:'deal',id:'first',hand:3,table:2},{kind:'deal',id:'later',hand:1,table:0,visual:{slots:{'1:0':{card:'H13',up:true}}}},{kind:'begin',id:'begin'}]);
+  for(let i=0;i<20;i++){
+    const s=E.makeState(r,1,[],1,()=>((i*13+5)%97)/97);
+    assert.equal(s.players[1].hand.at(-1).id,'H13');assert.equal(E.checkInvariants(s),null);
+  }
+});
+test('Duplicate physical assignments and un-revealed loose table cards are rejected',()=>{
+  const duplicate=make([{kind:'deal',hand:2,table:2,visual:{slots:{'0:0':{card:'S1'},'1:0':{card:'S1'}}}},{kind:'begin'}]);
+  assert.equal(E.openingSequencePreview(duplicate).valid,false);
+  const concealed={kind:'deal',hand:4,table:3,visual:{slots:{'table:0':{up:false},'table:2':{up:false}}}};
+  assert.equal(E.openingSequencePreview(make([concealed,{kind:'begin'}])).valid,false);
+  const reveal=make([concealed,{kind:'reveal',amount:'all'},{kind:'begin'}]);
+  assert.equal(E.openingSequencePreview(reveal).valid,true);
+  assert.equal(E.makeState(reveal,1).table.length,3);
+});

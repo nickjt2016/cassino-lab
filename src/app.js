@@ -14,7 +14,7 @@
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.1';
+  const APP_VERSION = '0.13.2';
   let availableUpdate = null;
   let updateReloading = false;
   let checkingForUpdate = false;
@@ -1739,7 +1739,7 @@
   }
   function opponentHandLabel(player){
     const exposed=player.hand.filter(card=>(player.exposedCardIds||[]).includes(card.id)).length;
-    return player.name+' has '+player.hand.length+' cards'+(exposed?', '+exposed+' exposed by a declaration':', all hidden');
+    return player.name+' has '+player.hand.length+' cards'+(exposed?', '+exposed+' exposed':', all hidden');
   }
   function renderOpponentCards(player){
     const exposed=new Set(player.exposedCardIds||[]);
@@ -2225,8 +2225,9 @@
   let rulesTabScroll=new Map(),matchLengthChoices={deals:1,rounds:1},nonBiddingDeal='batch';
   let presetSearch='',presetPickerOpen=false,presetFilters=[],presetFilterOpen=false,presetFocusIndex=0;
   let openingEditorId=null,openingEditorCounter=0;
+  let visualDealView={id:null,group:null,deck:false,slot:null};
   const RULE_TABS=[
-    ['players','Player Setup'],['deck','Deck'],['deal','Dealing'],['values','Card values'],
+    ['players','Player Setup'],['deck','Deck'],['deal','Opening'],['values','Card values'],
     ['capture','Capturing'],['build','Building'],['turn','Turn order'],
     ['score','Scoring'],['lab','Rules lab'],['troubleshooting','Troubleshooting']
   ];
@@ -2764,7 +2765,7 @@
 };
   function helpFor(key,options=[],rules=draft){
     if(key==='deckPreset')return DECK_PRESETS.map(([,label,description])=>[label,description]).concat([['Custom composition','Open Customize deck to choose zero, one or two of each card.']]);
-    if(key==='biddingMode')return [['No bidding','Use the ordinary dealing method selected in Dealing.'],['Seep opening bid','The bidder receives four cards and bids 9–13 using a value in that hand. Four concealed table cards are then revealed. The bidder must build at the bid value or play a card of that value. This protocol requires the documented Seep deal, house and scoring rules; select a Seep game variation to load a complete profile.']];
+    if(key==='biddingMode')return [['No bidding','Use the ordinary dealing method selected in Opening.'],['Seep opening bid','The bidder receives four cards and bids 9–13 using a value in that hand. Four concealed table cards are then revealed. The bidder must build at the bid value or play a card of that value. This protocol requires the documented Seep deal, house and scoring rules; select a Seep game variation to load a complete profile.']];
     if(key==='rankCapturePolicy')return [['One matching card','A rank-only face card captures one matching face card.'],['Odd number of matching cards','Capture one, three or another odd number of matching rank-only face cards.'],['Any number of matching cards','One or more matching rank-only face cards can be captured together. Direct-match priority and the capture-extent rules still apply.']];
     if(key==='matchLengthMode'||key==='matchLengthCount')return [['Target score','Continue until the active victory rules award the match.'],['Total deals','Play a fixed number of deals, regardless of the player count.'],['Deals per player','Give each player the selected number of deals as dealer. The total changes with the number of players. Only one match-length rule applies at a time.']];
     const mechanic=EXTRA_RULE_OPTIONS.find(option=>option.key===key);
@@ -3299,25 +3300,203 @@
     }).join('');
     return '<details class="sequence-requirements" id="opening-requirements-'+escapeHtml(step.id)+'"><summary><span>Card requirements</span><small>'+ (requirements.length?requirements.length+' '+(requirements.length===1?'requirement':'requirements'):'None')+'</small><span aria-hidden="true">⌄</span></summary>'+content+'<button type="button" class="rules-reset sequence-add-rule" data-action="opening-add-rule" data-id="'+escapeHtml(step.id)+'" '+(draft.presetBlocker?'disabled':'')+'>+ Add requirement</button></details>';
   }
-  function renderDealStep(step,index){
-    const fixedHands=['fixed','handsRest'].includes(step.pattern),split=['tableSplit','split'].includes(step.pattern),tableFixed=['fixed','tableSplit'].includes(step.pattern);
-    let html=openingField(step,'to','Players receiving cards',[['all','All players'],['opener','Opening player only'],['others','All other players'],['dealer','Dealer only'],['cutter','Cutter only'],['bidder','Bidder only'],['chosen','Choose players…'],['none','None — table only']]);
-    if(step.to==='chosen')html+='<div class="sequence-player-checks">'+Array.from({length:draft.playerCount},(_,seat)=>'<label><input type="checkbox" data-setting="openingRecipient" data-step="'+escapeHtml(step.id)+'" data-seat="'+seat+'" '+((step.chosen||[]).includes(seat)?'checked':'')+'><span>'+(seat===0?'You':'CPU '+seat)+'</span></label>').join('')+'</div>';
-    const allocation=OPENING_ALLOCATIONS.find(([key])=>key===step.pattern)||OPENING_ALLOCATIONS[0];
-    html+='<div class="sequence-field"><label id="allocation-label-'+escapeHtml(step.id)+'">Allocation</label><details class="sequence-allocation" id="allocation-'+escapeHtml(step.id)+'"><summary aria-labelledby="allocation-label-'+escapeHtml(step.id)+' allocation-value-'+escapeHtml(step.id)+'"><span id="allocation-value-'+escapeHtml(step.id)+'">'+allocation[1]+'</span><span aria-hidden="true">⌄</span></summary><div class="sequence-allocation-options">'+OPENING_ALLOCATIONS.map(([key,label,description])=>'<label><input type="radio" data-setting="openingField" data-step="'+escapeHtml(step.id)+'" data-field="pattern" name="allocation-'+escapeHtml(step.id)+'" value="'+key+'" '+(step.pattern===key?'checked':'')+'><span><b>'+label+'</b><small>'+description+'</small></span></label>').join('')+'</div></details></div>';
-    html+='<div class="sequence-number-row">'+(fixedHands&&step.to!=='none'?openingField(step,'hand','Cards per player',null):'')+(tableFixed?openingField(step,'table','Cards to table',null):'')+'</div>';
-    if(fixedHands&&step.to!=='none'&&(index>0||step.basis==='total'||stepRequirements(step).some(r=>r.action==='move')))html+=openingField(step,'basis','Player quantity means',[['more','Deal this many more'],['total','Complete this total allotment']],{help:step.basis==='total'?'Earlier opening cards count, including any already played.':'Add cards to the selected hands.'});
-    if(split)html+=openingField(step,'remainder','If cards won’t divide evenly',[['stock','Keep in stock'],['table','Add to table'],['uneven','Give out one extra each']],{help:step.remainder==='uneven'?'Extra cards follow the dealing order.':'Shares are additional cards for each selected player.'});
-    html+=openingField(step,'visible','New table cards',[['up','All face up'],['down','All face down'],['top','Top card face up'],['count','Choose number face up…']]);
-    if(step.visible==='count')html+=openingField(step,'exposed','Number face up',null,{help:'Expose the last table cards dealt first.'});
-    if(step.visible==='top')html+='<p class="sequence-help">The last card dealt is the top of the table pile.</p>';
-    html+='<details class="sequence-card-source" id="opening-source-'+escapeHtml(step.id)+'"><summary><span>Cards to deal</span><small>'+(step.source?.kind==='cards'?'Specified cards':'From stock')+'</small><span aria-hidden="true">⌄</span></summary>'+
-      openingField(step,'sourceKind','Card source',[['stock','From the shuffled stock'],['cards','Specified cards']],{value:step.source?.kind||'stock'})+
-      (step.source?.kind==='cards'?openingField(step,'sourceCards','Cards, in dealing order',null,{text:true,value:dealCardListText(step.source.cards),placeholder:'e.g. K♦, Q♦, J♦, 9♦',help:'Named cards are removed from the remaining deck. Add @2 to choose the second physical copy.'}):'')+'</details>';
-    return html+renderOpeningRequirements(step);
+
+  function visualDealModel(step,index,preview,result){
+    const n=draft.playerCount,deck=E.makeDeck(draft),dealer=draft.turnDirection===-1?1:n-1;
+    const order=result?.order||Array.from({length:n},(_,i)=>E.seatAfter(draft,dealer,i+1));
+    const before=result?.before??preview.results?.[index-1]?.after??deck.length;
+    const beforeAllotted=result?.beforeAllotted||Array.from({length:n},(_,i)=>(preview.results||[]).slice(0,index).reduce((sum,p)=>sum+(p.allocation?.[i]||0),0));
+    let counts=result?.allocation?order.map(seat=>result.allocation[seat]):null,table=result?.toTable;
+    if(!counts){
+      const eligible=seat=>step.to==='all'||step.to==='opener'&&seat===order[0]||step.to==='bidder'&&seat===order[0]||step.to==='others'&&seat!==order[0]||step.to==='dealer'&&seat===dealer||step.to==='cutter'&&seat===E.seatAfter(draft,dealer,-1)||step.to==='chosen'&&(step.chosen||[]).includes(seat);
+      counts=order.map((seat,i)=>Math.max(0,(step.visual?.counts?.[i]??(eligible(seat)?step.hand:0))-(step.basis==='total'?beforeAllotted[seat]:0)));
+      table=step.visual?.table??step.table??0;
+      if(!step.visual?.counts&&['split','tableSplit'].includes(step.pattern)){
+        table=step.pattern==='split'?0:table;const selected=order.filter(eligible),available=Math.max(0,before-table),share=selected.length?Math.floor(available/selected.length):0,left=selected.length?available%selected.length:0;
+        counts=order.map(seat=>eligible(seat)?share+(step.remainder==='uneven'&&selected.indexOf(seat)<left?1:0):0);
+        if(step.remainder==='table')table+=left;
+      }else if(!step.visual?.counts&&step.pattern==='handsRest')table=Math.max(0,before-counts.reduce((a,b)=>a+b,0));
+    }
+    counts=counts.map(v=>Math.max(0,Math.min(deck.length,Number.isSafeInteger(v)?v:0)));table=Math.max(0,Math.min(deck.length,Number.isSafeInteger(table)?table:0));
+    const slots=result?.slots||[];
+    if(!result?.slots){
+      const add=(group,index,up)=>{const key=group+':'+index,override=step.visual?.slots?.[key]||{};slots.push({key,group,index,up:override.up??up,card:override.card??(step.source?.kind==='cards'?step.source.cards?.[slots.length]:null)??null});};
+      const faceUp=step.visible==='up'?table:step.visible==='top'?Math.min(1,table):step.visible==='count'?step.exposed:0;
+      for(let i=0;i<table;i++)add('table',i,i>=table-faceUp);
+      for(let i=0;i<Math.max(0,...counts);i++)counts.forEach((count,j)=>{if(i<count)add(String(j),i,false);});
+    }
+    return {order,counts,table,slots,before,beforeAllotted,left:before-table-counts.reduce((a,b)=>a+b,0),conditional:!!result?.conditional};
   }
-  function renderOpeningStepBody(step,index){
-    if(step.kind==='deal')return renderDealStep(step,index);
+  function visualGroupLabel(group,model){
+    if(group==='table')return 'Table';
+    const i=Number(group),seat=model.order[i];return (seat===0?'You':'CPU '+seat);
+  }
+  function visualAssignments(sequence){
+    const assignments=new Map(),deck=E.makeDeck(draft);
+    const assign=(id,step,slot)=>{
+      if(!id)return;
+      // Older named protocols may use a base ID twice in a double deck.
+      const card=deck.find(c=>c.id===id&&!assignments.has(c.id))||(!String(id).includes('@')?deck.find(c=>E.cardKey(c)===id&&!assignments.has(c.id)):null);
+      if(card)assignments.set(card.id,{step:String(step.id),slot,number:sequence.indexOf(step)+1});
+    };
+    for(const step of sequence){
+      if(step.source?.kind==='cards')for(let i=0;i<(step.source.cards||[]).length;i++)assign(step.source.cards[i],step,'source:'+i);
+      for(const [key,slot] of Object.entries(step.visual?.slots||{}))assign(slot?.card,step,key);
+    }
+    return assignments;
+  }
+  function visualDealButton(step,action,label,extra='',disabled=false,classes=''){
+    return '<button type="button" class="visual-deal-btn '+classes+'" data-action="opening-visual-'+action+'" data-id="'+escapeHtml(step.id)+'" '+extra+ruleControlAttributes('openingSequence')+(disabled||draft.presetBlocker?' disabled':'')+'>'+label+'</button>';
+  }
+  function visualCountDisabled(step,model,group,delta){
+    if(group==='table'&&step.pattern==='tableSplit'&&!step.visual?.counts)return delta<0?step.table<=0:step.table>=model.before;
+    const count=group==='table'?model.table:model.counts[Number(group)];
+    return delta<0?!count:model.left<=0;
+  }
+  function renderVisualDealMap(step,model){
+    const n=draft.playerCount,free=draft.teamMode==='freeForAll',colors=['#346da8','#ac4847','#367c55'],seats=E.teamModesFor(n).includes(draft.teamMode)?E.seatAssignments(n,draft.teamMode):E.seatAssignments(n,'freeForAll');
+    const cx=160,cy=121,inner=69,outer=110,radius=(inner+outer)/2,halfAngle=22*Math.PI/180;
+    const control=(group,count,label,x,y,seat)=>'<div class="visual-deal-seat'+(group==='table'?' visual-deal-table':'')+'" style="left:'+x+'%;top:'+y+'%" data-deal-group="'+group+'">'+
+      visualDealButton(step,'select',escapeHtml(label), 'data-group="'+group+'" aria-label="Edit '+escapeHtml(label)+' cards"',false,'visual-deal-seat-name')+
+      '<div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="'+group+'" data-delta="-1" aria-label="Remove one card from '+escapeHtml(label)+'"',visualCountDisabled(step,model,group,-1))+
+      visualDealButton(step,'select',String(count),'data-group="'+group+'" data-deal-count="'+count+'" aria-label="'+escapeHtml(label)+': '+count+' cards. Edit cards"',false,'visual-deal-count')+
+      visualDealButton(step,'count','+','data-group="'+group+'" data-delta="1" aria-label="Add one card to '+escapeHtml(label)+'"',visualCountDisabled(step,model,group,1))+'</div></div>';
+    const paths=seats.map(seat=>{const angle=Math.PI/2+2*Math.PI*seat.seat/n,fill=free?(seat.human?colors[0]:n===2?colors[1]:'#777b73'):colors[seat.team]||'#777b73';return '<path d="'+polarSeatPath(cx,cy,inner,outer,angle,halfAngle)+'" fill="'+fill+'" stroke="'+fill+'" stroke-width="1.6" stroke-linejoin="round"/>';}).join('');
+    const controls=model.order.map((seat,i)=>{const angle=Math.PI/2+2*Math.PI*seat/n,x=(cx+radius*Math.cos(angle))/320*100,y=(cy+radius*Math.sin(angle))/242*100;return control(String(i),model.counts[i],visualGroupLabel(String(i),model),x,y,seat);}).join('');
+    const all=model.counts.concat(model.table),canAdd=model.left>=all.length,canRemove=all.some(v=>v>0);
+    return '<div class="visual-deal-toolbar"><span>All players + table</span><div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="all" data-delta="-1" aria-label="Remove one card from every nonempty destination"',!canRemove)+visualDealButton(step,'count','+','data-group="all" data-delta="1" aria-label="Add one card to every destination"',!canAdd)+'</div></div>'+
+      '<div class="visual-deal-map"><svg viewBox="0 0 320 242" aria-hidden="true">'+paths+'</svg>'+controls+control('table',model.table,'Table',50,38)+
+      '<div class="visual-deal-stock">'+visualDealButton(step,'deck','<span class="visual-stock-icon" aria-hidden="true">▥</span><b>'+Math.max(0,model.left)+'</b><small>in deck</small>','aria-label="View deck: '+Math.max(0,model.left)+' cards remaining"',false,'visual-stock-button')+'</div></div>'+
+      '<p class="sequence-help visual-deal-hint">Tap a player or table to edit its cards. '+(model.conditional?'Stock count is provisional until earlier corrections resolve.':'Cards allocated in this step: '+(model.before-model.left)+'.')+' Counts follow dealing order as the dealer rotates.</p>';
+  }
+  function renderVisualDealHand(step,model,group){
+    const cards=model.slots.filter(slot=>slot.group===group),name=visualGroupLabel(group,model),deck=E.makeDeck(draft);
+    return '<div class="visual-detail-head">'+visualDealButton(step,'back','‹ Seating','aria-label="Back to seating diagram"',false,'visual-deal-nav')+'<b>'+escapeHtml(name)+' · '+cards.length+' cards</b><div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="'+group+'" data-delta="-1" aria-label="Remove a card"',visualCountDisabled(step,model,group,-1))+visualDealButton(step,'count','+','data-group="'+group+'" data-delta="1" aria-label="Add a card"',visualCountDisabled(step,model,group,1))+'</div></div>'+
+      '<p class="sequence-help">Tap a card to flip it. Assign a specific card or leave it random.'+(group==='table'?'':' Face up means visible to every player; face down means private to its owner.')+'</p>'+
+      '<div class="visual-deal-cards">'+cards.map(slot=>{const card=deck.find(c=>c.id===slot.card),name=card?E.cardName(card)+(card.copy===2?' (copy 2)':''):'Random card',face=card?escapeHtml(E.cardName(card)):'?';
+        return '<div class="visual-deal-card-slot">'+visualDealButton(step,'flip','<span class="visual-card-face">'+(slot.up?face:'◆')+'</span><small>'+(slot.up?'Face up':'Face down')+'</small>','data-slot="'+slot.key+'" aria-label="'+escapeHtml(name)+', '+(slot.up?'face up':'face down')+'. Flip" aria-pressed="'+slot.up+'"',false,'visual-card '+(slot.up?'face-up':'face-down')+(slot.up&&card&&isRed(card)?' red-card':''))+
+          visualDealButton(step,'pick',card?escapeHtml(E.cardName(card)):'Assign','data-slot="'+slot.key+'" aria-label="Assign card '+(slot.index+1)+': '+escapeHtml(name)+'"',false,'visual-assign')+'</div>';}).join('')+(cards.length?'':'<p class="sequence-help">No cards allocated. Tap + to add one.</p>')+'</div>';
+  }
+  function renderVisualDealDeck(step,model,sequence,slotKey){
+    const deck=E.makeDeck(draft),assignments=visualAssignments(sequence),slot=model.slots.find(s=>s.key===slotKey);
+    // The old fixed-source representation is rendered as assigned card slots too.
+    const stepNumber=sequence.findIndex(s=>s.id===step.id)+1,current=slot?.card,byBase=Object.fromEntries(E.allCards(draft).map(c=>[c.id,c]));
+    const tile=(id,wide=false)=>{
+      const card=byBase[id],copies=deck.filter(c=>E.cardKey(c)===id),used=copies.filter(c=>assignments.has(c.id)),available=copies.filter(c=>!assignments.has(c.id)||c.id===current);
+      const label=E.cardName(card),details=used.map(c=>(assignments.get(c.id).number>stepNumber?'Reserved for step ':'Dealt by step ')+assignments.get(c.id).number).join(', '),face=card.suit==='X'?'★'+prettySuit(card):rankLabel(card.rank)+suitGlyph[card.suit];
+      return visualDealButton(step,'assign','<span class="deck-cell-face">'+escapeHtml(face)+'</span><span class="deck-cell-count">'+used.length+'/'+copies.length+'</span>','data-card="'+id+'" title="'+escapeHtml(details||label)+'" aria-label="'+escapeHtml(label+': '+used.length+' assigned of '+copies.length+(details?' ('+details+')':''))+'"',!slot||!available.length,'deck-count-cell visual-stock-cell'+(isRed(card)?' red-card':'')+(wide?' deck-count-wide':'')+(!copies.length?' is-excluded':'')+(used.some(c=>assignments.get(c.id).number<=stepNumber)?' is-assigned':used.length?' is-reserved':'')+(copies.some(c=>c.id===current)?' is-current':''));
+    };
+    const assigned=Array.from(assignments.entries()).map(([id,entry])=>{const card=deck.find(c=>c.id===id);return '<span>'+escapeHtml((card?E.cardName(card):id)+(card?.copy===2?' @2':'')+(entry.number>stepNumber?' · reserved for step ':' · dealt by step ')+entry.number)+'</span>';}).join('');
+    return '<div class="visual-detail-head">'+visualDealButton(step,'back-deck','‹ Back','aria-label="Back from deck"',false,'visual-deal-nav')+'<b>'+(slot?'Assign card':'Opening deck')+'</b><span>'+Math.max(0,model.left)+' left</span></div>'+
+      '<p class="sequence-help">'+(slot?'Tap an available card to assign it to this slot.':'Gold = specified cards dealt by this step. Blue = reserved for a later step. Random cards have no fixed identity.')+' Counts show assigned copies / deck copies.</p>'+
+      (slot?visualDealButton(step,'random','Use a random card','data-slot="'+slot.key+'"',!slot.card,'visual-deal-nav'):'')+
+      '<div class="deck-count-grid visual-stock-grid">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'">'+suitGlyph[s]+'</b>').join('')+rankOrder.flatMap(rank=>suitOrder.map(s=>tile(s+rank))).join('')+['X1','X2'].map(id=>tile(id,true)).join('')+['X3','X4','X5','X6'].map(id=>tile(id)).join('')+'</div>'+
+      '<div class="visual-assignment-list"><b>Specified cards ('+assignments.size+')</b>'+(assigned||'<span>None</span>')+'</div>';
+  }
+  function renderVisualDealOptions(step,index,model){
+    const option=(action,key,label,selected)=>visualDealButton(step,action,escapeHtml(label),'data-value="'+key+'" aria-pressed="'+selected+'"',false,'visual-option'+(selected?' is-selected':''));
+    const split=['split','tableSplit'].includes(step.pattern),manual=step.visual?.counts!=null;
+    return '<details class="sequence-requirements visual-deal-options" id="visual-options-'+escapeHtml(step.id)+'"><summary><span>Distribution rules</span><small>'+escapeHtml(manual?'Individual counts':OPENING_ALLOCATIONS.find(([key])=>key===step.pattern)?.[1]||'Fixed cards')+'</small><span aria-hidden="true">⌄</span></summary>'+
+      '<div class="visual-option-group"><b>Allocation</b><div>'+OPENING_ALLOCATIONS.map(([key,label])=>option('pattern',key,label,step.pattern===key)).join('')+'</div></div>'+
+      (!manual?'<div class="visual-option-group"><b>Players receiving cards</b><div>'+[['all','All'],['opener','Opening player'],['others','Other players'],['dealer','Dealer'],['cutter','Cutter'],['bidder','Bidder'],['none','Table only']].filter(([key])=>!split||key!=='none').map(([key,label])=>option('recipient',key,label,step.to===key)).join('')+'</div></div>':'')+
+      (split?'<div class="visual-option-group"><b>Indivisible remainder</b><div>'+[['stock','Keep in deck'],['table','Add to table'],['uneven','Unequal hands']].map(([key,label])=>option('remainder',key,label,step.remainder===key)).join('')+'</div></div>':'')+
+      (!split&&(index>0||step.basis==='total'||stepRequirements(step).some(r=>r.action==='move'))?'<div class="visual-option-group"><b>Player quantities</b><div>'+[['more','Additional cards'],['total','Total opening allotment']].map(([key,label])=>option('basis',key,label,step.basis===key)).join('')+'</div></div>':'')+
+      '<p class="sequence-help">Using the seating +/− controls creates individual fixed allocations. Existing named distribution rules remain unchanged until edited.</p></details>';
+  }
+  function renderDealStep(step,index,preview,result){
+    const model=visualDealModel(step,index,preview,result),active=visualDealView.id===step.id?visualDealView:{},group=active.group;
+    const view=active.deck?renderVisualDealDeck(step,model,openingSteps(),active.slot):group!=null&& (group==='table'||model.order[Number(group)]!=null)?renderVisualDealHand(step,model,group):renderVisualDealMap(step,model);
+    const orphaned=Object.entries(step.visual?.slots||{}).filter(([key])=>!model.slots.some(slot=>slot.key===key));
+    const conflicts=orphaned.length?'<div class="visual-orphaned"><b>Assignments outside the current deal</b>'+orphaned.map(([key,record])=>'<div><span>'+escapeHtml(key+(record.card?' · '+record.card:''))+'</span>'+visualDealButton(step,'remove-slot','Remove','data-slot="'+escapeHtml(key)+'"',false,'visual-deal-nav')+'</div>').join('')+'</div>':'';
+    return '<div class="visual-deal-editor">'+view+conflicts+'</div>'+renderVisualDealOptions(step,index,model)+renderOpeningRequirements(step);
+  }
+  function visualMaterializeCards(step,model){
+    const slots={...(step.visual?.slots||{})};
+    if(step.source?.kind==='cards'){
+      const deck=E.makeDeck(draft),used=new Set();
+      for(const slot of model.slots)if(slot.card){
+        const physical=deck.find(c=>c.id===slot.card&&!used.has(c.id))||(!String(slot.card).includes('@')?deck.find(c=>E.cardKey(c)===slot.card&&!used.has(c.id)):null);
+        const id=physical?.id||slot.card;used.add(id);slots[slot.key]={...slots[slot.key],card:id};
+      }
+      step.source={kind:'stock'};
+    }
+    step.visual={...(step.visual||{}),slots};return slots;
+  }
+  function visualSetCounts(step,model,counts,table,basis=step.basis){
+    const slots=visualMaterializeCards(step,model);
+    // Keep the face of each retained slot, even when the legacy 'top card'
+    // rule would otherwise move the exposed card to a newly added position.
+    for(const slot of model.slots)if(slot.index<(slot.group==='table'?table:counts[Number(slot.group)]))slots[slot.key]={...slots[slot.key],up:slot.up};
+    for(const key of Object.keys(slots)){
+      const [group,i]=key.split(':');if(Number(i)>=(group==='table'?table:counts[Number(group)]??0))delete slots[key];
+    }
+    step.basis=basis;step.pattern='fixed';step.to='all';step.visible='up';
+    step.visual.counts=counts.map((count,i)=>count+(basis==='total'?(model.beforeAllotted[model.order[i]]||0):0));step.visual.table=table;
+  }
+  function openingVisualAction(action,node){
+    const id=node.dataset.id,sequence=openingSteps(),index=sequence.findIndex(s=>s.id===id),old=sequence[index];
+    if(!old||old.kind!=='deal')return;
+    const preview=openingPreview(),result=preview.results?.find(r=>String(r.id)===id),model=visualDealModel(old,index,preview,result);
+    if(visualDealView.id!==id)visualDealView={id,group:null,deck:false,slot:null};
+    const group=node.dataset.group,slotKey=node.dataset.slot,value=node.dataset.value;
+    if(action==='select'){visualDealView.group=group;visualDealView.deck=false;render('overlay');return;}
+    if(action==='back'){visualDealView.group=null;visualDealView.deck=false;visualDealView.slot=null;render('overlay');return;}
+    if(action==='deck'||action==='pick'){visualDealView.deck=true;visualDealView.slot=action==='pick'?slotKey:null;render('overlay');return;}
+    if(action==='back-deck'){visualDealView.deck=false;visualDealView.slot=null;render('overlay');return;}
+    if(node.disabled||draft.presetBlocker)return;
+    const step=materializeOpening()?.find(s=>s.id===id);if(!step)return;
+    if(action==='remove-slot'){
+      if(!step.visual?.slots||!Object.hasOwn(step.visual.slots,slotKey))return;
+      delete step.visual.slots[slotKey];
+    }else if(action==='count'){
+      const delta=Number(node.dataset.delta),counts=model.counts.slice();let table=model.table;
+      if(delta!==1&&delta!==-1)return;
+      if(group==='table'&&step.pattern==='tableSplit'&&!step.visual?.counts){
+        if(visualCountDisabled(step,model,group,delta))return;
+        visualMaterializeCards(step,model);step.table+=delta;
+        for(const [key,slot] of Object.entries(step.visual.slots))if(!slot.card)delete step.visual.slots[key];
+        commitDraftEdit();return;
+      }
+      if(group==='all'){for(let i=0;i<counts.length;i++)counts[i]=Math.max(0,counts[i]+delta);table=Math.max(0,table+delta);}
+      else if(group==='table')table=Math.max(0,table+delta);
+      else if(Number.isInteger(Number(group))&&Number(group)>=0&&Number(group)<counts.length)counts[Number(group)]=Math.max(0,counts[Number(group)]+delta);
+      else return;
+      if(delta>0&&counts.reduce((a,b)=>a+b,table)>model.before)return;
+      visualSetCounts(step,model,counts,table);
+    }else if(action==='flip'||action==='assign'||action==='random'){
+      const key=action==='assign'?visualDealView.slot:slotKey,slot=model.slots.find(s=>s.key===key);if(!slot)return;
+      const slots=visualMaterializeCards(step,model),record={...slots[key]};
+      if(action==='flip')record.up=!slot.up;
+      else if(action==='random')delete record.card;
+      else{
+        const assignments=visualAssignments(sequence),deck=E.makeDeck(draft),card=deck.find(c=>E.cardKey(c)===node.dataset.card&&(!assignments.has(c.id)||c.id===slot.card));
+        if(!card)return;record.card=card.id;
+      }
+      if(Object.keys(record).length)slots[key]=record;else delete slots[key];
+      if(action!=='flip'){visualDealView.deck=false;visualDealView.slot=null;}
+    }else if(action==='basis'){
+      if(!['more','total'].includes(value))return;
+      visualSetCounts(step,model,model.counts,model.table,value);
+    }else if(['pattern','recipient','remainder'].includes(action)){
+      const slots=visualMaterializeCards(step,model);
+      if(action==='pattern'){
+        if(!OPENING_ALLOCATIONS.some(([key])=>key===value))return;
+        if(value==='fixed'){visualSetCounts(step,model,model.counts,model.table);commitDraftEdit();return;}
+        step.pattern=value;step.table=model.table;step.hand=model.counts.find(v=>v>0)||0;step.to=step.to==='none'?'all':step.to;
+        if(step.basis==='total')step.hand+=model.beforeAllotted[model.order[model.counts.findIndex(v=>v>0)]]||0;
+        delete step.visual.counts;delete step.visual.table;
+      }else if(action==='recipient'){
+        if(!['all','opener','others','dealer','cutter','bidder','none'].includes(value))return;
+        step.to=value;delete step.visual.counts;delete step.visual.table;
+      }else if(['stock','table','uneven'].includes(value))step.remainder=value;
+      // Keep explicit assignments if still present. Invalid ones are shown as
+      // conflicts instead of silently reassigning a named card.
+      void slots;
+    }else return;
+    commitDraftEdit();
+  }
+  function renderOpeningStepBody(step,index,preview,result){
+    if(step.kind==='deal')return renderDealStep(step,index,preview,result);
     if(step.kind==='bid')return '<p class="sequence-help">The opening player declares a value.</p><div class="sequence-number-row">'+openingField(step,'min','Minimum bid',null,{min:1,max:30})+openingField(step,'max','Maximum bid',null,{min:1,max:30})+'</div>'+openingField(step,'held','Must hold a card of the bid value',null,{checkbox:true});
     if(step.kind==='reveal')return openingField(step,'amount','Reveal table cards',[['all','All concealed table cards'],['top','Top card only'],['count','A specified number'],['until','Until a non-jack appears']])+(step.amount==='count'?openingField(step,'count','Number to reveal',null,{min:1}):'')+'<p class="sequence-help">Reveal existing cards without dealing new ones.</p>';
     if(step.kind==='play')return '<p class="sequence-help">The opening player takes one turn.</p>'+openingField(step,'ruleType','Opening-turn rules',[['normal','Normal capture and build rules'],['bid','Follow the opening bid']])+'<p class="sequence-help">Later steps continue after this turn. Normal play then resumes with the next player.</p>';
@@ -3349,7 +3528,7 @@
       if(step.kind==='begin')return '<div class="sequence-begin"><span class="sequence-number">'+(index+1)+'</span><span><b>Begin normal play</b><small>End of opening sequence</small></span></div>';
       const show=expanded===step.id,title=step.kind==='legacy'?(step.label||'Variant opening'):OPENING_NAMES[step.kind]||step.kind;
       const actions=legacy?'':'<details class="sequence-step-actions" id="opening-actions-'+escapeHtml(step.id)+'"><summary aria-label="Step '+(index+1)+' actions">⋯</summary><div><button type="button" data-action="opening-move" data-id="'+escapeHtml(step.id)+'" data-direction="-1" '+(index===0?'disabled':'')+'>Move up</button><button type="button" data-action="opening-move" data-id="'+escapeHtml(step.id)+'" data-direction="1" '+(index>=sequence.length-2?'disabled':'')+'>Move down</button><button type="button" data-action="opening-delete" data-id="'+escapeHtml(step.id)+'">Delete step</button></div></details>';
-      return '<section class="sequence-step'+(error?' has-rule-conflict':'')+'" id="opening-step-'+escapeHtml(step.id)+'"><div class="sequence-step-heading"><button type="button" class="sequence-step-toggle" data-action="opening-toggle" data-id="'+escapeHtml(step.id)+'" aria-expanded="'+show+'" aria-controls="opening-body-'+escapeHtml(step.id)+'"><span class="sequence-number">'+(index+1)+'</span><span><b>'+escapeHtml(title)+'</b>'+(!show&&result?.text?'<small>'+escapeHtml(result.text)+'</small>':'')+'</span><span aria-hidden="true">'+(show?'⌃':'⌄')+'</span></button>'+actions+'</div><div class="sequence-step-body" id="opening-body-'+escapeHtml(step.id)+'"'+(show?'':' hidden')+'>'+renderOpeningStepBody(step,index)+(result?.text||error?'<p class="sequence-calculation'+(error?' rule-error':'')+'" id="opening-calculation-'+escapeHtml(step.id)+'" aria-live="polite">'+escapeHtml(error||result.text)+'</p>':'')+'</div></section>';
+      return '<section class="sequence-step'+(error?' has-rule-conflict':'')+'" id="opening-step-'+escapeHtml(step.id)+'"><div class="sequence-step-heading"><button type="button" class="sequence-step-toggle" data-action="opening-toggle" data-id="'+escapeHtml(step.id)+'" aria-expanded="'+show+'" aria-controls="opening-body-'+escapeHtml(step.id)+'"><span class="sequence-number">'+(index+1)+'</span><span><b>'+escapeHtml(title)+'</b>'+(!show&&result?.text?'<small>'+escapeHtml(result.text)+'</small>':'')+'</span><span aria-hidden="true">'+(show?'⌃':'⌄')+'</span></button>'+actions+'</div><div class="sequence-step-body" id="opening-body-'+escapeHtml(step.id)+'"'+(show?'':' hidden')+'>'+renderOpeningStepBody(step,index,preview,result)+(result?.text||error?'<p class="sequence-calculation'+(error?' rule-error':'')+'" id="opening-calculation-'+escapeHtml(step.id)+'" aria-live="polite">'+escapeHtml(error||result.text)+'</p>':'')+'</div></section>';
     });
     const terminal=items.pop()||'';
     const add=legacy?renderLegacyOpeningControls()+'<button type="button" class="rules-reset sequence-replace" data-action="opening-replace">Replace with a custom opening sequence</button>':'<details class="sequence-add" id="opening-add"><summary>+ Add step <span aria-hidden="true">⌄</span></summary><div>'+['deal','bid','reveal','play'].map(kind=>'<button type="button" data-action="opening-add" data-value="'+kind+'" '+(draft.presetBlocker||kind==='play'&&sequence.some(s=>s.kind==='play')?'disabled':'')+'>'+OPENING_NAMES[kind]+'</button>').join('')+'</div></details>';
@@ -3393,6 +3572,7 @@
   function openingEditorAction(action,node){
     if(!draft||draft.presetBlocker)return;
     const id=node.dataset.id;
+    if(action.startsWith('opening-visual-'))return openingVisualAction(action.slice('opening-visual-'.length),node);
     if(action==='opening-toggle'){
       const current=openingEditorId===null?openingSteps().find(s=>s.kind!=='begin')?.id:openingEditorId;
       openingEditorId=current===id?'':id;render('overlay');return;
@@ -3410,7 +3590,7 @@
       const added=newOpeningStep(node.dataset.value);sequence.splice(Math.max(0,sequence.length-1),0,added);openingEditorId=added.id;
       const menu=app.querySelector('#opening-add');if(menu)menu.open=false;
     }else if(!step)return;
-    else if(action==='opening-delete'){sequence.splice(index,1);openingEditorId=null;}
+    else if(action==='opening-delete'){sequence.splice(index,1);openingEditorId=null;visualDealView={id:null,group:null,deck:false,slot:null};}
     else if(action==='opening-move'){
       const next=index+Number(node.dataset.direction);if(next<0||next>=sequence.length-1)return;
       [sequence[index],sequence[next]]=[sequence[next],sequence[index]];
@@ -3458,7 +3638,7 @@
         ruleSelect('independentBuilds','Independent builds per player',[['1','One'],['2','Up to two'],['unlimited','Unlimited']],!building)+
         ruleSwitch('pirateCaptures','Allow unrelated captures',!building)+ruleSwitch('allowTrailWithOwnBuild','Allow trailing',!building))+
       (draft.scoreProfile==='seep'?ruleGroup('Seep houses',ruleSelect('seepHouseLimit','Houses on the whole table',[[0,'Unlimited'],[2,'At most two']],!building)):'');
-    const turnContent='<p class="rules-description">'+(openingSteps().some(step=>step.kind==='bid')?'The opening player bids first. The sequence in Dealing sets any later opening actions.':draft.multiHandCapture?'Combined captures may spend several hand cards.':draft.actionsPerTurn==='multiple'?'Play exactly one hand card and any permitted table actions, then finish the turn.':'Follow the active action prompt. Declarations, stock cards and responses complete before play advances.')+'</p><div class="rules-group">'+
+    const turnContent='<p class="rules-description">'+(openingSteps().some(step=>step.kind==='bid')?'The opening player bids first. The sequence in Opening sets any later opening actions.':draft.multiHandCapture?'Combined captures may spend several hand cards.':draft.actionsPerTurn==='multiple'?'Play exactly one hand card and any permitted table actions, then finish the turn.':'Follow the active action prompt. Declarations, stock cards and responses complete before play advances.')+'</p><div class="rules-group">'+
       ruleSelect('turnDirection','Turn direction',[[1,'Clockwise'],[-1,'Anticlockwise']])+ruleSwitch('extraAfterSweep','Extra turn after opponent sweep')+'</div>';
     const scoreContent='<div class="rules-group">'+ruleSelect('scoreMode','Scoring system',SCORE_MODES)+
       ruleSelect('matchLengthMode','Match length',[['score','Target score'],['deals','Total deals'],['rounds','Deals per player']])+
@@ -3475,7 +3655,7 @@
     return '<div class="all-rules-heading"><h3>RULES</h3><button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button></div><div class="rules-tabbed">'+renderRuleTabs()+
       rulesPanel('players','Player Setup',playerSetupSummary(),playerSetupContent())+
       rulesPanel('deck','Deck',deckCompositionSummary(),deckContent)+
-      rulesPanel('deal','Dealing',dealLabel(),dealingContent)+
+      rulesPanel('deal','Opening',dealLabel(),dealingContent)+
       rulesPanel('values','Card values',draft.customizeCardValues?'Individual card values':faceLabel()+' · Ace '+(ruleValue('aceMode')===1?'1':'1 or '+ruleValue('aceMode')),valuesContent)+
       rulesPanel('capture','Capturing',captureSummary,captureContent)+
       rulesPanel('build','Building',buildLabel(),buildContent)+
@@ -3919,7 +4099,7 @@
   function openSettings(origin = screen) {
     if(app.ownerDocument)beginSetupFocus();
     deckEditorCounts=null;dealFailure='';
-    closePresetPicker();presetFilters=[];openingEditorId=null;
+    closePresetPicker();presetFilters=[];openingEditorId=null;visualDealView={id:null,group:null,deck:false,slot:null};
     variationsScrollTop = 0; detailSetting = ''; settingsOrigin = origin; rulesSection=''; rulesIssuesOpen=false; labResult=null; difficultyInfoOpen=false; valueCardKey='S1';valuePickerOpen=false;deckChecklistScroll=0;
     savedVariantSource=null;clearVariantEditor();
     const difficulty = game.rules.difficulty || 'thoughtful';
@@ -3955,7 +4135,7 @@
   function selectVariation(key) {
     const saved=savedVariant(key),entry=builtinPresetEntry(key);
     if (!entry && key !== 'custom'&&!saved) return;
-    closePresetPicker();openingEditorId=null;dealFailure='';
+    closePresetPicker();openingEditorId=null;visualDealView={id:null,group:null,deck:false,slot:null};dealFailure='';
     if (key === draftPreset&&(!entry||draft.playerCount===entry.players[0])) {render('overlay');return;}
     savedVariantSource=saved?.id||null;clearVariantEditor();
     labResult=null; rulesIssuesOpen=false;valuePickerOpen=false;deckChecklistScroll=0;deckEditorCounts=null;
@@ -4389,7 +4569,7 @@
   });
   app.addEventListener('click', event => {
     if(modal==='settings'&&(presetPickerOpen||presetFilterOpen)&&!event.target.closest('.preset-picker')){
-      closePresetPicker();render('overlay');
+      closePresetPicker();setTimeout(()=>{if(modal==='settings'&&!presetPickerOpen&&!presetFilterOpen)render('overlay');},0);
     }
     const node = event.target.closest('[data-action]');
     if (!node) return;
@@ -4484,7 +4664,7 @@
     if(action==='reset-rules'&&modal==='settings'){
       if(draftPreset==='custom')customDraft=cloneVariantRules(draft);
       savedVariantSource=null;clearVariantEditor();
-      closePresetPicker();openingEditorId=null;
+      closePresetPicker();openingEditorId=null;visualDealView={id:null,group:null,deck:false,slot:null};
       draft=rulesForPresetEntry('classic',{difficulty:draft.difficulty});draftPreset='classic';draft.presetEntryId='classic';rulesIssuesOpen=false;labResult=null;detailSetting='';valuePickerOpen=false;valueCardKey='S1';deckChecklistScroll=0;render('overlay');return;
     }
     if (action === 'run-rules-lab' && modal === 'settings'){
