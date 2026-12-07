@@ -3359,7 +3359,7 @@
     const control=(group,count,label,x,y,seat)=>'<div class="visual-deal-seat'+(group==='table'?' visual-deal-table':'')+'" style="left:'+x+'%;top:'+y+'%" data-deal-group="'+group+'">'+
       visualDealButton(step,'select',escapeHtml(label), 'data-group="'+group+'" aria-label="Edit '+escapeHtml(label)+' cards"',false,'visual-deal-seat-name')+
       '<div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="'+group+'" data-delta="-1" aria-label="Remove one card from '+escapeHtml(label)+'"',visualCountDisabled(step,model,group,-1))+
-      visualDealButton(step,'select',String(count),'data-group="'+group+'" aria-label="'+escapeHtml(label)+': '+count+' cards. Edit cards"',false,'visual-deal-count')+
+      visualDealButton(step,'select',String(count),'data-group="'+group+'" data-deal-count="'+count+'" aria-label="'+escapeHtml(label)+': '+count+' cards. Edit cards"',false,'visual-deal-count')+
       visualDealButton(step,'count','+','data-group="'+group+'" data-delta="1" aria-label="Add one card to '+escapeHtml(label)+'"',visualCountDisabled(step,model,group,1))+'</div></div>';
     const paths=seats.map(seat=>{const angle=Math.PI/2+2*Math.PI*seat.seat/n,fill=free?(seat.human?colors[0]:n===2?colors[1]:'#777b73'):colors[seat.team]||'#777b73';return '<path d="'+polarSeatPath(cx,cy,inner,outer,angle,halfAngle)+'" fill="'+fill+'" stroke="'+fill+'" stroke-width="1.6" stroke-linejoin="round"/>';}).join('');
     const controls=model.order.map((seat,i)=>{const angle=Math.PI/2+2*Math.PI*seat/n,x=(cx+radius*Math.cos(angle))/320*100,y=(cy+radius*Math.sin(angle))/242*100;return control(String(i),model.counts[i],visualGroupLabel(String(i),model),x,y,seat);}).join('');
