@@ -154,7 +154,7 @@ test('Every new mechanic has a real control in its declared category, and named 
   h.choose('mulle');chosen=h.html();
   assert.match(row(chosen,'deckPreset'),/<option value="104" selected/);
   assert.equal(E.makeDeck(h.rules()).length,104);
-  assert.match(row(chosen,'openingSequence'),/data-field="table"[^>]*value="5"/);
+  assert.match(row(chosen,'openingSequence'),/data-group="table" data-deal-count="5"/);
   assert.match(row(html,'replenishment'),/data-field="schedule"/);
 });
 
