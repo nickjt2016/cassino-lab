@@ -14,7 +14,7 @@
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.1';
+  const APP_VERSION = '0.13.2';
   let availableUpdate = null;
   let updateReloading = false;
   let checkingForUpdate = false;
@@ -3348,14 +3348,19 @@
   function visualDealButton(step,action,label,extra='',disabled=false,classes=''){
     return '<button type="button" class="visual-deal-btn '+classes+'" data-action="opening-visual-'+action+'" data-id="'+escapeHtml(step.id)+'" '+extra+(disabled||draft.presetBlocker?' disabled':'')+'>'+label+'</button>';
   }
+  function visualCountDisabled(step,model,group,delta){
+    if(group==='table'&&step.pattern==='tableSplit'&&!step.visual?.counts)return delta<0?step.table<=0:step.table>=model.before;
+    const count=group==='table'?model.table:model.counts[Number(group)];
+    return delta<0?!count:model.left<=0;
+  }
   function renderVisualDealMap(step,model){
     const n=draft.playerCount,free=draft.teamMode==='freeForAll',colors=['#346da8','#ac4847','#367c55'],seats=E.teamModesFor(n).includes(draft.teamMode)?E.seatAssignments(n,draft.teamMode):E.seatAssignments(n,'freeForAll');
     const cx=160,cy=121,inner=69,outer=110,radius=(inner+outer)/2,halfAngle=22*Math.PI/180;
     const control=(group,count,label,x,y,seat)=>'<div class="visual-deal-seat'+(group==='table'?' visual-deal-table':'')+'" style="left:'+x+'%;top:'+y+'%" data-deal-group="'+group+'">'+
       visualDealButton(step,'select',escapeHtml(label), 'data-group="'+group+'" aria-label="Edit '+escapeHtml(label)+' cards"',false,'visual-deal-seat-name')+
-      '<div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="'+group+'" data-delta="-1" aria-label="Remove one card from '+escapeHtml(label)+'"',count===0)+
+      '<div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="'+group+'" data-delta="-1" aria-label="Remove one card from '+escapeHtml(label)+'"',visualCountDisabled(step,model,group,-1))+
       visualDealButton(step,'select',String(count),'data-group="'+group+'" aria-label="'+escapeHtml(label)+': '+count+' cards. Edit cards"',false,'visual-deal-count')+
-      visualDealButton(step,'count','+','data-group="'+group+'" data-delta="1" aria-label="Add one card to '+escapeHtml(label)+'"',model.left<=0)+'</div></div>';
+      visualDealButton(step,'count','+','data-group="'+group+'" data-delta="1" aria-label="Add one card to '+escapeHtml(label)+'"',visualCountDisabled(step,model,group,1))+'</div></div>';
     const paths=seats.map(seat=>{const angle=Math.PI/2+2*Math.PI*seat.seat/n,fill=free?(seat.human?colors[0]:n===2?colors[1]:'#777b73'):colors[seat.team]||'#777b73';return '<path d="'+polarSeatPath(cx,cy,inner,outer,angle,halfAngle)+'" fill="'+fill+'" stroke="'+fill+'" stroke-width="1.6" stroke-linejoin="round"/>';}).join('');
     const controls=model.order.map((seat,i)=>{const angle=Math.PI/2+2*Math.PI*seat/n,x=(cx+radius*Math.cos(angle))/320*100,y=(cy+radius*Math.sin(angle))/242*100;return control(String(i),model.counts[i],visualGroupLabel(String(i),model),x,y,seat);}).join('');
     const all=model.counts.concat(model.table),canAdd=model.left>=all.length,canRemove=all.some(v=>v>0);
@@ -3366,7 +3371,7 @@
   }
   function renderVisualDealHand(step,model,group){
     const cards=model.slots.filter(slot=>slot.group===group),name=visualGroupLabel(group,model),deck=E.makeDeck(draft);
-    return '<div class="visual-detail-head">'+visualDealButton(step,'back','‹ Seating','aria-label="Back to seating diagram"',false,'visual-deal-nav')+'<b>'+escapeHtml(name)+' · '+cards.length+' cards</b><div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="'+group+'" data-delta="-1" aria-label="Remove a card"',!cards.length)+visualDealButton(step,'count','+','data-group="'+group+'" data-delta="1" aria-label="Add a card"',model.left<=0)+'</div></div>'+
+    return '<div class="visual-detail-head">'+visualDealButton(step,'back','‹ Seating','aria-label="Back to seating diagram"',false,'visual-deal-nav')+'<b>'+escapeHtml(name)+' · '+cards.length+' cards</b><div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="'+group+'" data-delta="-1" aria-label="Remove a card"',visualCountDisabled(step,model,group,-1))+visualDealButton(step,'count','+','data-group="'+group+'" data-delta="1" aria-label="Add a card"',visualCountDisabled(step,model,group,1))+'</div></div>'+
       '<p class="sequence-help">Tap a card to flip it. Assign a specific card or leave it random.'+(group==='table'?'':' Face up means visible to every player; face down means private to its owner.')+'</p>'+
       '<div class="visual-deal-cards">'+cards.map(slot=>{const card=deck.find(c=>c.id===slot.card),name=card?E.cardName(card)+(card.copy===2?' (copy 2)':''):'Random card',face=card?escapeHtml(E.cardName(card)):'?';
         return '<div class="visual-deal-card-slot">'+visualDealButton(step,'flip','<span class="visual-card-face">'+(slot.up?face:'◆')+'</span><small>'+(slot.up?'Face up':'Face down')+'</small>','data-slot="'+slot.key+'" aria-label="'+escapeHtml(name)+', '+(slot.up?'face up':'face down')+'. Flip" aria-pressed="'+slot.up+'"',false,'visual-card '+(slot.up?'face-up':'face-down')+(slot.up&&card&&isRed(card)?' red-card':''))+
@@ -3375,15 +3380,15 @@
   function renderVisualDealDeck(step,model,sequence,slotKey){
     const deck=E.makeDeck(draft),assignments=visualAssignments(sequence),slot=model.slots.find(s=>s.key===slotKey);
     // The old fixed-source representation is rendered as assigned card slots too.
-    const current=slot?.card,byBase=Object.fromEntries(E.allCards(draft).map(c=>[c.id,c]));
+    const stepNumber=sequence.findIndex(s=>s.id===step.id)+1,current=slot?.card,byBase=Object.fromEntries(E.allCards(draft).map(c=>[c.id,c]));
     const tile=(id,wide=false)=>{
       const card=byBase[id],copies=deck.filter(c=>E.cardKey(c)===id),used=copies.filter(c=>assignments.has(c.id)),available=copies.filter(c=>!assignments.has(c.id)||c.id===current);
-      const label=E.cardName(card),details=used.map(c=>'Step '+assignments.get(c.id).number).join(', '),face=card.suit==='X'?'★'+prettySuit(card):rankLabel(card.rank)+suitGlyph[card.suit];
-      return visualDealButton(step,'assign','<span class="deck-cell-face">'+escapeHtml(face)+'</span><span class="deck-cell-count">'+used.length+'/'+copies.length+'</span>','data-card="'+id+'" title="'+escapeHtml(details||label)+'" aria-label="'+escapeHtml(label+': '+used.length+' assigned of '+copies.length+(details?' ('+details+')':''))+'"',!slot||!available.length,'deck-count-cell visual-stock-cell'+(isRed(card)?' red-card':'')+(wide?' deck-count-wide':'')+(!copies.length?' is-excluded':'')+(used.length?' is-assigned':'')+(copies.some(c=>c.id===current)?' is-current':''));
+      const label=E.cardName(card),details=used.map(c=>(assignments.get(c.id).number>stepNumber?'Reserved for step ':'Dealt by step ')+assignments.get(c.id).number).join(', '),face=card.suit==='X'?'★'+prettySuit(card):rankLabel(card.rank)+suitGlyph[card.suit];
+      return visualDealButton(step,'assign','<span class="deck-cell-face">'+escapeHtml(face)+'</span><span class="deck-cell-count">'+used.length+'/'+copies.length+'</span>','data-card="'+id+'" title="'+escapeHtml(details||label)+'" aria-label="'+escapeHtml(label+': '+used.length+' assigned of '+copies.length+(details?' ('+details+')':''))+'"',!slot||!available.length,'deck-count-cell visual-stock-cell'+(isRed(card)?' red-card':'')+(wide?' deck-count-wide':'')+(!copies.length?' is-excluded':'')+(used.some(c=>assignments.get(c.id).number<=stepNumber)?' is-assigned':used.length?' is-reserved':'')+(copies.some(c=>c.id===current)?' is-current':''));
     };
-    const assigned=Array.from(assignments.entries()).map(([id,entry])=>{const card=deck.find(c=>c.id===id);return '<span>'+escapeHtml((card?E.cardName(card):id)+(card?.copy===2?' @2':'')+' · step '+entry.number)+'</span>';}).join('');
+    const assigned=Array.from(assignments.entries()).map(([id,entry])=>{const card=deck.find(c=>c.id===id);return '<span>'+escapeHtml((card?E.cardName(card):id)+(card?.copy===2?' @2':'')+(entry.number>stepNumber?' · reserved for step ':' · dealt by step ')+entry.number)+'</span>';}).join('');
     return '<div class="visual-detail-head">'+visualDealButton(step,'back-deck','‹ Back','aria-label="Back from deck"',false,'visual-deal-nav')+'<b>'+(slot?'Assign card':'Opening deck')+'</b><span>'+Math.max(0,model.left)+' left</span></div>'+
-      '<p class="sequence-help">'+(slot?'Tap an available card to assign it to this slot.':'Specific assignments in every opening step are marked. Random cards have no fixed identity.')+' Counts show assigned copies / deck copies.</p>'+
+      '<p class="sequence-help">'+(slot?'Tap an available card to assign it to this slot.':'Gold = specified cards dealt by this step. Blue = reserved for a later step. Random cards have no fixed identity.')+' Counts show assigned copies / deck copies.</p>'+
       (slot?visualDealButton(step,'random','Use a random card','data-slot="'+slot.key+'"',!slot.card,'visual-deal-nav'):'')+
       '<div class="deck-count-grid visual-stock-grid">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'">'+suitGlyph[s]+'</b>').join('')+rankOrder.flatMap(rank=>suitOrder.map(s=>tile(s+rank))).join('')+['X1','X2'].map(id=>tile(id,true)).join('')+['X3','X4','X5','X6'].map(id=>tile(id)).join('')+'</div>'+
       '<div class="visual-assignment-list"><b>Specified cards ('+assignments.size+')</b>'+(assigned||'<span>None</span>')+'</div>';
@@ -3401,12 +3406,18 @@
   function renderDealStep(step,index,preview,result){
     const model=visualDealModel(step,index,preview,result),active=visualDealView.id===step.id?visualDealView:{},group=active.group;
     const view=active.deck?renderVisualDealDeck(step,model,openingSteps(),active.slot):group!=null&& (group==='table'||model.order[Number(group)]!=null)?renderVisualDealHand(step,model,group):renderVisualDealMap(step,model);
-    return '<div class="visual-deal-editor">'+view+'</div>'+renderVisualDealOptions(step,index,model)+renderOpeningRequirements(step);
+    const orphaned=Object.entries(step.visual?.slots||{}).filter(([key])=>!model.slots.some(slot=>slot.key===key));
+    const conflicts=orphaned.length?'<div class="visual-orphaned"><b>Assignments outside the current deal</b>'+orphaned.map(([key,record])=>'<div><span>'+escapeHtml(key+(record.card?' · '+record.card:''))+'</span>'+visualDealButton(step,'remove-slot','Remove','data-slot="'+escapeHtml(key)+'"',false,'visual-deal-nav')+'</div>').join('')+'</div>':'';
+    return '<div class="visual-deal-editor">'+view+conflicts+'</div>'+renderVisualDealOptions(step,index,model)+renderOpeningRequirements(step);
   }
   function visualMaterializeCards(step,model){
     const slots={...(step.visual?.slots||{})};
     if(step.source?.kind==='cards'){
-      for(const slot of model.slots)if(slot.card)slots[slot.key]={...slots[slot.key],card:slot.card};
+      const deck=E.makeDeck(draft),used=new Set();
+      for(const slot of model.slots)if(slot.card){
+        const physical=deck.find(c=>c.id===slot.card&&!used.has(c.id))||(!String(slot.card).includes('@')?deck.find(c=>E.cardKey(c)===slot.card&&!used.has(c.id)):null);
+        const id=physical?.id||slot.card;used.add(id);slots[slot.key]={...slots[slot.key],card:id};
+      }
       step.source={kind:'stock'};
     }
     step.visual={...(step.visual||{}),slots};return slots;
@@ -3434,9 +3445,18 @@
     if(action==='back-deck'){visualDealView.deck=false;visualDealView.slot=null;render('overlay');return;}
     if(node.disabled||draft.presetBlocker)return;
     const step=materializeOpening()?.find(s=>s.id===id);if(!step)return;
-    if(action==='count'){
+    if(action==='remove-slot'){
+      if(!step.visual?.slots||!Object.hasOwn(step.visual.slots,slotKey))return;
+      delete step.visual.slots[slotKey];
+    }else if(action==='count'){
       const delta=Number(node.dataset.delta),counts=model.counts.slice();let table=model.table;
       if(delta!==1&&delta!==-1)return;
+      if(group==='table'&&step.pattern==='tableSplit'&&!step.visual?.counts){
+        if(visualCountDisabled(step,model,group,delta))return;
+        visualMaterializeCards(step,model);step.table+=delta;
+        for(const [key,slot] of Object.entries(step.visual.slots))if(!slot.card)delete step.visual.slots[key];
+        commitDraftEdit();return;
+      }
       if(group==='all'){for(let i=0;i<counts.length;i++)counts[i]=Math.max(0,counts[i]+delta);table=Math.max(0,table+delta);}
       else if(group==='table')table=Math.max(0,table+delta);
       else if(Number.isInteger(Number(group))&&Number(group)>=0&&Number(group)<counts.length)counts[Number(group)]=Math.max(0,counts[Number(group)]+delta);
