@@ -14,7 +14,7 @@
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.2';
+  const APP_VERSION = '0.13.3';
   let availableUpdate = null;
   let updateReloading = false;
   let checkingForUpdate = false;
@@ -1937,15 +1937,18 @@
       setupFocusSession.observer.observe(app,{childList:true,subtree:true});
     }
   }
+  function activeSetupPanel(){
+    return app.querySelector('.opening-deal-popup .dialog')||app.querySelector('.overlay .dialog');
+  }
   function setupFocusTarget(panel){
-    const title=panel.querySelector('#setup-dialog-title,#deck-customizer-title');
+    const title=panel.querySelector('#setup-dialog-title,#deck-customizer-title,#opening-deal-popup-title');
     if(title){title.tabIndex=-1;return title;}
     return panel;
   }
   function syncSetupFocus(initial=false){
     const session=setupFocusSession,doc=app.ownerDocument;
     if(!session||!doc)return;
-    const panel=modal==='settings'?app.querySelector('.overlay .dialog'):null;
+    const panel=modal==='settings'?activeSetupPanel():null;
     if(!panel){
       session.observer?.disconnect();
       for(const [node,wasInert] of session.inertNodes)node.inert=wasInert;
@@ -1953,7 +1956,7 @@
       if(!modal&&screen===session.screen&&session.invoker?.isConnected&&!session.invoker.disabled)session.invoker.focus({preventScroll:true});
       return;
     }
-    const title=panel.querySelector('#setup-dialog-title,#deck-customizer-title');
+    const title=panel.querySelector('#setup-dialog-title,#deck-customizer-title,#opening-deal-popup-title');
     if(title)panel.setAttribute('aria-labelledby',title.id);
     panel.tabIndex=-1;
     const overlay=panel.closest('.overlay');
@@ -1974,7 +1977,7 @@
   }
   function trapSetupTab(event){
     if(event.key!=='Tab'||modal!=='settings'||!setupFocusSession)return;
-    const panel=app.querySelector('.overlay .dialog');if(!panel)return;
+    const panel=activeSetupPanel();if(!panel)return;
     const controls=[...panel.querySelectorAll('button,input:not([type="hidden"]),select,textarea,a[href],summary,[tabindex]')]
       .filter(node=>!node.disabled&&node.tabIndex>=0&&!node.closest('[hidden],[inert]')&&node.getClientRects().length);
     const active=app.ownerDocument.activeElement,first=controls[0],last=controls.at(-1);
@@ -2078,7 +2081,86 @@
       duration:160,easing:'ease-out'
     });
   }
+  // Window transitions are independent of card-motion preferences and do not
+  // replay when editing a control. A noninteractive copy survives DOM removal,
+  // including screen changes, so the old window can finish its fade.
+  function windowMotionEnabled(){
+    return !!app.ownerDocument&&!app.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  }
+  function windowSnapshot(node){
+    if(!node||!windowMotionEnabled())return null;
+    const copy=node.cloneNode(true);
+    const originals=[node,...node.querySelectorAll('*')],clones=[copy,...copy.querySelectorAll('*')];
+    const scroll=originals.map((el,i)=>({el:clones[i],top:el.scrollTop,left:el.scrollLeft})).filter(p=>p.top||p.left);
+    copy.classList.remove('window-enter');copy.classList.add('window-fade-ghost');
+    copy.inert=true;copy.setAttribute('aria-hidden','true');
+    // IDs on the fading copy must not compete with the live dialog.
+    for(const el of [copy,...copy.querySelectorAll('[id]')])el.removeAttribute('id');
+    return {copy,scroll};
+  }
+  function fadeWindowOut(snapshot){
+    if(!snapshot)return;
+    const {copy,scroll}=snapshot;
+    app.ownerDocument.body.appendChild(copy);
+    for(const p of scroll){p.el.scrollTop=p.top;p.el.scrollLeft=p.left;}
+    const remove=()=>copy.remove();
+    copy.addEventListener('animationend',event=>{if(event.target===copy)remove();});
+    setTimeout(remove,250);
+  }
+  function fadeWindowIn(node){
+    if(!node||!windowMotionEnabled())return;
+    node.classList.remove('window-enter');void node.offsetWidth;node.classList.add('window-enter');
+    node.addEventListener('animationend',event=>{if(event.target===node)node.classList.remove('window-enter');},{once:true});
+  }
+  function mainWindowKey(){
+    if(!modal)return '';
+    if(modal!=='settings')return modal;
+    if(deckEditorCounts)return 'settings:deck-editor';
+    return 'settings:'+newGameStage+(newGameStage==='category'?':'+rulesSection:'');
+  }
+  function syncOpeningDealPopup(){
+    const root=app.querySelector('.overlay');
+    if(!root)return;
+    const parent=root.querySelector(':scope > .dialog');
+    let popup=root.querySelector(':scope > .opening-deal-popup');
+    const markup=modal==='settings'&&openingDealPopupId?renderOpeningDealPopup():'';
+    if(!markup){
+      if(popup){const snapshot=windowSnapshot(popup);popup.remove();fadeWindowOut(snapshot);}
+      if(parent?.hasAttribute('data-deal-popup-parent')){
+        parent.inert=false;parent.removeAttribute('data-deal-popup-parent');parent.removeAttribute('aria-hidden');parent.setAttribute('aria-modal','true');
+      }
+      return;
+    }
+    const key=openingDealPopupId+':'+(visualDealView.deck?'deck:'+String(visualDealView.slot||''):visualDealView.group==null?'seating':'hand:'+visualDealView.group);
+    if(!popup){
+      root.insertAdjacentHTML('beforeend','<div class="overlay opening-deal-popup" role="presentation"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="opening-deal-popup-title">'+markup+'</section></div>');
+      popup=root.querySelector(':scope > .opening-deal-popup');popup.dataset.popupView=key;fadeWindowIn(popup);
+    }else{
+      const change=popup.dataset.popupView!==key,snapshot=change?windowSnapshot(popup):null;
+      const panel=popup.querySelector('.dialog');
+      syncDialogContent(panel,markup);popup.dataset.popupView=key;
+      if(change){fadeWindowOut(snapshot);fadeWindowIn(panel);}
+    }
+    if(parent){parent.inert=true;parent.setAttribute('data-deal-popup-parent','');parent.setAttribute('aria-hidden','true');parent.setAttribute('aria-modal','false');}
+    syncSetupFocus();
+  }
   function render(mode = 'full') {
+    if(!app)return;
+    // The lightweight unit harnesses have no DOM; the real browser does.
+    if(!app.ownerDocument)return renderApp(mode);
+    const old=app.querySelector('.overlay'),oldKey=old?.dataset.windowKey||'',key=mainWindowKey();
+    const changed=!!old&&oldKey!==key,snapshot=changed?windowSnapshot(old):null;
+    renderApp(mode);
+    const next=app.querySelector('.overlay');
+    if(next){
+      next.dataset.windowKey=key;
+      if(!old)fadeWindowIn(next);
+      else if(changed)fadeWindowIn(next.querySelector(':scope > .dialog'));
+    }
+    fadeWindowOut(snapshot);
+    syncOpeningDealPopup();
+  }
+  function renderApp(mode = 'full') {
     if (!app) return;
     rememberVariationsScroll();
     // Changes to rules redraw only the content inside the mounted settings dialog.
@@ -2221,11 +2303,16 @@
     tableOnlyBuild:['Table-only building','Combine table cards into a build without spending a hand card. Complete any required hand play and capture obligations before ending your turn.'],
   };
   let rulesSection='',rulesIssuesOpen=false,labResult=null,difficultyInfoOpen=false,dealFailure='';
+  let newGameStage='';
+  const NEW_GAME_CATEGORIES=[
+    ['preset','Choose Preset'],['players','Players'],['deck','Deck'],['deal','Opening'],
+    ['turn','Turn Order'],['values','Card Values'],['capture','Capturing'],['build','Building'],['score','Scoring']
+  ];
   let menuSection='general';
   let rulesTabScroll=new Map(),matchLengthChoices={deals:1,rounds:1},nonBiddingDeal='batch';
   let presetSearch='',presetPickerOpen=false,presetFilters=[],presetFilterOpen=false,presetFocusIndex=0;
   let openingEditorId=null,openingEditorCounter=0;
-  let visualDealView={id:null,group:null,deck:false,slot:null};
+  let visualDealView={id:null,group:null,deck:false,slot:null},openingDealPopupId=null;
   const RULE_TABS=[
     ['players','Player Setup'],['deck','Deck'],['deal','Opening'],['values','Card values'],
     ['capture','Capturing'],['build','Building'],['turn','Turn order'],
@@ -3219,6 +3306,7 @@
     }).join('')+'</div>';
   }
   function rulesPanel(key,title,summary,content){
+    if(typeof newGameStage!=='undefined'&&newGameStage==='category'&&activeRulesTab()!==key)return '';
     const issues=rulesTabIssues.get(key)||[];
     const uneditable=issues.filter(issue=>issue.keys.some(field=>['multiHandCapture','handCardsPerTurn','actionsPerTurn','tableOnlyBuild','pileAccess'].includes(field)&&!EXTRA_RULE_OPTIONS.some(option=>option.key===field)));
     const notes=uneditable.length?'<div class="rules-panel-issues">'+uneditable.map(issue=>'<p>'+ruleWarningIcon()+' '+escapeHtml(issue.message)+'</p>').join('')+'</div>':'';
@@ -3227,7 +3315,7 @@
       if(option.type==='number')return ruleNumber(option.key,option.label,option.min??0,option.max??1000,false,option.hint||'');
       return ruleSelect(option.key,option.label,option.options||[],false,option.hint||'');
     }).join('');
-    return '<section class="rules-page-section" id="rules-area-'+key+'" role="tabpanel" aria-labelledby="rules-tab-'+key+'" tabindex="0"'+(activeRulesTab()===key?'':' hidden')+'><div class="rules-page-heading"><h3>'+title+'</h3><small>'+escapeHtml(summary)+'</small></div>'+notes+'<div class="rules-page-body">'+content+(mechanics?ruleGroup('Variant mechanics',mechanics):'')+'</div></section>';
+    return '<section class="rules-page-section" id="rules-area-'+key+'" '+(typeof newGameStage!=='undefined'&&newGameStage==='category'?'role="region" aria-label="'+escapeHtml(title)+'"':'role="tabpanel" aria-labelledby="rules-tab-'+key+'" tabindex="0"')+(activeRulesTab()===key?'':' hidden')+'><div class="rules-page-heading"><h3>'+title+'</h3><small>'+escapeHtml(summary)+'</small></div>'+notes+'<div class="rules-page-body">'+content+(mechanics?ruleGroup('Variant mechanics',mechanics):'')+'</div></section>';
   }
   function renderLab(){
     let results='';
@@ -3404,11 +3492,27 @@
       '<p class="sequence-help">Using the seating +/− controls creates individual fixed allocations. Existing named distribution rules remain unchanged until edited.</p></details>';
   }
   function renderDealStep(step,index,preview,result){
+    const model=visualDealModel(step,index,preview,result);
+    const counts=model.counts.map((count,i)=>visualGroupLabel(String(i),model)+': '+count).concat('Table: '+model.table).join(' · ');
+    return '<button type="button" class="opening-deal-launch new-game-menu-row" data-action="opening-visual-open" data-id="'+escapeHtml(step.id)+'" aria-haspopup="dialog" '+(draft.presetBlocker?'disabled':'')+'><span><b>Edit dealt cards</b><small>'+escapeHtml(counts)+' · '+Math.max(0,model.left)+' in deck</small></span><span aria-hidden="true" class="new-game-chevron">›</span></button>'+renderVisualDealOptions(step,index,model)+renderOpeningRequirements(step);
+  }
+  function renderOpeningDealPopup(){
+    if(!openingDealPopupId||!draft)return '';
+    const sequence=openingSteps(),index=sequence.findIndex(s=>s.id===openingDealPopupId),step=sequence[index];
+    if(!step||step.kind!=='deal')return '';
+    const preview=openingPreview(),result=preview.results?.find(r=>String(r.id)===step.id)||preview.results?.[index];
     const model=visualDealModel(step,index,preview,result),active=visualDealView.id===step.id?visualDealView:{},group=active.group;
     const view=active.deck?renderVisualDealDeck(step,model,openingSteps(),active.slot):group!=null&& (group==='table'||model.order[Number(group)]!=null)?renderVisualDealHand(step,model,group):renderVisualDealMap(step,model);
     const orphaned=Object.entries(step.visual?.slots||{}).filter(([key])=>!model.slots.some(slot=>slot.key===key));
     const conflicts=orphaned.length?'<div class="visual-orphaned"><b>Assignments outside the current deal</b>'+orphaned.map(([key,record])=>'<div><span>'+escapeHtml(key+(record.card?' · '+record.card:''))+'</span>'+visualDealButton(step,'remove-slot','Remove','data-slot="'+escapeHtml(key)+'"',false,'visual-deal-nav')+'</div>').join('')+'</div>':'';
-    return '<div class="visual-deal-editor">'+view+conflicts+'</div>'+renderVisualDealOptions(step,index,model)+renderOpeningRequirements(step);
+    return '<div class="dialog-head rules-header"><div><p class="rules-eyebrow">OPENING · STEP '+(index+1)+'</p><h2 id="opening-deal-popup-title" tabindex="-1">Deal cards</h2></div><button type="button" class="icon-close" data-action="opening-visual-close" data-id="'+escapeHtml(step.id)+'" aria-label="Close dealt cards">×</button></div>'+
+      '<div class="dialog-content rules-content opening-deal-popup-content"><div class="visual-deal-editor">'+view+conflicts+'</div>'+(result?.error?'<p class="rule-error" role="alert">'+escapeHtml(result.error)+'</p>':'')+'</div>'+
+      '<div class="rules-footer"><div class="dialog-actions"><button type="button" class="action-btn primary" data-action="opening-visual-close" data-id="'+escapeHtml(step.id)+'">Done</button></div></div>';
+  }
+  function closeOpeningDealPopup(){
+    if(!openingDealPopupId)return;
+    const id=openingDealPopupId;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};render('overlay');
+    app.querySelector('[data-action="opening-visual-open"][data-id="'+id+'"]')?.focus({preventScroll:true});
   }
   function visualMaterializeCards(step,model){
     const slots={...(step.visual?.slots||{})};
@@ -3434,8 +3538,13 @@
     step.visual.counts=counts.map((count,i)=>count+(basis==='total'?(model.beforeAllotted[model.order[i]]||0):0));step.visual.table=table;
   }
   function openingVisualAction(action,node){
+    if(action==='close')return closeOpeningDealPopup();
     const id=node.dataset.id,sequence=openingSteps(),index=sequence.findIndex(s=>s.id===id),old=sequence[index];
     if(!old||old.kind!=='deal')return;
+    if(action==='open'){
+      if(node.disabled||draft.presetBlocker)return;
+      openingDealPopupId=id;visualDealView={id,group:null,deck:false,slot:null};render('overlay');return;
+    }
     const preview=openingPreview(),result=preview.results?.find(r=>String(r.id)===id),model=visualDealModel(old,index,preview,result);
     if(visualDealView.id!==id)visualDealView={id,group:null,deck:false,slot:null};
     const group=node.dataset.group,slotKey=node.dataset.slot,value=node.dataset.value;
@@ -3652,7 +3761,7 @@
       ruleGroup('Capture bonuses',ruleNumber('sameSuitBonus','Same-suit capture points',0,100)+ruleNumber('largeCaptureBonus','Large-capture points',0,100)+ruleNumber('largeCaptureMinimum','Table cards for large capture',1,53,!draft.largeCaptureBonus)+ruleNumber('previousCardBonus','Previous-card capture points',0,100))+
       ruleGroup('Captured sequences',ruleSelect('sequenceScoring','Sequences',[['none','Off'],['low','From lowest rank'],['both','From both ends']])+ruleSelect('sequenceSuit','Sequence suit',[['S','Spades ♠'],['H','Hearts ♥'],['C','Clubs ♣'],['D','Diamonds ♦']],draft.sequenceScoring==='none'&&!draft.completeSuitWin)+ruleSelect('sequenceMax','Maximum cards per sequence',[['none','No cap'],...[3,4,5,6,7,8,9,10,11,12,13].map(n=>[n,n+' cards'])],draft.sequenceScoring==='none')+ruleSwitch('completeSuitWin','Complete suit wins the match'));
     const captureSummary=captureSummaryLabel();
-    return '<div class="all-rules-heading"><h3>RULES</h3><button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button></div><div class="rules-tabbed">'+renderRuleTabs()+
+    return (typeof newGameStage!=='undefined'&&newGameStage==='category'?'<div class="rules-tabbed new-game-rule-section">':'<div class="all-rules-heading"><h3>RULES</h3><button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button></div><div class="rules-tabbed">'+renderRuleTabs())+
       rulesPanel('players','Player Setup',playerSetupSummary(),playerSetupContent())+
       rulesPanel('deck','Deck',deckCompositionSummary(),deckContent)+
       rulesPanel('deal','Opening',dealLabel(),dealingContent)+
@@ -3687,10 +3796,33 @@
     return '<section class="cpu-playtest-options"><h3>CPU playtesting (temporary)</h3><p>These switches restrict computers only, not the game rules. Turn them off if a CPU has no allowed legal move.</p>'+
       names.map(([key,label])=>'<button type="button" class="cpu-test-toggle menu-row" data-action="toggle-cpu-playtest" data-key="'+key+'" aria-pressed="'+!!options[key]+'" '+(locked?'disabled':'')+'><b>'+label+'</b><em>'+(options[key]?'On':'Off')+'</em></button>').join('')+'</section>';
   }
+  function newGameMenuRow(action,label,value='',description='',disabled=false){
+    return '<button type="button" class="new-game-menu-row'+(value==='preset'?' new-game-preset-row':'')+'" data-action="'+action+'"'+(value?' data-value="'+value+'"':'')+(disabled?' disabled':'')+'><span><b>'+escapeHtml(label)+'</b>'+(description?'<small>'+escapeHtml(description)+'</small>':'')+'</span><span aria-hidden="true" class="new-game-chevron">›</span></button>';
+  }
+  function renderNewGameMenu(){
+    const stage=newGameStage,choice=stage==='choice',category=stage==='category';
+    const title=choice?'New Game':stage==='customize'?'Customize':stage==='preset'?'Choose Preset':NEW_GAME_CATEGORIES.find(([key])=>key===rulesSection)?.[1]||RULE_TABS.find(([key])=>key===rulesSection)?.[1]||'Rules';
+    const back=choice?'':'<button type="button" class="new-game-back" data-action="new-game-back">‹ Back</button>';
+    let content='';
+    if(choice){
+      const available=hasSavedMatch&&E.validateRules(game.rules).playable;
+      const previous=available?game.rules.name+' · '+game.rules.playerCount+' players':hasSavedMatch?'Previous rules need attention':'No previous game yet';
+      content='<div class="new-game-menu">'+newGameMenuRow('new-game-previous','Use Previous Rules','',previous,!available)+newGameMenuRow('new-game-customize','Customize')+'</div>'+(dealFailure?'<p class="deal-failure" role="alert">'+escapeHtml(dealFailure)+'</p>':'');
+    }else if(stage==='customize'){
+      content='<div class="new-game-menu">'+NEW_GAME_CATEGORIES.map(([key,label])=>newGameMenuRow('new-game-category',label,key,key==='preset'?(presetPickerEntries().find(p=>p.id===draftPreset)?.label||'Custom rules'):'')).join('')+'</div>';
+    }else if(stage==='preset'){
+      content=renderPresetPicker()+'<button type="button" class="rules-reset new-game-reset" data-action="reset-rules">Reset to Classic</button>';
+    }else if(category){
+      content=renderAllRules();
+    }
+    return '<div class="dialog-head rules-header"><div>'+back+'<h2 id="setup-dialog-title" tabindex="-1">'+escapeHtml(title)+'</h2></div><button type="button" data-action="close" class="icon-close" aria-label="Close game setup">×</button></div>'+
+      '<div class="dialog-content variations-content unified-setup rules-content new-game-content">'+content+'</div>'+(choice?'':rulesFooter());
+  }
   function renderSettings(){
     if(!draft)draft=E.normalizeRules(game.rules);
     if(deckEditorCounts)return renderDeckCustomizer();
     refreshRulesValidation();
+    if(newGameStage)return renderNewGameMenu();
     return '<div class="dialog-head rules-header"><div><p class="rules-eyebrow">'+escapeHtml(playerHeader())+'</p><h2 id="setup-dialog-title" tabindex="-1">'+(settingsOrigin==='newgame'?'New Game':'Game Setup')+'</h2></div><button type="button" data-action="close" class="icon-close" aria-label="Close game setup">×</button></div>'+
       '<div class="dialog-content variations-content unified-setup rules-content">'+renderPresetPicker()+renderAllRules()+'</div>'+rulesFooter();
   }
@@ -3841,28 +3973,12 @@
   function showExitConfirm() {
     exitReturnModal = modal === 'menu' ? 'menu' : '';
     modal = 'exit-confirm';
-    const panel = app.querySelector('.overlay .dialog');
-    if (panel) {
-      panel.setAttribute('aria-label','exit-confirm');
-      panel.innerHTML = renderExitConfirm();
-    } else {
-      app.insertAdjacentHTML('beforeend', renderModal());
-    }
+    render('overlay');
   }
   function cancelExit() {
     modal = exitReturnModal;
     exitReturnModal = '';
-    const overlay = app.querySelector('.overlay');
-    if (modal === 'menu') {
-      const panel = overlay?.querySelector('.dialog');
-      if (panel) {
-        panel.setAttribute('aria-label','Settings');
-        panel.innerHTML = renderMenu();
-        return;
-      }
-    }
-    if (overlay) overlay.remove();
-    else render();
+    render('overlay');
   }
   function exitGameToMenu() {
     cancelMotion();
@@ -4096,10 +4212,11 @@
     });
   }
   // All setup entry points share a single draft and scrollable dialog.
-  function openSettings(origin = screen) {
+  function openSettings(origin = screen, stage = '') {
     if(app.ownerDocument)beginSetupFocus();
+    newGameStage=stage;
     deckEditorCounts=null;dealFailure='';
-    closePresetPicker();presetFilters=[];openingEditorId=null;visualDealView={id:null,group:null,deck:false,slot:null};
+    closePresetPicker();presetFilters=[];openingEditorId=null;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};
     variationsScrollTop = 0; detailSetting = ''; settingsOrigin = origin; rulesSection=''; rulesIssuesOpen=false; labResult=null; difficultyInfoOpen=false; valueCardKey='S1';valuePickerOpen=false;deckChecklistScroll=0;
     savedVariantSource=null;clearVariantEditor();
     const difficulty = game.rules.difficulty || 'thoughtful';
@@ -4132,10 +4249,28 @@
     modal = 'settings'; render('overlay');
     if(app.ownerDocument)syncSetupFocus(true);
   }
+  function navigateNewGame(stage,key=''){
+    if(modal!=='settings'||!newGameStage)return;
+    closePresetPicker();detailSetting='';rulesIssuesOpen=false;openingDealPopupId=null;
+    if(stage==='category')rulesSection=key;
+    newGameStage=stage;render('overlay');
+    const area=app.querySelector('.variations-content');if(area)area.scrollTop=0;
+    variationsScrollTop=0;
+    if(app.ownerDocument)syncSetupFocus(true);
+  }
+  function backNewGame(){
+    if(newGameStage==='customize')navigateNewGame('choice');
+    else if(newGameStage==='category'||newGameStage==='preset')navigateNewGame('customize');
+  }
+  function startPreviousRules(){
+    if(!hasSavedMatch||!E.validateRules(game.rules).playable)return;
+    // The played rules, not the preset preview, are the source of truth.
+    return startNewMatch(cloneVariantRules(game.rules),false);
+  }
   function selectVariation(key) {
     const saved=savedVariant(key),entry=builtinPresetEntry(key);
     if (!entry && key !== 'custom'&&!saved) return;
-    closePresetPicker();openingEditorId=null;visualDealView={id:null,group:null,deck:false,slot:null};dealFailure='';
+    closePresetPicker();openingEditorId=null;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};dealFailure='';
     if (key === draftPreset&&(!entry||draft.playerCount===entry.players[0])) {render('overlay');return;}
     savedVariantSource=saved?.id||null;clearVariantEditor();
     labResult=null; rulesIssuesOpen=false;valuePickerOpen=false;deckChecklistScroll=0;deckEditorCounts=null;
@@ -4425,6 +4560,7 @@
   }
   function selectRulesTab(key,review=false){
     if(!RULE_TABS.some(([tab])=>tab===key))return;
+    if(newGameStage)return navigateNewGame('category',key);
     const previous=activeRulesTab();
     if(previous===key&&!review){app.querySelector('#rules-tab-'+key)?.focus({preventScroll:true});return;}
     const area=app.querySelector('.variations-content'),tabbed=app.querySelector('.rules-tabbed');
@@ -4606,7 +4742,17 @@
     if (action === 'cancel-exit') { cancelExit(); return; }
     if (action === 'confirm-exit') { exitGameToMenu(); return; }
     if (action === 'resume-game') { screen='game'; modal=''; sound('tap'); if(game.turn!==0 && game.phase==='playing') botTurn(); else {if(game.phase!=='playing')modal='round';render();} return; }
-    if (action === 'setup-new-game') { sound('tap'); return openSettings('newgame'); }
+    if (action === 'setup-new-game') { sound('tap'); return openSettings('newgame','choice'); }
+    if(modal==='settings'&&newGameStage){
+      if(action==='new-game-previous')return startPreviousRules();
+      if(action==='new-game-customize')return navigateNewGame('customize');
+      if(action==='new-game-back')return backNewGame();
+      if(action==='new-game-category'){
+        const key=node.dataset.value;
+        if(!NEW_GAME_CATEGORIES.some(([id])=>id===key))return;
+        return key==='preset'?navigateNewGame('preset'):navigateNewGame('category',key);
+      }
+    }
     if(modal==='settings'&&action.startsWith('opening-'))return openingEditorAction(action,node);
     if(modal==='settings'&&action==='toggle-preset-picker'){presetPickerOpen=!presetPickerOpen;if(!presetPickerOpen)presetSearch='';render('overlay');return;}
     if(modal==='settings'&&action==='toggle-preset-filter'){presetFilterOpen=!presetFilterOpen;render('overlay');return;}
@@ -4656,6 +4802,7 @@
     if(action==='rules-issues'&&modal==='settings'){rulesIssuesOpen=!rulesIssuesOpen;render('overlay');return;}
     if(action==='rules-jump'&&modal==='settings'){
       if(node.dataset.value!=='preset')return selectRulesTab(node.dataset.value,true);
+      if(newGameStage)return navigateNewGame('preset');
       rulesIssuesOpen=false;detailSetting='';render('overlay');
       const area=app.querySelector('.variations-content');if(area)area.scrollTop=0;
       app.querySelector('#preset-search')?.focus({preventScroll:true});
@@ -4774,7 +4921,9 @@
       if(next!==null){ev.preventDefault();selectRulesTab(keys[next]);return;}
     }
     if (ev.key === 'Escape' && modal) {
+      if(modal==='settings'&&openingDealPopupId){ev.preventDefault();return closeOpeningDealPopup();}
       if(modal==='settings'&&deckEditorCounts){ev.preventDefault();return closeDeckCustomizer();}
+      if(modal==='settings'&&newGameStage&&newGameStage!=='choice'){ev.preventDefault();return backNewGame();}
       if(modal==='soundboard')return closeSoundboard();
       if (modal === 'exit-confirm') { cancelExit(); return; }
       modal = ''; render('overlay'); applyPendingUpdate(); if(screen==='game'&&!busy&&game.phase==='playing'&&game.turn!==0){toast='';botTurn();} return;
