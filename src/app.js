@@ -14,7 +14,7 @@
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.2';
+  const APP_VERSION = '0.13.3';
   let availableUpdate = null;
   let updateReloading = false;
   let checkingForUpdate = false;
@@ -2221,6 +2221,11 @@
     tableOnlyBuild:['Table-only building','Combine table cards into a build without spending a hand card. Complete any required hand play and capture obligations before ending your turn.'],
   };
   let rulesSection='',rulesIssuesOpen=false,labResult=null,difficultyInfoOpen=false,dealFailure='';
+  let newGameStage='';
+  const NEW_GAME_CATEGORIES=[
+    ['preset','Choose Preset'],['players','Players'],['deck','Deck'],['deal','Opening'],
+    ['turn','Turn Order'],['values','Card Values'],['capture','Capturing'],['build','Building'],['score','Scoring']
+  ];
   let menuSection='general';
   let rulesTabScroll=new Map(),matchLengthChoices={deals:1,rounds:1},nonBiddingDeal='batch';
   let presetSearch='',presetPickerOpen=false,presetFilters=[],presetFilterOpen=false,presetFocusIndex=0;
@@ -3219,6 +3224,7 @@
     }).join('')+'</div>';
   }
   function rulesPanel(key,title,summary,content){
+    if(typeof newGameStage!=='undefined'&&newGameStage==='category'&&activeRulesTab()!==key)return '';
     const issues=rulesTabIssues.get(key)||[];
     const uneditable=issues.filter(issue=>issue.keys.some(field=>['multiHandCapture','handCardsPerTurn','actionsPerTurn','tableOnlyBuild','pileAccess'].includes(field)&&!EXTRA_RULE_OPTIONS.some(option=>option.key===field)));
     const notes=uneditable.length?'<div class="rules-panel-issues">'+uneditable.map(issue=>'<p>'+ruleWarningIcon()+' '+escapeHtml(issue.message)+'</p>').join('')+'</div>':'';
@@ -3227,7 +3233,7 @@
       if(option.type==='number')return ruleNumber(option.key,option.label,option.min??0,option.max??1000,false,option.hint||'');
       return ruleSelect(option.key,option.label,option.options||[],false,option.hint||'');
     }).join('');
-    return '<section class="rules-page-section" id="rules-area-'+key+'" role="tabpanel" aria-labelledby="rules-tab-'+key+'" tabindex="0"'+(activeRulesTab()===key?'':' hidden')+'><div class="rules-page-heading"><h3>'+title+'</h3><small>'+escapeHtml(summary)+'</small></div>'+notes+'<div class="rules-page-body">'+content+(mechanics?ruleGroup('Variant mechanics',mechanics):'')+'</div></section>';
+    return '<section class="rules-page-section" id="rules-area-'+key+'" '+(typeof newGameStage!=='undefined'&&newGameStage==='category'?'role="region" aria-label="'+escapeHtml(title)+'"':'role="tabpanel" aria-labelledby="rules-tab-'+key+'" tabindex="0"')+(activeRulesTab()===key?'':' hidden')+'><div class="rules-page-heading"><h3>'+title+'</h3><small>'+escapeHtml(summary)+'</small></div>'+notes+'<div class="rules-page-body">'+content+(mechanics?ruleGroup('Variant mechanics',mechanics):'')+'</div></section>';
   }
   function renderLab(){
     let results='';
@@ -3652,7 +3658,7 @@
       ruleGroup('Capture bonuses',ruleNumber('sameSuitBonus','Same-suit capture points',0,100)+ruleNumber('largeCaptureBonus','Large-capture points',0,100)+ruleNumber('largeCaptureMinimum','Table cards for large capture',1,53,!draft.largeCaptureBonus)+ruleNumber('previousCardBonus','Previous-card capture points',0,100))+
       ruleGroup('Captured sequences',ruleSelect('sequenceScoring','Sequences',[['none','Off'],['low','From lowest rank'],['both','From both ends']])+ruleSelect('sequenceSuit','Sequence suit',[['S','Spades ♠'],['H','Hearts ♥'],['C','Clubs ♣'],['D','Diamonds ♦']],draft.sequenceScoring==='none'&&!draft.completeSuitWin)+ruleSelect('sequenceMax','Maximum cards per sequence',[['none','No cap'],...[3,4,5,6,7,8,9,10,11,12,13].map(n=>[n,n+' cards'])],draft.sequenceScoring==='none')+ruleSwitch('completeSuitWin','Complete suit wins the match'));
     const captureSummary=captureSummaryLabel();
-    return '<div class="all-rules-heading"><h3>RULES</h3><button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button></div><div class="rules-tabbed">'+renderRuleTabs()+
+    return (typeof newGameStage!=='undefined'&&newGameStage==='category'?'<div class="rules-tabbed new-game-rule-section">':'<div class="all-rules-heading"><h3>RULES</h3><button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button></div><div class="rules-tabbed">'+renderRuleTabs())+
       rulesPanel('players','Player Setup',playerSetupSummary(),playerSetupContent())+
       rulesPanel('deck','Deck',deckCompositionSummary(),deckContent)+
       rulesPanel('deal','Opening',dealLabel(),dealingContent)+
@@ -3687,10 +3693,33 @@
     return '<section class="cpu-playtest-options"><h3>CPU playtesting (temporary)</h3><p>These switches restrict computers only, not the game rules. Turn them off if a CPU has no allowed legal move.</p>'+
       names.map(([key,label])=>'<button type="button" class="cpu-test-toggle menu-row" data-action="toggle-cpu-playtest" data-key="'+key+'" aria-pressed="'+!!options[key]+'" '+(locked?'disabled':'')+'><b>'+label+'</b><em>'+(options[key]?'On':'Off')+'</em></button>').join('')+'</section>';
   }
+  function newGameMenuRow(action,label,value='',description='',disabled=false){
+    return '<button type="button" class="new-game-menu-row'+(value==='preset'?' new-game-preset-row':'')+'" data-action="'+action+'"'+(value?' data-value="'+value+'"':'')+(disabled?' disabled':'')+'><span><b>'+escapeHtml(label)+'</b>'+(description?'<small>'+escapeHtml(description)+'</small>':'')+'</span><span aria-hidden="true" class="new-game-chevron">›</span></button>';
+  }
+  function renderNewGameMenu(){
+    const stage=newGameStage,choice=stage==='choice',category=stage==='category';
+    const title=choice?'New Game':stage==='customize'?'Customize':stage==='preset'?'Choose Preset':NEW_GAME_CATEGORIES.find(([key])=>key===rulesSection)?.[1]||RULE_TABS.find(([key])=>key===rulesSection)?.[1]||'Rules';
+    const back=choice?'':'<button type="button" class="new-game-back" data-action="new-game-back">‹ Back</button>';
+    let content='';
+    if(choice){
+      const available=hasSavedMatch&&E.validateRules(game.rules).playable;
+      const previous=available?game.rules.name+' · '+game.rules.playerCount+' players':hasSavedMatch?'Previous rules need attention':'No previous game yet';
+      content='<div class="new-game-menu">'+newGameMenuRow('new-game-previous','Use Previous Rules','',previous,!available)+newGameMenuRow('new-game-customize','Customize')+'</div>'+(dealFailure?'<p class="deal-failure" role="alert">'+escapeHtml(dealFailure)+'</p>':'');
+    }else if(stage==='customize'){
+      content='<div class="new-game-menu">'+NEW_GAME_CATEGORIES.map(([key,label])=>newGameMenuRow('new-game-category',label,key,key==='preset'?(presetPickerEntries().find(p=>p.id===draftPreset)?.label||'Custom rules'):'')).join('')+'</div>';
+    }else if(stage==='preset'){
+      content=renderPresetPicker()+'<button type="button" class="rules-reset new-game-reset" data-action="reset-rules">Reset to Classic</button>';
+    }else if(category){
+      content=renderAllRules();
+    }
+    return '<div class="dialog-head rules-header"><div>'+back+'<h2 id="setup-dialog-title" tabindex="-1">'+escapeHtml(title)+'</h2></div><button type="button" data-action="close" class="icon-close" aria-label="Close game setup">×</button></div>'+
+      '<div class="dialog-content variations-content unified-setup rules-content new-game-content">'+content+'</div>'+(choice?'':rulesFooter());
+  }
   function renderSettings(){
     if(!draft)draft=E.normalizeRules(game.rules);
     if(deckEditorCounts)return renderDeckCustomizer();
     refreshRulesValidation();
+    if(newGameStage)return renderNewGameMenu();
     return '<div class="dialog-head rules-header"><div><p class="rules-eyebrow">'+escapeHtml(playerHeader())+'</p><h2 id="setup-dialog-title" tabindex="-1">'+(settingsOrigin==='newgame'?'New Game':'Game Setup')+'</h2></div><button type="button" data-action="close" class="icon-close" aria-label="Close game setup">×</button></div>'+
       '<div class="dialog-content variations-content unified-setup rules-content">'+renderPresetPicker()+renderAllRules()+'</div>'+rulesFooter();
   }
@@ -4096,8 +4125,9 @@
     });
   }
   // All setup entry points share a single draft and scrollable dialog.
-  function openSettings(origin = screen) {
+  function openSettings(origin = screen, stage = '') {
     if(app.ownerDocument)beginSetupFocus();
+    newGameStage=stage;
     deckEditorCounts=null;dealFailure='';
     closePresetPicker();presetFilters=[];openingEditorId=null;visualDealView={id:null,group:null,deck:false,slot:null};
     variationsScrollTop = 0; detailSetting = ''; settingsOrigin = origin; rulesSection=''; rulesIssuesOpen=false; labResult=null; difficultyInfoOpen=false; valueCardKey='S1';valuePickerOpen=false;deckChecklistScroll=0;
@@ -4131,6 +4161,24 @@
     rulesTabScroll=new Map();matchLengthChoices={deals:draft.matchDeals||1,rounds:draft.dealsPerPlayer||1};nonBiddingDeal=draft.dealMode==='bid'?'batch':draft.dealMode;
     modal = 'settings'; render('overlay');
     if(app.ownerDocument)syncSetupFocus(true);
+  }
+  function navigateNewGame(stage,key=''){
+    if(modal!=='settings'||!newGameStage)return;
+    closePresetPicker();detailSetting='';rulesIssuesOpen=false;
+    if(stage==='category')rulesSection=key;
+    newGameStage=stage;render('overlay');
+    const area=app.querySelector('.variations-content');if(area)area.scrollTop=0;
+    variationsScrollTop=0;
+    if(app.ownerDocument)syncSetupFocus(true);
+  }
+  function backNewGame(){
+    if(newGameStage==='customize')navigateNewGame('choice');
+    else if(newGameStage==='category'||newGameStage==='preset')navigateNewGame('customize');
+  }
+  function startPreviousRules(){
+    if(!hasSavedMatch||!E.validateRules(game.rules).playable)return;
+    // The played rules, not the preset preview, are the source of truth.
+    return startNewMatch(cloneVariantRules(game.rules),false);
   }
   function selectVariation(key) {
     const saved=savedVariant(key),entry=builtinPresetEntry(key);
@@ -4425,6 +4473,7 @@
   }
   function selectRulesTab(key,review=false){
     if(!RULE_TABS.some(([tab])=>tab===key))return;
+    if(newGameStage)return navigateNewGame('category',key);
     const previous=activeRulesTab();
     if(previous===key&&!review){app.querySelector('#rules-tab-'+key)?.focus({preventScroll:true});return;}
     const area=app.querySelector('.variations-content'),tabbed=app.querySelector('.rules-tabbed');
@@ -4606,7 +4655,17 @@
     if (action === 'cancel-exit') { cancelExit(); return; }
     if (action === 'confirm-exit') { exitGameToMenu(); return; }
     if (action === 'resume-game') { screen='game'; modal=''; sound('tap'); if(game.turn!==0 && game.phase==='playing') botTurn(); else {if(game.phase!=='playing')modal='round';render();} return; }
-    if (action === 'setup-new-game') { sound('tap'); return openSettings('newgame'); }
+    if (action === 'setup-new-game') { sound('tap'); return openSettings('newgame','choice'); }
+    if(modal==='settings'&&newGameStage){
+      if(action==='new-game-previous')return startPreviousRules();
+      if(action==='new-game-customize')return navigateNewGame('customize');
+      if(action==='new-game-back')return backNewGame();
+      if(action==='new-game-category'){
+        const key=node.dataset.value;
+        if(!NEW_GAME_CATEGORIES.some(([id])=>id===key))return;
+        return key==='preset'?navigateNewGame('preset'):navigateNewGame('category',key);
+      }
+    }
     if(modal==='settings'&&action.startsWith('opening-'))return openingEditorAction(action,node);
     if(modal==='settings'&&action==='toggle-preset-picker'){presetPickerOpen=!presetPickerOpen;if(!presetPickerOpen)presetSearch='';render('overlay');return;}
     if(modal==='settings'&&action==='toggle-preset-filter'){presetFilterOpen=!presetFilterOpen;render('overlay');return;}
@@ -4656,6 +4715,7 @@
     if(action==='rules-issues'&&modal==='settings'){rulesIssuesOpen=!rulesIssuesOpen;render('overlay');return;}
     if(action==='rules-jump'&&modal==='settings'){
       if(node.dataset.value!=='preset')return selectRulesTab(node.dataset.value,true);
+      if(newGameStage)return navigateNewGame('preset');
       rulesIssuesOpen=false;detailSetting='';render('overlay');
       const area=app.querySelector('.variations-content');if(area)area.scrollTop=0;
       app.querySelector('#preset-search')?.focus({preventScroll:true});
@@ -4775,6 +4835,7 @@
     }
     if (ev.key === 'Escape' && modal) {
       if(modal==='settings'&&deckEditorCounts){ev.preventDefault();return closeDeckCustomizer();}
+      if(modal==='settings'&&newGameStage&&newGameStage!=='choice'){ev.preventDefault();return backNewGame();}
       if(modal==='soundboard')return closeSoundboard();
       if (modal === 'exit-confirm') { cancelExit(); return; }
       modal = ''; render('overlay'); applyPendingUpdate(); if(screen==='game'&&!busy&&game.phase==='playing'&&game.turn!==0){toast='';botTurn();} return;
