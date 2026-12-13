@@ -2811,6 +2811,25 @@ html,body,#app{background:#005d0b;color:#fff}
 .rules-content .new-game-rule-section { min-height: 0; }
 .rules-content .new-game-reset { margin-top: 14px; }
 
+/* Modal windows fade in and out, even across menu/game screen replacement.
+   Ordinary edits retain the mounted panel and do not trigger the transition. */
+.overlay, .dialog { animation: none; }
+.overlay.window-enter, .dialog.window-enter { animation: window-fade-in .18s ease-out both; }
+.overlay.window-fade-ghost { z-index: 5000; pointer-events: none !important; animation: window-fade-out .18s ease-in both; }
+.window-fade-ghost * { pointer-events: none !important; }
+@keyframes window-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes window-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .overlay.window-enter, .dialog.window-enter, .overlay.window-fade-ghost { animation: none !important; }
+}
+.rules-content .opening-deal-launch { margin: 2px 0 10px; }
+.overlay.opening-deal-popup {
+  z-index: 1200; background: #00170080; backdrop-filter: blur(2px);
+}
+.opening-deal-popup .dialog { width: min(100%, 540px); }
+.opening-deal-popup-content .visual-deal-editor { margin: 0; }
+.opening-deal-popup .dialog-actions .action-btn { width: 100%; }
+
 </style></head><body><div id="app"></div>
 <script>/* Fishing Lab — dependency-free, deterministic rules engine.
    This file is shared by the browser and the Node.js test suite. */
@@ -11700,15 +11719,18 @@ html,body,#app{background:#005d0b;color:#fff}
       setupFocusSession.observer.observe(app,{childList:true,subtree:true});
     }
   }
+  function activeSetupPanel(){
+    return app.querySelector('.opening-deal-popup .dialog')||app.querySelector('.overlay .dialog');
+  }
   function setupFocusTarget(panel){
-    const title=panel.querySelector('#setup-dialog-title,#deck-customizer-title');
+    const title=panel.querySelector('#setup-dialog-title,#deck-customizer-title,#opening-deal-popup-title');
     if(title){title.tabIndex=-1;return title;}
     return panel;
   }
   function syncSetupFocus(initial=false){
     const session=setupFocusSession,doc=app.ownerDocument;
     if(!session||!doc)return;
-    const panel=modal==='settings'?app.querySelector('.overlay .dialog'):null;
+    const panel=modal==='settings'?activeSetupPanel():null;
     if(!panel){
       session.observer?.disconnect();
       for(const [node,wasInert] of session.inertNodes)node.inert=wasInert;
@@ -11716,7 +11738,7 @@ html,body,#app{background:#005d0b;color:#fff}
       if(!modal&&screen===session.screen&&session.invoker?.isConnected&&!session.invoker.disabled)session.invoker.focus({preventScroll:true});
       return;
     }
-    const title=panel.querySelector('#setup-dialog-title,#deck-customizer-title');
+    const title=panel.querySelector('#setup-dialog-title,#deck-customizer-title,#opening-deal-popup-title');
     if(title)panel.setAttribute('aria-labelledby',title.id);
     panel.tabIndex=-1;
     const overlay=panel.closest('.overlay');
@@ -11737,7 +11759,7 @@ html,body,#app{background:#005d0b;color:#fff}
   }
   function trapSetupTab(event){
     if(event.key!=='Tab'||modal!=='settings'||!setupFocusSession)return;
-    const panel=app.querySelector('.overlay .dialog');if(!panel)return;
+    const panel=activeSetupPanel();if(!panel)return;
     const controls=[...panel.querySelectorAll('button,input:not([type="hidden"]),select,textarea,a[href],summary,[tabindex]')]
       .filter(node=>!node.disabled&&node.tabIndex>=0&&!node.closest('[hidden],[inert]')&&node.getClientRects().length);
     const active=app.ownerDocument.activeElement,first=controls[0],last=controls.at(-1);
@@ -11841,7 +11863,86 @@ html,body,#app{background:#005d0b;color:#fff}
       duration:160,easing:'ease-out'
     });
   }
+  // Window transitions are independent of card-motion preferences and do not
+  // replay when editing a control. A noninteractive copy survives DOM removal,
+  // including screen changes, so the old window can finish its fade.
+  function windowMotionEnabled(){
+    return !!app.ownerDocument&&!app.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  }
+  function windowSnapshot(node){
+    if(!node||!windowMotionEnabled())return null;
+    const copy=node.cloneNode(true);
+    const originals=[node,...node.querySelectorAll('*')],clones=[copy,...copy.querySelectorAll('*')];
+    const scroll=originals.map((el,i)=>({el:clones[i],top:el.scrollTop,left:el.scrollLeft})).filter(p=>p.top||p.left);
+    copy.classList.remove('window-enter');copy.classList.add('window-fade-ghost');
+    copy.inert=true;copy.setAttribute('aria-hidden','true');
+    // IDs on the fading copy must not compete with the live dialog.
+    for(const el of [copy,...copy.querySelectorAll('[id]')])el.removeAttribute('id');
+    return {copy,scroll};
+  }
+  function fadeWindowOut(snapshot){
+    if(!snapshot)return;
+    const {copy,scroll}=snapshot;
+    app.ownerDocument.body.appendChild(copy);
+    for(const p of scroll){p.el.scrollTop=p.top;p.el.scrollLeft=p.left;}
+    const remove=()=>copy.remove();
+    copy.addEventListener('animationend',event=>{if(event.target===copy)remove();});
+    setTimeout(remove,250);
+  }
+  function fadeWindowIn(node){
+    if(!node||!windowMotionEnabled())return;
+    node.classList.remove('window-enter');void node.offsetWidth;node.classList.add('window-enter');
+    node.addEventListener('animationend',event=>{if(event.target===node)node.classList.remove('window-enter');},{once:true});
+  }
+  function mainWindowKey(){
+    if(!modal)return '';
+    if(modal!=='settings')return modal;
+    if(deckEditorCounts)return 'settings:deck-editor';
+    return 'settings:'+newGameStage+(newGameStage==='category'?':'+rulesSection:'');
+  }
+  function syncOpeningDealPopup(){
+    const root=app.querySelector('.overlay');
+    if(!root)return;
+    const parent=root.querySelector(':scope > .dialog');
+    let popup=root.querySelector(':scope > .opening-deal-popup');
+    const markup=modal==='settings'&&openingDealPopupId?renderOpeningDealPopup():'';
+    if(!markup){
+      if(popup){const snapshot=windowSnapshot(popup);popup.remove();fadeWindowOut(snapshot);}
+      if(parent?.hasAttribute('data-deal-popup-parent')){
+        parent.inert=false;parent.removeAttribute('data-deal-popup-parent');parent.removeAttribute('aria-hidden');parent.setAttribute('aria-modal','true');
+      }
+      return;
+    }
+    const key=openingDealPopupId+':'+(visualDealView.deck?'deck:'+String(visualDealView.slot||''):visualDealView.group==null?'seating':'hand:'+visualDealView.group);
+    if(!popup){
+      root.insertAdjacentHTML('beforeend','<div class="overlay opening-deal-popup" role="presentation"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="opening-deal-popup-title">'+markup+'</section></div>');
+      popup=root.querySelector(':scope > .opening-deal-popup');popup.dataset.popupView=key;fadeWindowIn(popup);
+    }else{
+      const change=popup.dataset.popupView!==key,snapshot=change?windowSnapshot(popup):null;
+      const panel=popup.querySelector('.dialog');
+      syncDialogContent(panel,markup);popup.dataset.popupView=key;
+      if(change){fadeWindowOut(snapshot);fadeWindowIn(panel);}
+    }
+    if(parent){parent.inert=true;parent.setAttribute('data-deal-popup-parent','');parent.setAttribute('aria-hidden','true');parent.setAttribute('aria-modal','false');}
+    syncSetupFocus();
+  }
   function render(mode = 'full') {
+    if(!app)return;
+    // The lightweight unit harnesses have no DOM; the real browser does.
+    if(!app.ownerDocument)return renderApp(mode);
+    const old=app.querySelector('.overlay'),oldKey=old?.dataset.windowKey||'',key=mainWindowKey();
+    const changed=!!old&&oldKey!==key,snapshot=changed?windowSnapshot(old):null;
+    renderApp(mode);
+    const next=app.querySelector('.overlay');
+    if(next){
+      next.dataset.windowKey=key;
+      if(!old)fadeWindowIn(next);
+      else if(changed)fadeWindowIn(next.querySelector(':scope > .dialog'));
+    }
+    fadeWindowOut(snapshot);
+    syncOpeningDealPopup();
+  }
+  function renderApp(mode = 'full') {
     if (!app) return;
     rememberVariationsScroll();
     // Changes to rules redraw only the content inside the mounted settings dialog.
@@ -11993,7 +12094,7 @@ html,body,#app{background:#005d0b;color:#fff}
   let rulesTabScroll=new Map(),matchLengthChoices={deals:1,rounds:1},nonBiddingDeal='batch';
   let presetSearch='',presetPickerOpen=false,presetFilters=[],presetFilterOpen=false,presetFocusIndex=0;
   let openingEditorId=null,openingEditorCounter=0;
-  let visualDealView={id:null,group:null,deck:false,slot:null};
+  let visualDealView={id:null,group:null,deck:false,slot:null},openingDealPopupId=null;
   const RULE_TABS=[
     ['players','Player Setup'],['deck','Deck'],['deal','Opening'],['values','Card values'],
     ['capture','Capturing'],['build','Building'],['turn','Turn order'],
@@ -13173,11 +13274,27 @@ html,body,#app{background:#005d0b;color:#fff}
       '<p class="sequence-help">Using the seating +/− controls creates individual fixed allocations. Existing named distribution rules remain unchanged until edited.</p></details>';
   }
   function renderDealStep(step,index,preview,result){
+    const model=visualDealModel(step,index,preview,result);
+    const counts=model.counts.map((count,i)=>visualGroupLabel(String(i),model)+': '+count).concat('Table: '+model.table).join(' · ');
+    return '<button type="button" class="opening-deal-launch new-game-menu-row" data-action="opening-visual-open" data-id="'+escapeHtml(step.id)+'" aria-haspopup="dialog" '+(draft.presetBlocker?'disabled':'')+'><span><b>Edit dealt cards</b><small>'+escapeHtml(counts)+' · '+Math.max(0,model.left)+' in deck</small></span><span aria-hidden="true" class="new-game-chevron">›</span></button>'+renderVisualDealOptions(step,index,model)+renderOpeningRequirements(step);
+  }
+  function renderOpeningDealPopup(){
+    if(!openingDealPopupId||!draft)return '';
+    const sequence=openingSteps(),index=sequence.findIndex(s=>s.id===openingDealPopupId),step=sequence[index];
+    if(!step||step.kind!=='deal')return '';
+    const preview=openingPreview(),result=preview.results?.find(r=>String(r.id)===step.id)||preview.results?.[index];
     const model=visualDealModel(step,index,preview,result),active=visualDealView.id===step.id?visualDealView:{},group=active.group;
     const view=active.deck?renderVisualDealDeck(step,model,openingSteps(),active.slot):group!=null&& (group==='table'||model.order[Number(group)]!=null)?renderVisualDealHand(step,model,group):renderVisualDealMap(step,model);
     const orphaned=Object.entries(step.visual?.slots||{}).filter(([key])=>!model.slots.some(slot=>slot.key===key));
     const conflicts=orphaned.length?'<div class="visual-orphaned"><b>Assignments outside the current deal</b>'+orphaned.map(([key,record])=>'<div><span>'+escapeHtml(key+(record.card?' · '+record.card:''))+'</span>'+visualDealButton(step,'remove-slot','Remove','data-slot="'+escapeHtml(key)+'"',false,'visual-deal-nav')+'</div>').join('')+'</div>':'';
-    return '<div class="visual-deal-editor">'+view+conflicts+'</div>'+renderVisualDealOptions(step,index,model)+renderOpeningRequirements(step);
+    return '<div class="dialog-head rules-header"><div><p class="rules-eyebrow">OPENING · STEP '+(index+1)+'</p><h2 id="opening-deal-popup-title" tabindex="-1">Deal cards</h2></div><button type="button" class="icon-close" data-action="opening-visual-close" data-id="'+escapeHtml(step.id)+'" aria-label="Close dealt cards">×</button></div>'+
+      '<div class="dialog-content rules-content opening-deal-popup-content"><div class="visual-deal-editor">'+view+conflicts+'</div>'+(result?.error?'<p class="rule-error" role="alert">'+escapeHtml(result.error)+'</p>':'')+'</div>'+
+      '<div class="rules-footer"><div class="dialog-actions"><button type="button" class="action-btn primary" data-action="opening-visual-close" data-id="'+escapeHtml(step.id)+'">Done</button></div></div>';
+  }
+  function closeOpeningDealPopup(){
+    if(!openingDealPopupId)return;
+    const id=openingDealPopupId;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};render('overlay');
+    app.querySelector('[data-action="opening-visual-open"][data-id="'+id+'"]')?.focus({preventScroll:true});
   }
   function visualMaterializeCards(step,model){
     const slots={...(step.visual?.slots||{})};
@@ -13203,8 +13320,13 @@ html,body,#app{background:#005d0b;color:#fff}
     step.visual.counts=counts.map((count,i)=>count+(basis==='total'?(model.beforeAllotted[model.order[i]]||0):0));step.visual.table=table;
   }
   function openingVisualAction(action,node){
+    if(action==='close')return closeOpeningDealPopup();
     const id=node.dataset.id,sequence=openingSteps(),index=sequence.findIndex(s=>s.id===id),old=sequence[index];
     if(!old||old.kind!=='deal')return;
+    if(action==='open'){
+      if(node.disabled||draft.presetBlocker)return;
+      openingDealPopupId=id;visualDealView={id,group:null,deck:false,slot:null};render('overlay');return;
+    }
     const preview=openingPreview(),result=preview.results?.find(r=>String(r.id)===id),model=visualDealModel(old,index,preview,result);
     if(visualDealView.id!==id)visualDealView={id,group:null,deck:false,slot:null};
     const group=node.dataset.group,slotKey=node.dataset.slot,value=node.dataset.value;
@@ -13633,28 +13755,12 @@ html,body,#app{background:#005d0b;color:#fff}
   function showExitConfirm() {
     exitReturnModal = modal === 'menu' ? 'menu' : '';
     modal = 'exit-confirm';
-    const panel = app.querySelector('.overlay .dialog');
-    if (panel) {
-      panel.setAttribute('aria-label','exit-confirm');
-      panel.innerHTML = renderExitConfirm();
-    } else {
-      app.insertAdjacentHTML('beforeend', renderModal());
-    }
+    render('overlay');
   }
   function cancelExit() {
     modal = exitReturnModal;
     exitReturnModal = '';
-    const overlay = app.querySelector('.overlay');
-    if (modal === 'menu') {
-      const panel = overlay?.querySelector('.dialog');
-      if (panel) {
-        panel.setAttribute('aria-label','Settings');
-        panel.innerHTML = renderMenu();
-        return;
-      }
-    }
-    if (overlay) overlay.remove();
-    else render();
+    render('overlay');
   }
   function exitGameToMenu() {
     cancelMotion();
@@ -13892,7 +13998,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if(app.ownerDocument)beginSetupFocus();
     newGameStage=stage;
     deckEditorCounts=null;dealFailure='';
-    closePresetPicker();presetFilters=[];openingEditorId=null;visualDealView={id:null,group:null,deck:false,slot:null};
+    closePresetPicker();presetFilters=[];openingEditorId=null;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};
     variationsScrollTop = 0; detailSetting = ''; settingsOrigin = origin; rulesSection=''; rulesIssuesOpen=false; labResult=null; difficultyInfoOpen=false; valueCardKey='S1';valuePickerOpen=false;deckChecklistScroll=0;
     savedVariantSource=null;clearVariantEditor();
     const difficulty = game.rules.difficulty || 'thoughtful';
@@ -13927,7 +14033,7 @@ html,body,#app{background:#005d0b;color:#fff}
   }
   function navigateNewGame(stage,key=''){
     if(modal!=='settings'||!newGameStage)return;
-    closePresetPicker();detailSetting='';rulesIssuesOpen=false;
+    closePresetPicker();detailSetting='';rulesIssuesOpen=false;openingDealPopupId=null;
     if(stage==='category')rulesSection=key;
     newGameStage=stage;render('overlay');
     const area=app.querySelector('.variations-content');if(area)area.scrollTop=0;
@@ -13946,7 +14052,7 @@ html,body,#app{background:#005d0b;color:#fff}
   function selectVariation(key) {
     const saved=savedVariant(key),entry=builtinPresetEntry(key);
     if (!entry && key !== 'custom'&&!saved) return;
-    closePresetPicker();openingEditorId=null;visualDealView={id:null,group:null,deck:false,slot:null};dealFailure='';
+    closePresetPicker();openingEditorId=null;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};dealFailure='';
     if (key === draftPreset&&(!entry||draft.playerCount===entry.players[0])) {render('overlay');return;}
     savedVariantSource=saved?.id||null;clearVariantEditor();
     labResult=null; rulesIssuesOpen=false;valuePickerOpen=false;deckChecklistScroll=0;deckEditorCounts=null;
@@ -14597,6 +14703,7 @@ html,body,#app{background:#005d0b;color:#fff}
       if(next!==null){ev.preventDefault();selectRulesTab(keys[next]);return;}
     }
     if (ev.key === 'Escape' && modal) {
+      if(modal==='settings'&&openingDealPopupId){ev.preventDefault();return closeOpeningDealPopup();}
       if(modal==='settings'&&deckEditorCounts){ev.preventDefault();return closeDeckCustomizer();}
       if(modal==='settings'&&newGameStage&&newGameStage!=='choice'){ev.preventDefault();return backNewGame();}
       if(modal==='soundboard')return closeSoundboard();
