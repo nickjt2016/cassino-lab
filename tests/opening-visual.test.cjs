@@ -15,13 +15,13 @@ function harness(storage){
     ${section('  const SETTING_INFO = {','  function renderMenu()')}
     ${section('  function openSettings(',"  app.addEventListener('change'")}
     openSettings('newgame');
-    return {html:renderSettings,popup:renderOpeningDealPopup,steps:openingSteps,rules:()=>draft,act:(action,data)=>openingEditorAction('opening-visual-'+action,{dataset:data}),select:selectVariation,refill:(key,value)=>updateReplenishmentControl({dataset:{field:key},type:'select-one',value}),save:saveNamedVariant,preview:openingPreview};
+    return {set:updateDraftSetting,html:renderSettings,popup:renderOpeningDealPopup,steps:openingSteps,rules:()=>draft,act:(action,data)=>openingEditorAction('opening-visual-'+action,{dataset:data}),select:selectVariation,refill:(key,value)=>updateReplenishmentControl({dataset:{field:key},type:'select-one',value}),save:saveNamedVariant,preview:openingPreview};
   `)(E,entries);
 }
 test('Visual seat and table counters, flipping, and assignment drive the actual deal',()=>{
   const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
   assert.match(h.html(),/Edit dealt cards/);
-  assert.doesNotMatch(h.html(),/class="visual-deal-map"/);
+  assert.doesNotMatch(h.html(),/class="visual-deal-map"\b|class="visual-deal-map" /);
   assert.equal(h.popup(),'');
   act('open');assert.match(h.popup(),/visual-deal-map/);
   const initial=h.preview().results[0];
@@ -37,7 +37,7 @@ test('Visual seat and table counters, flipping, and assignment drive the actual 
   act('pick',{slot:'table:0'});assert.match(h.popup(),/visual-stock-grid/);
   act('assign',{card:'S1'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').card,'S1');
   act('flip',{slot:'table:0'});act('back');act('deck');assert.match(h.popup(),/dealt by step 1/i);
-  act('back-deck');act('close');assert.equal(h.popup(),'');assert.doesNotMatch(h.html(),/class="visual-deal-map"/);h.refill('when','turn');
+  act('back-deck');act('close');assert.equal(h.popup(),'');assert.doesNotMatch(h.html(),/class="visual-deal-map"\b|class="visual-deal-map" /);h.refill('when','turn');
   const state=E.makeState(h.rules(),1,[],1,()=>.5);
   assert.equal(state.table[0].card.id,'S1');
   assert.equal(state.stock.length,38);
@@ -88,4 +88,36 @@ test('Duplicate physical assignments and un-revealed loose table cards are rejec
   const reveal=make([concealed,{kind:'reveal',amount:'all'},{kind:'begin'}]);
   assert.equal(E.openingSequencePreview(reveal).valid,true);
   assert.equal(E.makeState(reveal,1).table.length,3);
+});
+
+test('Roomy cream deal map has distinct seat, table, and stock cells for every player count',()=>{
+  for(let n=2;n<=6;n++){
+    const h=harness();h.set('playerCount',n);
+    const id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
+    act('open');let html=h.popup();
+    assert.match(html,new RegExp('data-player-count="'+n+'"'));
+    assert.equal((html.match(/class="polar-seat"/g)||[]).length,n);
+    const positions=[...html.matchAll(/style="grid-column:(\d);grid-row:(\d) \/ span (\d)" data-deal-group="([^"]+)"/g)];
+    assert.equal(positions.length,n+1);
+    const occupied=new Set(['2:3']); // Deck
+    for(const [,column,row,span] of positions)for(let i=0;i<Number(span);i++){
+      const cell=column+':'+(Number(row)+i);assert.ok(!occupied.has(cell),cell);occupied.add(cell);
+    }
+    const plan=h.preview().results[0];
+    assert.ok(plan);
+    assert.equal(plan.allocation.length,n);
+    assert.equal(plan.before-plan.toTable-plan.allocation.reduce((sum,count)=>sum+count,0),plan.after);
+    act('count',{group:'all',delta:'1'});
+    const next=h.preview().results[0];
+    assert.equal(next.after,plan.after-n-1);
+    act('select',{group:String(n-1)});assert.match(h.popup(),/visual-deal-card-slot/);
+    act('back');assert.match(h.popup(),/visual-deal-map/);
+    if(n===6){
+      h.set('teamMode','pairs');html=h.popup();
+      for(const color of ['#346da8','#ac4847','#367c55'])assert.equal((html.match(new RegExp('fill="'+color+'"','g'))||[]).length,2);
+    }
+  }
+  const css=fs.readFileSync(path.join(__dirname,'../src/rules-menu.css'),'utf8');
+  assert.match(css,/\.visual-deal-map\s*\{[^}]*display: grid;[^}]*background: var\(--rules-card\)/);
+  assert.match(css,/\.opening-deal-popup \.dialog \{[^}]*height: min\(94dvh, 860px\)/);
 });

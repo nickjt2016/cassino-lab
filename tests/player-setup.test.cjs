@@ -20,11 +20,12 @@ test('Team assignment alternates seats and always puts human on team zero',()=>{
  assert.deepEqual(E.seatAssignments(3,'freeForAll').map(s=>s.team),[null,null,null]);
  for(let n=2;n<=6;n++)for(const mode of E.teamModesFor(n))assert.equal(E.seatAssignments(n,mode).filter(s=>s.human)[0].seat,0);
 });
-test('Player Setup exposes eligible counts; Custom seats and team choices follow every count',()=>{
+test('Player Setup exposes all counts; Custom seats and team choices follow every count',()=>{
  const h=harness();h.open('newgame');
  let html=h.html();assert.ok(html.indexOf('id="rules-area-players"')<html.indexOf('id="rules-area-deal"'));
  const eligible=html.match(/<select[^>]*data-setting="playerCount"[^>]*>([\s\S]*?)<\/select>/)[1];
- assert.deepEqual([...eligible.matchAll(/value="(\d)"/g)].map(m=>Number(m[1])),[2,3,4]);h.choose('custom');
+ assert.deepEqual([...eligible.matchAll(/value="(\d)"/g)].map(m=>Number(m[1])),[2,3,4,5,6]);
+ h.set('playerCount',6);assert.equal(h.rules().playerCount,6);assert.equal(h.rules().name,'Custom Fishing');assert.equal(E.validateRules(h.effective()).playable,true);h.choose('custom');
  for(let n=2;n<=6;n++){
    h.set('playerCount',n);html=h.html();
    assert.equal((html.match(/data-seat="/g)||[]).length,n);
