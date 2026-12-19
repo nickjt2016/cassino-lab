@@ -14,7 +14,7 @@
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.3';
+  const APP_VERSION = '0.13.4';
   let availableUpdate = null;
   let updateReloading = false;
   let checkingForUpdate = false;
@@ -3026,8 +3026,8 @@
     return 'FISHING LAB · '+rules.playerCount+' PLAYERS · VS '+(rules.playerCount===2?'COMPUTER':'CPUs');
   }
   function playerCountSetting(){
-    const n=draft.playerCount,counts=draftPlayerCounts(),disabled=!!draft.presetBlocker||counts.length===1;
-    return '<div '+ruleRowAttributes('playerCount','rules-setting rules-select player-count-setting',disabled)+'><label class="rules-setting-label" for="rule-playerCount"><span class="rules-label">'+ruleLabel('playerCount','Number of players')+'</span>'+(draftPreset!=='custom'?'<small>Eligible for this preset</small>':'')+'</label>'+ruleInfo('playerCount','Number of players')+
+    const n=draft.playerCount,counts=[2,3,4,5,6],disabled=!!draft.presetBlocker,presetCounts=draftPlayerCounts();
+    return '<div '+ruleRowAttributes('playerCount','rules-setting rules-select player-count-setting',disabled)+'><label class="rules-setting-label" for="rule-playerCount"><span class="rules-label">'+ruleLabel('playerCount','Number of players')+'</span>'+(!disabled&&draftPreset!=='custom'&&presetCounts.length<counts.length?'<small>Preset: '+presetCounts.join(', ')+' · other counts use Custom rules</small>':'')+'</label>'+ruleInfo('playerCount','Number of players')+
       ruleSelectControl('<select id="rule-playerCount" data-setting="playerCount" aria-label="Number of players" '+(disabled?'disabled':'')+ruleControlAttributes('playerCount')+'>'+counts.map(v=>'<option value="'+v+'" '+(v===n?'selected':'')+'>'+v+' players</option>').join('')+'</select>',n+' players')+ruleIssueNote('playerCount')+ruleExplanation('playerCount')+'</div>';
   }
   // A polar rectangle is a fixed radial band and fixed angular interval.
@@ -3442,18 +3442,25 @@
     return delta<0?!count:model.left<=0;
   }
   function renderVisualDealMap(step,model){
-    const n=draft.playerCount,free=draft.teamMode==='freeForAll',colors=['#346da8','#ac4847','#367c55'],seats=E.teamModesFor(n).includes(draft.teamMode)?E.seatAssignments(n,draft.teamMode):E.seatAssignments(n,'freeForAll');
-    const cx=160,cy=121,inner=69,outer=110,radius=(inner+outer)/2,halfAngle=22*Math.PI/180;
-    const control=(group,count,label,x,y,seat)=>'<div class="visual-deal-seat'+(group==='table'?' visual-deal-table':'')+'" style="left:'+x+'%;top:'+y+'%" data-deal-group="'+group+'">'+
-      visualDealButton(step,'select',escapeHtml(label), 'data-group="'+group+'" aria-label="Edit '+escapeHtml(label)+' cards"',false,'visual-deal-seat-name')+
+    const n=draft.playerCount,mode=E.teamModesFor(n).includes(draft.teamMode)?draft.teamMode:'freeForAll',free=mode==='freeForAll',colors=['#346da8','#ac4847','#367c55'],seats=E.seatAssignments(n,mode);
+    // Keep the seating silhouette from Players, but give each recipient its
+    // own non-overlapping grid cell and put the counters below the wedge.
+    const positions={2:[[4,2],[1,2]],3:[[4,2],[1,1],[1,3]],4:[[4,2],[2,1,2],[1,2],[2,3,2]],5:[[4,2],[3,1],[1,1],[1,3],[3,3]],6:[[4,2],[3,1],[2,1],[1,2],[2,3],[3,3]]}[n];
+    const seatFace=(seat,label)=>{
+      const s=seats[seat],angle=Math.PI/2+2*Math.PI*seat/n,radius=80;
+      const color=free?(s.human?colors[0]:n===2?colors[1]:'#777b73'):colors[s.team]||'#777b73';
+      const path=polarSeatPath(50-radius*Math.cos(angle),42-radius*Math.sin(angle),60,100,angle,22*Math.PI/180);
+      return '<svg viewBox="0 0 100 84" aria-hidden="true"><path class="polar-seat" d="'+path+'" fill="'+color+'" stroke="'+(s.human?'#193b60':color)+'" stroke-width="1.6" stroke-linejoin="round"/><text x="50" y="42" dominant-baseline="central" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">'+escapeHtml(label)+'</text></svg>';
+    };
+    const control=(group,count,label,row,column,span=1,seat=null)=>'<div class="visual-deal-seat'+(group==='table'?' visual-deal-table':'')+'" style="grid-column:'+column+';grid-row:'+row+' / span '+span+'" data-deal-group="'+group+'">'+
+      visualDealButton(step,'select',seat===null?escapeHtml(label):seatFace(seat,label), 'data-group="'+group+'" aria-label="Edit '+escapeHtml(label)+' cards"',false,'visual-deal-seat-name'+(seat===null?'':' visual-deal-seat-shape'))+
       '<div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="'+group+'" data-delta="-1" aria-label="Remove one card from '+escapeHtml(label)+'"',visualCountDisabled(step,model,group,-1))+
       visualDealButton(step,'select',String(count),'data-group="'+group+'" data-deal-count="'+count+'" aria-label="'+escapeHtml(label)+': '+count+' cards. Edit cards"',false,'visual-deal-count')+
       visualDealButton(step,'count','+','data-group="'+group+'" data-delta="1" aria-label="Add one card to '+escapeHtml(label)+'"',visualCountDisabled(step,model,group,1))+'</div></div>';
-    const paths=seats.map(seat=>{const angle=Math.PI/2+2*Math.PI*seat.seat/n,fill=free?(seat.human?colors[0]:n===2?colors[1]:'#777b73'):colors[seat.team]||'#777b73';return '<path d="'+polarSeatPath(cx,cy,inner,outer,angle,halfAngle)+'" fill="'+fill+'" stroke="'+fill+'" stroke-width="1.6" stroke-linejoin="round"/>';}).join('');
-    const controls=model.order.map((seat,i)=>{const angle=Math.PI/2+2*Math.PI*seat/n,x=(cx+radius*Math.cos(angle))/320*100,y=(cy+radius*Math.sin(angle))/242*100;return control(String(i),model.counts[i],visualGroupLabel(String(i),model),x,y,seat);}).join('');
+    const controls=model.order.map((seat,i)=>{const [row,column,span=1]=positions[seat];return control(String(i),model.counts[i],visualGroupLabel(String(i),model),row,column,span,seat);}).join('');
     const all=model.counts.concat(model.table),canAdd=model.left>=all.length,canRemove=all.some(v=>v>0);
     return '<div class="visual-deal-toolbar"><span>All players + table</span><div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="all" data-delta="-1" aria-label="Remove one card from every nonempty destination"',!canRemove)+visualDealButton(step,'count','+','data-group="all" data-delta="1" aria-label="Add one card to every destination"',!canAdd)+'</div></div>'+
-      '<div class="visual-deal-map"><svg viewBox="0 0 320 242" aria-hidden="true">'+paths+'</svg>'+controls+control('table',model.table,'Table',50,38)+
+      '<div class="visual-deal-map" data-player-count="'+n+'">'+controls+control('table',model.table,'Table',2,2)+
       '<div class="visual-deal-stock">'+visualDealButton(step,'deck','<span class="visual-stock-icon" aria-hidden="true">▥</span><b>'+Math.max(0,model.left)+'</b><small>in deck</small>','aria-label="View deck: '+Math.max(0,model.left)+' cards remaining"',false,'visual-stock-button')+'</div></div>'+
       '<p class="sequence-help visual-deal-hint">Tap a player or table to edit its cards. '+(model.conditional?'Stock count is provisional until earlier corrections resolve.':'Cards allocated in this step: '+(model.before-model.left)+'.')+' Counts follow dealing order as the dealer rotates.</p>';
   }
