@@ -8,6 +8,10 @@ Once GitHub Pages is enabled, open **https://nickjt2016.github.io/cassino-lab/**
 
 Current release: **v0.13.4**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
 
+## v0.13.5 — unreleased opening-allocation reset
+
+Changing the player count clears individualized opening card counts, visibility overrides, chosen seats and specific-card assignments. Each existing deal returns to its count-independent distribution recipe (including a new calculation for stock splits). Older saved visual layouts fall back to the underlying opening defaults. The opening sequence structure, separate card requirements, replenishment and unrelated rules are preserved. The player-count control warns when customized opening assignments will be reset.
+
 ## v0.13.4 — spacious opening deal editor
 
 Players always offers two through six seats for playable rules. Selecting a count outside a named preset’s documented supported counts converts the draft to Custom; rule conflicts still need to be resolved before starting.

@@ -9859,7 +9859,7 @@ html,body,#app{background:#005d0b;color:#fff}
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.4';
+  const APP_VERSION = '0.13.5';
   let availableUpdate = null;
   let updateReloading = false;
   let checkingForUpdate = false;
@@ -12872,7 +12872,8 @@ html,body,#app{background:#005d0b;color:#fff}
   }
   function playerCountSetting(){
     const n=draft.playerCount,counts=[2,3,4,5,6],disabled=!!draft.presetBlocker,presetCounts=draftPlayerCounts();
-    return '<div '+ruleRowAttributes('playerCount','rules-setting rules-select player-count-setting',disabled)+'><label class="rules-setting-label" for="rule-playerCount"><span class="rules-label">'+ruleLabel('playerCount','Number of players')+'</span>'+(!disabled&&draftPreset!=='custom'&&presetCounts.length<counts.length?'<small>Preset: '+presetCounts.join(', ')+' · other counts use Custom rules</small>':'')+'</label>'+ruleInfo('playerCount','Number of players')+
+    const resetOpening=Array.isArray(draft.openingSequence)&&draft.openingSequence.some(step=>step.kind==='deal'&&(step.visual!=null||step.to==='chosen'||step.source?.kind==='cards'));
+    return '<div '+ruleRowAttributes('playerCount','rules-setting rules-select player-count-setting',disabled)+'><label class="rules-setting-label" for="rule-playerCount"><span class="rules-label">'+ruleLabel('playerCount','Number of players')+'</span>'+(!disabled&&draftPreset!=='custom'&&presetCounts.length<counts.length?'<small>Preset: '+presetCounts.join(', ')+' · other counts use Custom rules</small>':'')+(!disabled&&resetOpening?'<small>Changing player count resets customized opening card allocations and assignments.</small>':'')+'</label>'+ruleInfo('playerCount','Number of players')+
       ruleSelectControl('<select id="rule-playerCount" data-setting="playerCount" aria-label="Number of players" '+(disabled?'disabled':'')+ruleControlAttributes('playerCount')+'>'+counts.map(v=>'<option value="'+v+'" '+(v===n?'selected':'')+'>'+v+' players</option>').join('')+'</select>',n+' players')+ruleIssueNote('playerCount')+ruleExplanation('playerCount')+'</div>';
   }
   // A polar rectangle is a fixed radial band and fixed angular interval.
@@ -13378,7 +13379,42 @@ html,body,#app{background:#005d0b;color:#fff}
     }
     step.visual={...(step.visual||{}),slots};return slots;
   }
+  const DEAL_ALLOCATION_FIELDS=['to','chosen','pattern','hand','table','basis','remainder','visible','exposed'];
+  function rememberVisualAllocation(step){
+    // Individual counters materialize the allocation as fixed counts. Retain
+    // the underlying count-independent recipe so a later player-count change
+    // can restore it, rather than stretching or truncating an old seat array.
+    if(step.visual?.counts!=null||step.visual?.allocationDefault)return;
+    step.visual={...(step.visual||{}),allocationDefault:cloneVariantRules(Object.fromEntries(DEAL_ALLOCATION_FIELDS.map(key=>[key,step[key]])))};
+  }
+  function resetOpeningAssignmentsForPlayerCount(){
+    openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};
+    if(!Array.isArray(draft.openingSequence))return;
+    const defaults=openingSteps({...draft,openingSequence:null});
+    draft.openingSequence=openingSteps().map(step=>{
+      if(step.kind!=='deal')return step;
+      if(step.visual==null&&step.to!=='chosen'&&step.source?.kind!=='cards')return step;
+      const baseline=defaults.find(candidate=>candidate.kind==='deal'&&candidate.id===step.id);
+      const recipe=baseline?.source?.kind==='cards'?baseline:step.visual?.allocationDefault||(step.visual?.counts!=null?baseline:null);
+      const next={...step};delete next.visual;
+      if(recipe){
+        for(const key of DEAL_ALLOCATION_FIELDS)if(Object.hasOwn(recipe,key))next[key]=cloneVariantRules(recipe[key]);
+      }
+      // Previous releases did not record the pre-edit table count for
+      // tableSplit's dedicated counter. Recover the default without replacing
+      // the count-independent split recipe.
+      else if(step.visual!=null&&step.pattern==='tableSplit'&&baseline)next.table=baseline.table;
+      // Explicit seat selections and card identities belong to the old
+      // opening, not to the new seating layout. Keep only prescribed cards
+      // from the underlying game protocol (e.g. a fixed diamond opening).
+      if(next.to==='chosen'){next.to=baseline?.to==='chosen'?'all':baseline?.to||'all';next.chosen=[];}
+      else next.chosen=[];
+      next.source=baseline?.source?.kind==='cards'?cloneVariantRules(baseline.source):{kind:'stock'};
+      return next;
+    });
+  }
   function visualSetCounts(step,model,counts,table,basis=step.basis){
+    rememberVisualAllocation(step);
     const slots=visualMaterializeCards(step,model);
     // Keep the face of each retained slot, even when the legacy 'top card'
     // rule would otherwise move the exposed card to a newly added position.
@@ -13414,7 +13450,7 @@ html,body,#app{background:#005d0b;color:#fff}
       if(delta!==1&&delta!==-1)return;
       if(group==='table'&&step.pattern==='tableSplit'&&!step.visual?.counts){
         if(visualCountDisabled(step,model,group,delta))return;
-        visualMaterializeCards(step,model);step.table+=delta;
+        rememberVisualAllocation(step);visualMaterializeCards(step,model);step.table+=delta;
         for(const [key,slot] of Object.entries(step.visual.slots))if(!slot.card)delete step.visual.slots[key];
         commitDraftEdit();return;
       }
@@ -13445,11 +13481,14 @@ html,body,#app{background:#005d0b;color:#fff}
         if(value==='fixed'){visualSetCounts(step,model,model.counts,model.table);commitDraftEdit();return;}
         step.pattern=value;step.table=model.table;step.hand=model.counts.find(v=>v>0)||0;step.to=step.to==='none'?'all':step.to;
         if(step.basis==='total')step.hand+=model.beforeAllotted[model.order[model.counts.findIndex(v=>v>0)]]||0;
-        delete step.visual.counts;delete step.visual.table;
+        delete step.visual.counts;delete step.visual.table;delete step.visual.allocationDefault;
       }else if(action==='recipient'){
         if(!['all','opener','others','dealer','cutter','bidder','none'].includes(value))return;
-        step.to=value;delete step.visual.counts;delete step.visual.table;
-      }else if(['stock','table','uneven'].includes(value))step.remainder=value;
+        step.to=value;delete step.visual.counts;delete step.visual.table;delete step.visual.allocationDefault;
+      }else if(['stock','table','uneven'].includes(value)){
+        step.remainder=value;
+        if(step.visual.allocationDefault)step.visual.allocationDefault.remainder=value;
+      }
       // Keep explicit assignments if still present. Invalid ones are shown as
       // conflicts instead of silently reassigning a named card.
       void slots;
@@ -14269,6 +14308,7 @@ html,body,#app{background:#005d0b;color:#fff}
       if(![2,3,4,5,6].includes(value)||draft.playerCount===value)return;
       const entry=builtinPresetEntry(draftPreset,draft.playerCount);
       draft.playerCount=value;
+      resetOpeningAssignmentsForPlayerCount();
       rulesIssuesOpen=false;labResult=null;
       if(entry?.players.includes(value)){draft=E.normalizeRules(draft);render('overlay');return;}
       commitDraftEdit();return;
