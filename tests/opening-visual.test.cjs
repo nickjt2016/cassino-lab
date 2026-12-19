@@ -15,12 +15,15 @@ function harness(storage){
     ${section('  const SETTING_INFO = {','  function renderMenu()')}
     ${section('  function openSettings(',"  app.addEventListener('change'")}
     openSettings('newgame');
-    return {html:renderSettings,steps:openingSteps,rules:()=>draft,act:(action,data)=>openingEditorAction('opening-visual-'+action,{dataset:data}),select:selectVariation,refill:(key,value)=>updateReplenishmentControl({dataset:{field:key},type:'select-one',value}),save:saveNamedVariant,preview:openingPreview};
+    return {html:renderSettings,popup:renderOpeningDealPopup,steps:openingSteps,rules:()=>draft,act:(action,data)=>openingEditorAction('opening-visual-'+action,{dataset:data}),select:selectVariation,refill:(key,value)=>updateReplenishmentControl({dataset:{field:key},type:'select-one',value}),save:saveNamedVariant,preview:openingPreview};
   `)(E,entries);
 }
 test('Visual seat and table counters, flipping, and assignment drive the actual deal',()=>{
   const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
-  assert.match(h.html(),/visual-deal-map/);
+  assert.match(h.html(),/Edit dealt cards/);
+  assert.doesNotMatch(h.html(),/class="visual-deal-map"/);
+  assert.equal(h.popup(),'');
+  act('open');assert.match(h.popup(),/visual-deal-map/);
   const initial=h.preview().results[0];
   act('count',{group:'all',delta:'1'});
   let plan=h.preview().results[0];
@@ -29,12 +32,12 @@ test('Visual seat and table counters, flipping, and assignment drive the actual 
   act('count',{group:'1',delta:'-1'});
   plan=h.preview().results[0];
   assert.equal(plan.allocation[1],initial.allocation[1]);
-  act('select',{group:'table'});assert.match(h.html(),/visual-deal-card-slot/);
+  act('select',{group:'table'});assert.match(h.popup(),/visual-deal-card-slot/);
   act('flip',{slot:'table:0'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').up,false);
-  act('pick',{slot:'table:0'});assert.match(h.html(),/visual-stock-grid/);
+  act('pick',{slot:'table:0'});assert.match(h.popup(),/visual-stock-grid/);
   act('assign',{card:'S1'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').card,'S1');
-  act('flip',{slot:'table:0'});act('back');act('deck');assert.match(h.html(),/dealt by step 1/i);
-  act('back-deck');h.refill('when','turn');
+  act('flip',{slot:'table:0'});act('back');act('deck');assert.match(h.popup(),/dealt by step 1/i);
+  act('back-deck');act('close');assert.equal(h.popup(),'');assert.doesNotMatch(h.html(),/class="visual-deal-map"/);h.refill('when','turn');
   const state=E.makeState(h.rules(),1,[],1,()=>.5);
   assert.equal(state.table[0].card.id,'S1');
   assert.equal(state.stock.length,38);

@@ -6,7 +6,17 @@ A single-player browser card game based on classic **Cassino**, designed as the 
 
 Once GitHub Pages is enabled, open **https://nickjt2016.github.io/cassino-lab/** on Android, desktop, or another modern browser. This is a hosted browser app: updates to `index.html` will be published at the same URL.
 
-Current release: **v0.13.1**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
+Current release: **v0.13.3**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
+
+## v0.13.3 — streamlined New Game menu
+
+New Game offers **Use Previous Rules** (starts with the last played rules, player count, and difficulty) and **Customize**. The latter opens a menu with Choose Preset, Players, Deck, Opening, Turn Order, Card Values, Capturing, Building, and Scoring. Each category has its own page, with Back navigation that preserves the draft. Game Variations still provides the full tabbed editor, including diagnostics. Use Previous Rules is unavailable until a valid previous game exists.
+
+The visual deal editor now opens in a separate dialog, with seating, recipient counts, face-up/down card controls, specific-card assignments, and stock inspection. Window transitions fade in and out when animations are enabled; reduced motion is respected.
+
+## v0.13.2 — visual opening editor
+
+Dealing was renamed Opening. The deal editor introduced the seating diagram, individual and global card counters, card visibility, specific physical-card assignments, and a remaining-stock counter and deck grid. Allocations follow dealing order as the dealer rotates. Named distribution rules and card requirements remain available.
 
 ## v0.13.1 — clearer, consistent rule controls
 

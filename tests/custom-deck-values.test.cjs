@@ -7,7 +7,7 @@ function harness(){
  const scroll=app.slice(app.indexOf('  function rememberVariationsScroll('),app.indexOf('  function restoreVariationsScroll('));
  const markup=app.slice(app.indexOf('  const SETTING_INFO = {'),app.indexOf('  function renderMenu()'));
  const state=app.slice(app.indexOf('  function openSettings('),app.indexOf("  app.addEventListener('change'"));
- return new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+artwork+scroll+markup+state+"return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,info:key=>{detailSetting=key;},difficultyInfo:()=>{difficultyInfoOpen=true;},rules:()=>({...draft}),effective:effectiveDraftRules,deck:updateDeckCards,card:updateOneDeckCard,openDeck:openDeckCustomizer,closeDeck:closeDeckCustomizer,cycleCard:cycleDeckCard,cycleAll:cycleAllDeckCards,values:updateCardValue,picker:()=>{valuePickerOpen=true;},selectCard:k=>{valueCardKey=k;}};")(E);
+ return new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+artwork+scroll+markup+state+"return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,popup:renderOpeningDealPopup,steps:openingSteps,preview:openingPreview,act:(action,data)=>openingEditorAction('opening-visual-'+action,{dataset:data}),info:key=>{detailSetting=key;},difficultyInfo:()=>{difficultyInfoOpen=true;},rules:()=>({...draft}),effective:effectiveDraftRules,deck:updateDeckCards,card:updateOneDeckCard,openDeck:openDeckCustomizer,closeDeck:closeDeckCustomizer,cycleCard:cycleDeckCard,cycleAll:cycleAllDeckCards,values:updateCardValue,picker:()=>{valuePickerOpen=true;},selectCard:k=>{valueCardKey=k;}};")(E);
 }
 test('Named decks have the requested ranks and legacy Italian decks migrate intact',()=>{
  for(const mode of ['40','52','54']){const r=E.rulesFor('classic',{deckMode:mode});assert.equal(E.makeDeck(r).length,Number(mode));assert.equal(E.validateRules(r).playable,true);}
@@ -31,9 +31,18 @@ test('Compatibility accounts for reserved table cards and custom deck restrictio
  assert.equal(E.validateRules(E.rulesFor('classic',{customizeCardValues:true,cardValueOverrides:{S1:[31]}})).playable,false);
 });
 test('Explicit deck composition, direct deal quantities and independent joker values use the actual draft',()=>{
- const h=harness();h.open('newgame');assert.match(h.html(),/data-field="hand"[^>]*type="number"[^>]*max="52"/);
- h.set('deckPreset','40-numbers');assert.match(h.html(),/data-field="hand"[^>]*type="number"[^>]*max="40"/);
- h.set('deckPreset','54');assert.match(h.html(),/data-field="hand"[^>]*type="number"[^>]*max="54"/);
+ const h=harness();h.open('newgame');
+ const verifyStock=(size)=>{
+   const id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
+   act('open');const preview=h.preview().results[0],remaining=size-preview.total;
+   assert.equal(E.makeDeck(h.rules()).length,size);
+   assert.match(h.popup(),new RegExp('View deck: '+remaining+' cards remaining'));
+   assert.equal(preview.after,remaining);
+   act('close');
+ };
+ verifyStock(52);
+ h.set('deckPreset','40-numbers');verifyStock(40);
+ h.set('deckPreset','54');verifyStock(54);
  h.set('deckPreset','custom');assert.equal((h.html().match(/data-action="deck-count"/g)||[]).length,58);
  h.cycleAll();for(const id of ['S1','H1','D1','C1','S2','H2','D2','C2','X1','X2'])h.cycleCard(id);
  assert.equal(h.rules().deckSize,54,'Editing the composition does not change the draft until Apply');
