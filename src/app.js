@@ -1454,7 +1454,7 @@
     const ids=selectedHandIds(),targets=currentSelection(),handIds=new Set(me().hand.map(card=>card.id));
     const candidates=[...(E.familyActions?.(game,pickedCard)||[]),
       ...(E.buildingFamilyActions?.(game,ids,targets)||[]),...(E.profileActions?.(game,pickedCard)||[])];
-    if(game.rules.orangeClaims&&!game.opening&&!game.orangeWindow)candidates.push({kind:'orangeClaim',playerIndex:0,targetIds:[],label:'Call orange · −10 if mistaken'});
+    if(game.rules.orangeClaims&&!game.opening&&!game.orangeWindow)candidates.push({kind:'orangeClaim',playerIndex:0,targetIds:[],label:'Claim hearts and diamonds · −10 if mistaken'});
     if(hintAction)candidates.unshift(hintAction);
     const seen=new Set();
     return candidates.filter(move=>{
@@ -2303,7 +2303,7 @@
     tableOnlyBuild:['Table-only building','Combine table cards into a build without spending a hand card. Complete any required hand play and capture obligations before ending your turn.'],
   };
   let rulesSection='',rulesIssuesOpen=false,labResult=null,difficultyInfoOpen=false,dealFailure='';
-  let newGameStage='';
+  let newGameStage='',resetPresetId='classic',customResetPresetId='classic';
   const NEW_GAME_CATEGORIES=[
     ['preset','Choose Preset'],['players','Players'],['deck','Deck'],['deal','Opening'],
     ['turn','Turn Order'],['values','Card Values'],['capture','Capturing'],['build','Building'],['score','Scoring']
@@ -2354,7 +2354,7 @@
     if(fields&&!fields.includes(option.key))fields.push(option.key);
   }
   let rulesValidation=null,rulesFieldIssues=new Map(),rulesTabIssues=new Map();
-  let valueCardKey='S1',pointCardKey='S1',valuePickerOpen=false,deckChecklistScroll=0;
+  let valueCardKey='S1',pointCardKey='S1',valuePickerOpen=false,pointPickerOpen=false,deckChecklistScroll=0;
   let deckEditorCounts=null;
   const DECK_PRESETS=[
     ['40-numbers','40 - A–10','A through 10 in every suit; no court cards or jokers.'],
@@ -3125,15 +3125,15 @@
     const deck=E.makeDeck(draft);
     return deck.find(c=>E.cardKey(c)===valueCardKey)||deck[0]||null;
   }
-  function renderValuePicker(card){
-    if(!valuePickerOpen)return '';
-    const included=new Set(E.makeDeck(draft).map(E.cardKey));
-    const current=card?E.cardKey(card):'';
-    const cell=(key,label,red)=>'<button type="button" class="value-card-choice'+(red?' red-card':'')+(current===key?' selected':'')+'" data-action="value-card" data-value="'+key+'" aria-pressed="'+(current===key)+'" '+(included.has(key)&&!draft.presetBlocker?'':'disabled')+'>'+label+'</button>';
-    return '<div class="value-picker-scroll" id="value-card-options"><div class="value-card-grid" role="group" aria-label="Select a card for value assignment">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'">'+suitGlyph[s]+'</b>').join('')+
+  function renderCardPicker(card,kind='value'){
+    if(!(kind==='point'?pointPickerOpen:valuePickerOpen))return '';
+    const included=new Set(E.makeDeck(draft).map(E.cardKey)),current=card?E.cardKey(card):'';
+    const cell=(key,label,red)=>'<button type="button" class="value-card-choice'+(red?' red-card':'')+(current===key?' selected':'')+'" data-action="'+kind+'-card" data-value="'+key+'" aria-pressed="'+(current===key)+'" '+(included.has(key)&&!draft.presetBlocker?'':'disabled')+'>'+label+'</button>';
+    return '<div class="value-picker-scroll" id="'+kind+'-card-options"><div class="value-card-grid" role="group" aria-label="Select a card for '+(kind==='point'?'scoring points':'value assignment')+'">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'">'+suitGlyph[s]+'</b>').join('')+
       rankOrder.flatMap(rank=>suitOrder.map(s=>cell(s+rank,rankLabel(rank)+suitGlyph[s],s==='H'||s==='D'))).join('')+
       '<div class="value-joker-row">'+E.allCards(draft).filter(card=>card.suit==='X').map(joker=>cell(E.cardKey(joker),escapeHtml(E.cardName(joker)),isRed(joker))).join('')+'</div></div></div>';
   }
+  function renderValuePicker(card){return renderCardPicker(card,'value');}
   function renderValueEditor(){
     if(!draft.customizeCardValues)return '';
     const card=currentValueCard(),key=card?E.cardKey(card):'',values=card?E.cardValues(card,draft):[];
@@ -3151,9 +3151,9 @@
     const cards=E.makeDeck(draft).filter((card,index,deck)=>deck.findIndex(c=>E.cardKey(c)===E.cardKey(card))===index);
     const card=cards.find(c=>E.cardKey(c)===pointCardKey)||cards[0];
     const disabled=!card||!!draft.presetBlocker;
-    return '<div '+ruleRowAttributes('cardPointOverrides','card-point-editor')+'><label><span class="rules-label">'+ruleLabel('cardPointOverrides','Scoring card')+'</span><select data-setting="pointCard" aria-label="Scoring card" '+(disabled?'disabled':'')+ruleControlAttributes('cardPointOverrides')+'>'+cards.map(c=>'<option value="'+E.cardKey(c)+'" '+(c===card?'selected':'')+'>'+escapeHtml(E.cardName(c))+'</option>').join('')+'</select></label>'+
+    return '<div '+ruleRowAttributes('cardPointOverrides','card-point-editor')+'><label><span class="rules-label">'+ruleLabel('cardPointOverrides','Scoring card')+'</span><button type="button" class="value-picker-button" id="point-card-picker" data-action="toggle-point-picker" aria-label="Choose scoring card. Current card: '+escapeHtml(card?E.cardName(card):'none')+'" aria-expanded="'+pointPickerOpen+'"'+(pointPickerOpen?' aria-controls="point-card-options"':'')+' '+(disabled?'disabled':'')+ruleControlAttributes('cardPointOverrides')+'>'+(card?escapeHtml(E.cardName(card)):'—')+' <span aria-hidden="true">▾</span></button></label>'+
       '<label>Points<input type="number" inputmode="numeric" data-setting="cardPoint" aria-label="Points for selected card" min="-100" max="100" step="1" value="'+(card?E.cardPoints(card,draft):0)+'" '+(disabled?'disabled':'')+ruleControlAttributes('cardPointOverrides')+'></label>'+
-      '<p>Points for capturing this card. Negative points and zero are allowed. Its play value stays in Card values.</p>'+ruleIssueNote('cardPointOverrides')+'</div>';
+      '<p>Points for capturing this card. Negative points and zero are allowed. Its play value stays in Card values.</p>'+ruleIssueNote('cardPointOverrides')+renderCardPicker(card,'point')+'</div>';
   }
   function targetSetting(){
     const targets=[...new Set([11,16,21,31,41,50,51,61,62,100,101,121,draft.winningScore,...Object.values(E.PRESETS).map(preset=>preset.winningScore)].filter(Number.isFinite))].sort((a,b)=>a-b);
@@ -3820,20 +3820,38 @@
       rulesPanel('troubleshooting','Troubleshooting','Temporary tools for checking game behavior',renderCpuPlaytestOptions())+
       '</div>';
   }
-  function rulesFooter(){
+  const ISSUE_FIELD_NAMES={playerCount:'Number of players',teamMode:'Teams',deckPreset:'Deck presets',deckCounts:'Customize deck',openingSequence:'Opening sequence',replenishment:'Hand replenishment',faceMode:'Face cards',aceMode:'Ace values',scoreMode:'Scoring system',matchLengthMode:'Match length',matchLengthCount:'Number of deals',cardValueOverrides:'Individual card values',cardPointOverrides:'Scoring card',rankCapturePolicy:'Rank-only matches per capture',independentBuilds:'Independent builds per player',buildObligation:'Keep a capturing card',builds:'Allow building',winningScore:'Winning score'};
+  function ruleFieldName(field){return ISSUE_FIELD_NAMES[field]||EXTRA_RULE_OPTIONS.find(option=>option.key===field)?.label||SETTING_INFO[field]?.[0]||field.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase());}
+  function issueTargets(issue){
+    const fields=new Set(issue.keys.flatMap(key=>RULE_FIELD_ALIASES[key]||[key]));
+    const legacy=openingSteps().some(step=>step.kind==='legacy');
+    const stepError=fields.has('openingSequence')?openingPreview().results.find(result=>result.error&&issue.message.includes(result.error)):null;
+    const targets=[];
+    for(const [area,title] of RULE_TABS){
+      for(let field of RULE_TAB_FIELDS[area]||[]){
+        if(!fields.has(field))continue;
+        if(area==='deal'&&!legacy&&['initialTableSize','dealMode','handSize','remainderMode','initialTableRule','openingCapture'].includes(field))field='openingSequence';
+        if(field==='cardValueOverrides'&&!draft.customizeCardValues)field='customizeCardValues';
+        if(field==='cardPointOverrides'&&!draft.customizeCardPoints)field='customizeCardPoints';
+        if(!targets.some(t=>t.area===area&&t.field===field))targets.push({area,title,field,step:field==='openingSequence'&&stepError?String(stepError.id):''});
+      }
+    }
+    if(fields.has('preset')||!targets.length)targets.push({area:'preset',title:'Choose Preset',field:'preset',step:''});
+    return targets;
+  }
+  function rulesFooter(showActions=!newGameStage||newGameStage==='customize'){
     const validation=rulesValidation||refreshRulesValidation();
     const issues=validation.issues;
     const count=validation.errors.length+validation.unavailable.length;
     const status=count?count+' blocking '+(count===1?'issue':'issues'):validation.warnings.length?validation.warnings.length+' '+(validation.warnings.length===1?'warning':'warnings'):'No known conflicts';
     const detail=issues.length&&rulesIssuesOpen?'<div class="rules-issues" id="rules-issues">'+issues.map(issue=>{
-      const areas=RULE_TABS.filter(([key])=>(rulesTabIssues.get(key)||[]).includes(issue));
-      const controls=areas.length?areas.map(([key,title])=>'<button type="button" data-action="rules-jump" data-value="'+key+'">'+escapeHtml(title)+'</button>').join(''):'<button type="button" data-action="rules-jump" data-value="preset">Game variation</button>';
+      const controls=issueTargets(issue).map(target=>'<button type="button" data-action="rules-jump" data-value="'+target.area+'" data-key="'+target.field+'"'+(target.step?' data-step="'+escapeHtml(target.step)+'"':'')+'>'+escapeHtml(target.area==='preset'?'Choose Preset':ruleFieldName(target.field))+'<small>'+escapeHtml(target.title)+'</small></button>').join('');
       return '<div class="rules-issue"><span class="rule-'+(issue.severity==='warning'?'warning':'error')+'">'+escapeHtml((issue.severity==='unavailable'?'Not available: ':'')+issue.message)+'</span><div class="rules-issue-links">'+controls+'</div></div>';
     }).join('')+(validation.unavailable.length?'<button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button>':'')+'</div>':'';
     return '<div class="rules-footer">'+(dealFailure?'<p class="deal-failure" role="alert">'+escapeHtml(dealFailure)+'</p>':'')+'<div class="rules-status-line '+(count?'status-blocked':issues.length?'status-warning':'status-ready')+'" role="status">'+
       (issues.length?'<button class="rules-status-button" type="button" data-action="rules-issues" aria-expanded="'+rulesIssuesOpen+'"'+(rulesIssuesOpen?' aria-controls="rules-issues"':'')+'><span aria-hidden="true">'+(count?'!':'⚠')+'</span> '+status+' <span aria-hidden="true">'+(rulesIssuesOpen?'▴':'▾')+'</span></button>':'<span><span aria-hidden="true">✓</span> '+status+'</span>')+
-      '</div>'+detail+(settingsOrigin==='game'?'<p class="rules-replace-note">Starting a game replaces the current match.</p>':'')+
-      '<div class="dialog-actions"><button type="button" data-action="close" class="action-btn">Cancel</button><button type="button" data-action="apply-settings" class="action-btn primary" '+(validation.playable?'':'disabled')+'>Start Game</button></div></div>';
+      '</div>'+detail+(showActions&&settingsOrigin==='game'?'<p class="rules-replace-note">Starting a game replaces the current match.</p>':'')+
+      (showActions?'<div class="dialog-actions"><button type="button" data-action="close" class="action-btn">Cancel</button><button type="button" data-action="apply-settings" class="action-btn primary" '+(validation.playable?'':'disabled')+'>Start Game</button></div>':'')+'</div>';
   }
   function renderCpuPlaytestOptions(){
     const options=typeof prefs!=='undefined'?prefs.cpuPlaytest||{}:{};
@@ -3857,12 +3875,16 @@
     }else if(stage==='customize'){
       content='<div class="new-game-menu">'+NEW_GAME_CATEGORIES.map(([key,label])=>newGameMenuRow('new-game-category',label,key,key==='preset'?(presetPickerEntries().find(p=>p.id===draftPreset)?.label||'Custom rules'):'')).join('')+'</div>';
     }else if(stage==='preset'){
-      content=renderPresetPicker()+'<button type="button" class="rules-reset new-game-reset" data-action="reset-rules">Reset to Classic</button>';
+      content=renderPresetPicker();
     }else if(category){
       content=renderAllRules();
     }
+    if(!choice){
+      const reset='<button type="button" class="rules-reset new-game-reset" data-action="reset-defaults" data-value="'+(stage==='customize'?'all':stage==='preset'?'preset':rulesSection)+'" '+(category&&draft.presetBlocker?'disabled':'')+'>Reset to default</button>';
+      content=stage==='customize'?content+reset:reset+content;
+    }
     return '<div class="dialog-head rules-header"><div>'+back+'<h2 id="setup-dialog-title" tabindex="-1">'+escapeHtml(title)+'</h2></div><button type="button" data-action="close" class="icon-close" aria-label="Close game setup">×</button></div>'+
-      '<div class="dialog-content variations-content unified-setup rules-content new-game-content">'+content+'</div>'+(choice?'':rulesFooter());
+      '<div class="dialog-content variations-content unified-setup rules-content new-game-content">'+content+'</div>'+(choice?'':rulesFooter(stage==='customize'));
   }
   function renderSettings(){
     if(!draft)draft=E.normalizeRules(game.rules);
@@ -4263,7 +4285,7 @@
     newGameStage=stage;
     deckEditorCounts=null;dealFailure='';
     closePresetPicker();presetFilters=[];openingEditorId=null;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};
-    variationsScrollTop = 0; detailSetting = ''; settingsOrigin = origin; rulesSection=''; rulesIssuesOpen=false; labResult=null; difficultyInfoOpen=false; valueCardKey='S1';valuePickerOpen=false;deckChecklistScroll=0;
+    variationsScrollTop = 0; detailSetting = ''; settingsOrigin = origin; rulesSection=''; rulesIssuesOpen=false; labResult=null; difficultyInfoOpen=false; valueCardKey='S1';pointCardKey='S1';valuePickerOpen=false;pointPickerOpen=false;deckChecklistScroll=0;
     savedVariantSource=null;clearVariantEditor();
     const difficulty = game.rules.difficulty || 'thoughtful';
     // The persisted match is the last game actually started. Browsing or
@@ -4291,13 +4313,14 @@
       draft=rulesForPresetEntry(draftPreset,{difficulty});draft.presetEntryId=draftPreset;
     }
     customDraft = draftPreset === 'custom' ? cloneVariantRules(draft) : customRules ? cloneVariantRules(customRules) : null;
+    resetPresetId=draftPreset==='custom'?'classic':draftPreset;customResetPresetId='classic';
     rulesTabScroll=new Map();matchLengthChoices={deals:draft.matchDeals||1,rounds:draft.dealsPerPlayer||1};nonBiddingDeal=draft.dealMode==='bid'?'batch':draft.dealMode;
     modal = 'settings'; render('overlay');
     if(app.ownerDocument)syncSetupFocus(true);
   }
   function navigateNewGame(stage,key=''){
     if(modal!=='settings'||!newGameStage)return;
-    closePresetPicker();detailSetting='';rulesIssuesOpen=false;openingDealPopupId=null;
+    closePresetPicker();detailSetting='';rulesIssuesOpen=false;openingDealPopupId=null;valuePickerOpen=false;pointPickerOpen=false;
     if(stage==='category')rulesSection=key;
     newGameStage=stage;render('overlay');
     const area=app.querySelector('.variations-content');if(area)area.scrollTop=0;
@@ -4319,19 +4342,48 @@
     closePresetPicker();openingEditorId=null;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};dealFailure='';
     if (key === draftPreset&&(!entry||draft.playerCount===entry.players[0])) {render('overlay');return;}
     savedVariantSource=saved?.id||null;clearVariantEditor();
-    labResult=null; rulesIssuesOpen=false;valuePickerOpen=false;deckChecklistScroll=0;deckEditorCounts=null;
+    labResult=null; rulesIssuesOpen=false;valuePickerOpen=false;pointPickerOpen=false;deckChecklistScroll=0;deckEditorCounts=null;
     const difficulty = draft.difficulty;
-    if (draftPreset === 'custom') customDraft = cloneVariantRules(draft);
+    if (draftPreset === 'custom') {customDraft = cloneVariantRules(draft);customResetPresetId=resetPresetId;}
     if (key === 'custom') {
+      resetPresetId=customDraft?customResetPresetId:resetPresetId;
       // Restore custom edits, or inherit the previewed preset on first use.
       draft = {...cloneVariantRules(customDraft || (draft.presetBlocker?E.rulesFor('classic'):draft)),name:'Custom Fishing',difficulty,presetBlocker:''};delete draft.savedVariantId;delete draft.presetEntryId;
     } else if(saved) {
-      draft=copySavedRules(saved);
+      resetPresetId=key;draft=copySavedRules(saved);
     } else {
-      draft = rulesForPresetEntry(key,{difficulty});draft.presetEntryId=key;
+      resetPresetId=key;draft = rulesForPresetEntry(key,{difficulty});draft.presetEntryId=key;
     }
     draft=E.normalizeRules(draft);if(!saved)draft.difficulty=difficulty;fitBuildBounds();draftPreset = key;
     matchLengthChoices={deals:draft.matchDeals||1,rounds:draft.dealsPerPlayer||1};nonBiddingDeal=draft.dealMode==='bid'?'batch':draft.dealMode;
+    render('overlay');
+  }
+  function resetDefaults(category='all'){
+    if(!draft)return;
+    const all=category==='all'||category==='preset';
+    if(!all&&!RULE_TAB_FIELDS[category]||!all&&draft.presetBlocker)return;
+    const saved=savedVariant(resetPresetId),entry=builtinPresetEntry(resetPresetId);
+    const baseEntry=entry?.status==='playable'?entry:builtinPresetEntry('classic');
+    const baseline=saved?copySavedRules(saved):E.rulesFor(baseEntry.baseId,{...baseEntry.overrides,playerCount:all||category==='players'?baseEntry.players[0]:draft.playerCount});
+    if(all){
+      draft=E.normalizeRules(cloneVariantRules(baseline));draftPreset=saved?saved.id:baseEntry.id;
+      if(!saved)draft.presetEntryId=baseEntry.id;
+      resetPresetId=draftPreset;customDraft=null;customResetPresetId=resetPresetId;
+      savedVariantSource=saved?.id||null;clearVariantEditor();closePresetPicker();
+    }else{
+      const fields=new Set(RULE_TAB_FIELDS[category]);
+      const keys=new Set([...fields].filter(key=>Object.hasOwn(E.DEFAULT_RULES,key)));
+      for(const [key,aliases] of Object.entries(RULE_FIELD_ALIASES))if(Object.hasOwn(E.DEFAULT_RULES,key)&&key!=='presetBlocker'&&aliases.some(alias=>fields.has(alias)))keys.add(key);
+      if(category==='deal')keys.add('removeCourtsOnDeal');
+      if(category==='score')keys.add('scoreProfile');
+      const previousCount=draft.playerCount;
+      for(const key of keys)draft[key]=cloneVariantRules(baseline[key]);
+      if(category==='players'&&draft.playerCount!==previousCount||category==='deal'&&saved&&baseline.playerCount!==draft.playerCount)resetOpeningAssignmentsForPlayerCount();
+      draft=E.normalizeRules(draft);markCustomDraft();
+    }
+    openingEditorId=null;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};
+    deckEditorCounts=null;rulesIssuesOpen=false;labResult=null;dealFailure='';detailSetting='';valuePickerOpen=false;pointPickerOpen=false;
+    valueCardKey='S1';pointCardKey='S1';matchLengthChoices={deals:draft.matchDeals||1,rounds:draft.dealsPerPlayer||1};nonBiddingDeal=draft.dealMode==='bid'?'batch':draft.dealMode;
     render('overlay');
   }
   function commitDraftEdit(inPlace=false){
@@ -4349,7 +4401,7 @@
     if(!draft||draft.presetBlocker)return;
     draft.deckCounts=Object.fromEntries(E.allCards(draft).map(card=>[card.id,counts[card.id]||0]));
     draft.deckMode='custom';draft.deckCards=Object.keys(draft.deckCounts).filter(id=>draft.deckCounts[id]>0);
-    fitHandSize();valuePickerOpen=false;commitDraftEdit();
+    fitHandSize();valuePickerOpen=false;pointPickerOpen=false;commitDraftEdit();
   }
   function openDeckCustomizer(){
     if(!draft||draft.presetBlocker)return;
@@ -4475,7 +4527,7 @@
     if(prop==='deckMode'){
       if(!['40','52','54','custom'].includes(value)||draft.deckMode===value)return;
       if(value==='custom'&&!Array.isArray(draft.deckCards))draft.deckCards=[...new Set(E.makeDeck(draft).map(c=>c.baseId||c.id))];
-      draft.deckCounts=null;draft.deckMode=value;fitHandSize();valuePickerOpen=false;commitDraftEdit();return;
+      draft.deckCounts=null;draft.deckMode=value;fitHandSize();valuePickerOpen=false;pointPickerOpen=false;commitDraftEdit();return;
     }
     if(prop==='deckSize'){
       // Legacy compatibility for programmatic callers of the old editor.
@@ -4484,7 +4536,7 @@
     if(prop==='customizeCardPoints'){
       if(!!draft.customizeCardPoints===!!value)return;
       if(value&&!draft.cardPointOverrides)draft.cardPointOverrides=E.initialCardPoints(draft);
-      draft.customizeCardPoints=!!value;commitDraftEdit();return;
+      draft.customizeCardPoints=!!value;pointPickerOpen=false;commitDraftEdit();return;
     }
     if(prop==='customizeCardValues'){
       if(!!draft.customizeCardValues===!!value)return;
@@ -4622,6 +4674,28 @@
       variationsScrollTop=nextArea.scrollTop;
     }
     app.querySelector('#rules-tab-'+key)?.focus({preventScroll:true});
+  }
+  function jumpToRule(area,field,step=''){
+    if(area==='preset'){
+      if(newGameStage)navigateNewGame('preset');
+      else {rulesIssuesOpen=false;detailSetting='';render('overlay');}
+    }else{
+      if(step)openingEditorId=step;
+      selectRulesTab(area,true);
+    }
+    const panel=app.querySelector('.variations-content');
+    if(!panel)return;
+    const section=area==='preset'?panel:panel.querySelector('#rules-area-'+area);
+    let row=step&&area==='deal'?[...(section?.querySelectorAll('[id]')||[])].find(el=>el.id==='opening-step-'+step):null;
+    row=row||section?.querySelector('[data-rule-key="'+field+'"]')||section?.querySelector('.has-rule-conflict[data-rule-key]')||section;
+    if(!row)return;
+    for(let node=row;node&&node!==panel;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;
+    if(field==='replenishment'){const disclosure=row.querySelector('details');if(disclosure)disclosure.open=true;}
+    const control=row.querySelector('input:not([type="hidden"]),select')||row.querySelector('button:not(.rules-info),summary')||row;
+    if(control.disabled||control===row)row.tabIndex=-1;
+    row.scrollIntoView?.({block:'center',behavior:'auto'});
+    (control.disabled?row:control).focus?.({preventScroll:true});
+    variationsScrollTop=panel.scrollTop;
   }
   function finishHandSizeText(target){
     if(!draft||draft.dealMode==='full'||handMaximum()<1)return;
@@ -4838,6 +4912,8 @@
     if(modal==='settings'&&(action==='deck-all'||action==='deck-none'))return updateDeckCards(action==='deck-all'?E.allCards(draft).map(c=>c.id):[]);
     if(modal==='settings'&&action==='toggle-value-picker'){if(draft.customizeCardValues&&E.makeDeck(draft).length){valuePickerOpen=!valuePickerOpen;render('overlay');}return;}
     if(modal==='settings'&&action==='value-card'){if(draft.customizeCardValues&&E.makeDeck(draft).some(c=>E.cardKey(c)===node.dataset.value)){valueCardKey=node.dataset.value;valuePickerOpen=false;render('overlay');}return;}
+    if(modal==='settings'&&action==='toggle-point-picker'){if(draft.customizeCardPoints&&E.makeDeck(draft).length){pointPickerOpen=!pointPickerOpen;render('overlay');}return;}
+    if(modal==='settings'&&action==='point-card'){if(draft.customizeCardPoints&&E.makeDeck(draft).some(c=>E.cardKey(c)===node.dataset.value)){pointCardKey=node.dataset.value;pointPickerOpen=false;render('overlay');}return;}
     if(action==='use-partial-preset'&&modal==='settings'){
       const p=builtinPresetEntry(draftPreset);
       if(!p?.partial||!draft.presetBlocker)return;
@@ -4847,19 +4923,13 @@
     if(action==='rules-tab'&&modal==='settings')return selectRulesTab(node.dataset.value);
     if(action==='menu-tab'&&modal==='menu')return selectMenuTab(node.dataset.value);
     if(action==='rules-issues'&&modal==='settings'){rulesIssuesOpen=!rulesIssuesOpen;render('overlay');return;}
-    if(action==='rules-jump'&&modal==='settings'){
-      if(node.dataset.value!=='preset')return selectRulesTab(node.dataset.value,true);
-      if(newGameStage)return navigateNewGame('preset');
-      rulesIssuesOpen=false;detailSetting='';render('overlay');
-      const area=app.querySelector('.variations-content');if(area)area.scrollTop=0;
-      app.querySelector('#preset-search')?.focus({preventScroll:true});
-      return;
-    }
+    if(action==='rules-jump'&&modal==='settings')return jumpToRule(node.dataset.value,node.dataset.key||'preset',node.dataset.step||'');
+    if(action==='reset-defaults'&&modal==='settings')return resetDefaults(node.dataset.value);
     if(action==='reset-rules'&&modal==='settings'){
       if(draftPreset==='custom')customDraft=cloneVariantRules(draft);
       savedVariantSource=null;clearVariantEditor();
       closePresetPicker();openingEditorId=null;visualDealView={id:null,group:null,deck:false,slot:null};
-      draft=rulesForPresetEntry('classic',{difficulty:draft.difficulty});draftPreset='classic';draft.presetEntryId='classic';rulesIssuesOpen=false;labResult=null;detailSetting='';valuePickerOpen=false;valueCardKey='S1';deckChecklistScroll=0;render('overlay');return;
+      draft=rulesForPresetEntry('classic',{difficulty:draft.difficulty});draftPreset='classic';resetPresetId='classic';draft.presetEntryId='classic';rulesIssuesOpen=false;labResult=null;detailSetting='';valuePickerOpen=false;valueCardKey='S1';deckChecklistScroll=0;render('overlay');return;
     }
     if (action === 'run-rules-lab' && modal === 'settings'){
       if(!E.validateRules(effectiveDraftRules()).playable)return;
@@ -4899,6 +4969,7 @@
     if (action === 'next-hand') return nextHand();
     if (action === 'undo') return undo();
     if (action === 'apply-settings' && modal === 'settings') {
+      if(typeof newGameStage!=='undefined'&&newGameStage&&newGameStage!=='customize')return;
       const saved=savedVariant(draftPreset);
       const entry=builtinPresetEntry(draftPreset,draft.playerCount);
       const nextRules={...effectiveDraftRules(),name:saved?saved.name:draftPreset==='custom'?'Custom Fishing':entry?.name||draft.name};

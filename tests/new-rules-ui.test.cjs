@@ -7,10 +7,10 @@ function setupUI(){
   const markup=section('  const SETTING_INFO = {','  function renderMenu()');
   const state=section('  function openSettings(',"  app.addEventListener('change'");
   return new Function('E',`let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;
-    let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;
+    let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String,isRed=c=>c.suit==='H'||c.suit==='D'||c.jokerColor==='red';
     ${markup}${state}
     return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,effective:effectiveDraftRules,rules:()=>draft,
-      point:updateCardPoints,pointCard:key=>pointCardKey=key,info:key=>detailSetting=key};`)(E);
+      point:updateCardPoints,pointCard:key=>pointCardKey=key,openPickers:()=>{pointPickerOpen=true;valuePickerOpen=true;},info:key=>detailSetting=key};`)(E);
 }
 test('Complete new profiles are selectable with their actual scoring and capture options',()=>{
   const h=setupUI();h.open('newgame');
@@ -108,4 +108,21 @@ test('Losing incorrect claims are reachable only when the explicit penalty optio
  assert.equal(E.validateAction(game,{kind:'claim',playerIndex:0}).ok,true);
  game.rules.claimFailure='reject';assert.doesNotMatch(ui.controls(false),/data-action="claim"/);
  game.rules.claimFailure='lose';ui.animate(true);assert.doesNotMatch(ui.controls(false),/data-action="claim"/);
+});
+
+test('Scoring-card and play-value customization share the same deck grid',()=>{
+  const h=setupUI();h.open('newgame');h.set('customizeCardValues',true);h.set('customizeCardPoints',true);h.openPickers();
+  const html=h.html();
+  const keys=kind=>[...html.matchAll(new RegExp('data-action="'+kind+'-card" data-value="([^"]+)"','g'))].map(m=>m[1]);
+  assert.equal(keys('point').length,58);
+  assert.deepEqual(keys('point'),keys('value'));
+  assert.match(html,/id="point-card-options"/);
+  assert.match(html,/data-action="point-card" data-value="D10"[^>]*>/);
+  assert.match(html,/data-action="point-card" data-value="X1"[^>]*disabled/);
+  h.pointCard('D10');h.point(7);assert.equal(E.cardPoints(card('D10'),h.effective()),7);
+});
+test('Tuxedo explains its heart-and-diamond claim without implying yellow cards exist',()=>{
+  const option=E.PROFILE_RULE_OPTIONS.find(o=>o.key==='orangeClaims');
+  assert.match(option.label,/Heart-and-diamond/);assert.match(option.description,/one heart and one diamond/);
+  assert.doesNotMatch(option.description,/yellow|orange/i);
 });

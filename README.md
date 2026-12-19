@@ -6,11 +6,13 @@ A single-player browser card game based on classic **Cassino**, designed as the 
 
 Once GitHub Pages is enabled, open **https://nickjt2016.github.io/cassino-lab/** on Android, desktop, or another modern browser. This is a hosted browser app: updates to `index.html` will be published at the same URL.
 
-Current release: **v0.13.4**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
+Current release: **v0.13.5**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
 
-## v0.13.5 — unreleased opening-allocation reset
+## v0.13.5 — opening and customization improvements
 
 Changing the player count clears individualized opening card counts, visibility overrides, chosen seats and specific-card assignments. Each existing deal returns to its count-independent distribution recipe (including a new calculation for stock splits). Older saved visual layouts fall back to the underlying opening defaults. The opening sequence structure, separate card requirements, replenishment and unrelated rules are preserved. The player-count control warns when customized opening assignments will be reset.
+
+Each New Game customization category has a Reset to default action for its own settings, and the hub can reset the entire draft. Defaults come from the selected preset (Classic Cassino for a custom draft without a preset baseline). Only the customization hub has Cancel and Start Game; category pages retain validation status. Conflict links identify the particular rule or opening step, open its category, and scroll to it. Scoring-card selection uses the same suit/rank grid as the card-value picker. The Tuxedo capture claim is described directly as a heart-and-diamond bonus rather than referring to yellow cards; descriptive mechanic labels use English while historical game names remain recognizable.
 
 ## v0.13.4 — spacious opening deal editor
 

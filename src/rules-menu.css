@@ -946,3 +946,18 @@
 .opening-deal-popup-content .visual-deal-map { flex: 1 0 auto; }
 .opening-deal-popup .rules-header, .opening-deal-popup .rules-footer { flex-shrink: 0; }
 .opening-deal-popup .dialog-actions .action-btn { width: 100%; }
+
+/* Category reset actions are reachable even above a long rules list. */
+.rules-content .new-game-reset {
+  display: block; min-height: 44px; width: 100%; padding: 10px 12px;
+  margin: 0 0 12px; border: 1px solid var(--rules-border); border-radius: 9px;
+  background: var(--rules-control); color: var(--rules-green); text-align: center;
+  font-size: .875rem; font-weight: 650;
+}
+.rules-content .new-game-menu + .new-game-reset { margin: 14px 0 0; }
+.dialog:has(.rules-content) .rules-issue { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
+.dialog:has(.rules-content) .rules-issue-links { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; width: 100%; }
+.dialog:has(.rules-content) .rules-issue-links button { display: flex; flex-direction: column; align-items: flex-start; text-align: left; flex: 1 1 125px; min-width: 0; overflow-wrap: anywhere; }
+.dialog:has(.rules-content) .rules-issue-links button small { font-size: .6875rem; font-weight: 500; color: var(--rules-muted); }
+.rules-content .card-point-editor .value-picker-scroll { grid-column: 1 / -1; min-width: 0; }
+.rules-content .card-point-editor .value-picker-button { width: 100%; }

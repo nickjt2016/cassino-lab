@@ -2893,6 +2893,21 @@ html,body,#app{background:#005d0b;color:#fff}
 .opening-deal-popup .rules-header, .opening-deal-popup .rules-footer { flex-shrink: 0; }
 .opening-deal-popup .dialog-actions .action-btn { width: 100%; }
 
+/* Category reset actions are reachable even above a long rules list. */
+.rules-content .new-game-reset {
+  display: block; min-height: 44px; width: 100%; padding: 10px 12px;
+  margin: 0 0 12px; border: 1px solid var(--rules-border); border-radius: 9px;
+  background: var(--rules-control); color: var(--rules-green); text-align: center;
+  font-size: .875rem; font-weight: 650;
+}
+.rules-content .new-game-menu + .new-game-reset { margin: 14px 0 0; }
+.dialog:has(.rules-content) .rules-issue { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
+.dialog:has(.rules-content) .rules-issue-links { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; width: 100%; }
+.dialog:has(.rules-content) .rules-issue-links button { display: flex; flex-direction: column; align-items: flex-start; text-align: left; flex: 1 1 125px; min-width: 0; overflow-wrap: anywhere; }
+.dialog:has(.rules-content) .rules-issue-links button small { font-size: .6875rem; font-weight: 500; color: var(--rules-muted); }
+.rules-content .card-point-editor .value-picker-scroll { grid-column: 1 / -1; min-width: 0; }
+.rules-content .card-point-editor .value-picker-button { width: 100%; }
+
 </style></head><body><div id="app"></div>
 <script>/* Fishing Lab — dependency-free, deterministic rules engine.
    This file is shared by the browser and the Node.js test suite. */
@@ -2972,7 +2987,7 @@ html,body,#app{background:#005d0b;color:#fff}
     {key:'claimRule',label:'Announced victory',type:'select',options:[['none','End of deal'],['cassino','First correct target claim'],['hungarian','Hungarian target claim']],tab:'score',description:'A player may announce the target using captured points and majorities that cannot be overtaken.'},
     {key:'claimFailure',label:'Incorrect victory claim',type:'select',options:[['reject','Prevent the claim'],['lose','Claimant loses']],tab:'score',description:'Choose whether an incorrect announced win loses the game.'},
     {key:'profileOpening',label:'Special opening',type:'select',options:[['none','Ordinary deal'],['elewenjewe','Fixed diamond K Q J 9'],['chkobba','Chkobba keep or table'],['cirulla','Cirulla ace restriction'],['noJacks','Put opening jacks below stock'],['zandari','Opening jacks to cutter'],['callabra','Short Callabra deal']],tab:'deal',description:'Select a documented opening procedure and initial public information.'},
-    {key:'profileCapture',label:'Special capture pattern',type:'select',options:[['standard','Ordinary matching and sums'],['snitchems','Snitch’ems eights and tens'],['snitchemsPaired','Snitch’ems totals need a matching card'],['papillon','Papillon pairs and hannetons']],tab:'capture',description:'Use the named capture structure, including its special combinations.'},
+    {key:'profileCapture',label:'Special capture pattern',type:'select',options:[['standard','Ordinary matching and sums'],['snitchems','Snitch’ems eights and tens'],['snitchemsPaired','Snitch’ems totals need a matching card'],['papillon','Papillon pairs and three-card combinations']],tab:'capture',description:'Use the named capture structure, including its special combinations.'},
     {key:'distinctCaptureRanks',label:'Distinct ranks in a capture',type:'boolean',tab:'capture',description:'For a multi-card capture, table ranks must be different from each other and the played rank (Yorùbá rules).'},
     {key:'allMatchingFaces',label:'Capture multiple matching faces',type:'boolean',tab:'capture',description:'One rank-only face card may capture any number of equal face cards.'},
     {key:'captureFromAnyHand',label:'Capture if any hand card can',type:'boolean',tab:'capture',description:'Trailing is permitted only when no card in the current hand can legally capture.'},
@@ -2981,14 +2996,14 @@ html,body,#app{background:#005d0b;color:#fff}
     {key:'endgameRule',label:'Special endgame',type:'select',options:[['standard','Ordinary target'],['orderedCassino','Count Cassino categories in order'],['dominican','Dominican 18 / 19 / 20 restrictions'],['callabra','Callabra first majority']],tab:'score',description:'Apply the documented special victory condition.'},
     {key:'completeRankBonus',label:'Four sevens / sixes / aces',type:'number',min:0,max:20,tab:'score',description:'Award this many points for each complete set of four sevens, sixes, or aces.'},
     {key:'highSequenceMax',label:'High sequence cap',type:'select',options:[[null,'No cap'],[3,'Three cards'],[4,'Four cards'],[5,'Five cards'],[6,'Six cards'],[7,'Seven cards'],[8,'Eight cards'],[9,'Nine cards'],[10,'Ten cards'],[11,'Eleven cards'],[12,'Twelve cards'],[13,'Thirteen cards']],tab:'score',description:'Limit the high-suit sequence separately from the low sequence; Cirulla scores only K-Q-J.'},
-    {key:'declarationBank15',label:'Escoba en mano',type:'boolean',tab:'turn',description:'In Chorizo or Báciga, retire a whole three-card hand totalling 15 for one extra point.'},
-    {key:'protectedBuilds',label:'Esun protected piles',type:'boolean',tab:'build',description:'Create immutable protected piles. They must be captured alone, and their owner must keep a capturing card.'},
-    {key:'lockedRankBuilds',label:'Lock equal-rank builds',type:'boolean',tab:'build',description:'Equal-rank cards form a locked tripe at that rank, not their arithmetic sum; only more cards of that rank may be added.'},
+    {key:'declarationBank15',label:'Bank a three-card hand totaling 15',type:'boolean',tab:'turn',description:'In Chorizo or Báciga, retire a whole three-card hand totalling 15 for one extra point.'},
+    {key:'protectedBuilds',label:'Protected piles',type:'boolean',tab:'build',description:'Create immutable protected piles. They must be captured alone, and their owner must keep a capturing card.'},
+    {key:'lockedRankBuilds',label:'Lock equal-rank builds',type:'boolean',tab:'build',description:'Equal-rank cards form a locked equal-rank pile at that rank, not their arithmetic sum; only more cards of that rank may be added.'},
     {key:'haitianSetBonus',label:'Four kings / four aces',type:'boolean',tab:'score',description:'In Haitian Kazino, award 10 points for each complete set of kings or aces.'},
-    {key:'orangeClaims',label:'Tuxedo orange calls',type:'boolean',tab:'turn',description:'Capturing red and yellow table cards opens a claim window; an opponent can claim a missed orange.'},
+    {key:'orangeClaims',label:'Heart-and-diamond capture bonus',type:'boolean',tab:'turn',description:'Capturing at least one heart and one diamond from the table allows a 10-point claim. If the capturer passes, another player can claim it. An incorrect claim costs 10 points.'},
     {key:'profileEconomy',label:'Historical counter scoring',type:'select',options:[['none','Ordinary points'],['papillon','Papillon counters and pool']],tab:'score',description:'Track transfers and a shared pool as abstract game counters.'},
     {key:'dealsPerPlayer',label:'Deals per player',type:'number',min:0,max:10,tab:'score',description:'End after this many dealer circuits; zero uses the ordinary match length.'},
-    {key:'seepVariant',label:'Seep scoring tradition',type:'select',options:[['hundred','100-point Seep'],['thirty','30-point Seep']],tab:'score',description:'Thirty-point Seep changes point cards, sweep values, the opening floor and Satthi scoring.'}
+    {key:'seepVariant',label:'Seep scoring tradition',type:'select',options:[['hundred','100-point Seep'],['thirty','30-point Seep']],tab:'score',description:'Thirty-point Seep changes point cards, sweep values, the opening minimum and all-points bonus.'}
   ]);
   const PRESETS = Object.freeze({
   "classic": {
@@ -4106,7 +4121,7 @@ html,body,#app{background:#005d0b;color:#fff}
     "id": "haitian",
     "name": "Haitian Kazino (Lakou Jwèt, two players)",
     "group": "Small variations",
-    "note": "Lakou Jwèt’s published two-player solo rules: locked tripe builds, capture bands and a target of 160. Four-kings/four-aces bonuses are optional.",
+    "note": "Lakou Jwèt’s published two-player solo rules: locked equal-rank pile builds, capture bands and a target of 160. Four-kings/four-aces bonuses are optional.",
     "status": "playable",
     "partial": false
   },
@@ -4378,7 +4393,7 @@ html,body,#app{background:#005d0b;color:#fff}
     "id": "chorizo",
     "name": "Chorizo (Flores)",
     "group": "Major variations",
-    "note": "Flores tradition: cumulative hand declarations, total-15 captures, two of clubs worth four, numeral prime and shared partial ties. Optional Escoba en mano.",
+    "note": "Flores tradition: cumulative hand declarations, total-15 captures, two of clubs worth four, numeral prime and shared partial ties. Optional three-card hand total of 15 bonus.",
     "status": "playable",
     "partial": false
   },
@@ -4643,7 +4658,7 @@ html,body,#app{background:#005d0b;color:#fff}
     "id": "tuxedo",
     "name": "Tuxedo (Rook colours mapped to suits)",
     "group": "Historical research",
-    "note": "Pagat’s forty-card Tuxedo, with Rook colours mapped to suits. Orange calls use an explicit pass/claim window; final stock remainder is placed on the table.",
+    "note": "Pagat’s forty-card Tuxedo, with Rook colors mapped to suits. Heart-and-diamond capture bonuses use an explicit pass/claim window; final stock remainder is placed on the table.",
     "status": "playable",
     "partial": false
   },
@@ -4952,8 +4967,8 @@ html,body,#app{background:#005d0b;color:#fff}
     {key:'stackBonus',label:'Single-card pile bonus',type:'select',options:[['none','Off'],['pisti','Pişti: 10 / double-jack 20; no opening or final bonus'],['xeri','Xeri: 10 / double-jack 20']],tab:'score',description:'A matching capture of a single exposed card earns the bonus.'},
     {key:'specialCaptureCards',label:'Special rank-capture cards',type:'select',options:[['none','Off'],['shllaat','Shlla’at aces and jokers']],tab:'capture',description:'Jokers choose a rank; aces cannot take joker-protected sets.'},
     {key:'sequenceWrap',label:'Sequences continue from king to ace',type:'boolean',tab:'capture',description:'Use the ranks present in the chosen deck, skipping removed ranks.'},
-    {key:'sequenceResponse',label:'Counter-capture responses',type:'select',options:[['none','Off'],['ronda','Ronda: 1 / 5 / 10'],['porrazo','Porrazo / counter / San Benito'],['cau','Cau / recau / contracau with card payments']],tab:'turn',description:'The next player may counter a match of the previous trailed card.'},
-    {key:'familyCalls',label:'Game-specific play protocol',type:'select',options:[['none','Off'],['mitaines','Mitaines calls and obligations'],['hockey','Hockey breakaways and goals'],['money','Money banks and purchases'],['laugh','Laugh and Lie Down elimination'],['ronda','Ronda declarations'],['cuarenta','Cuarenta declarations and live scores'],['porrazo','Porrazo declarations and tendido']],tab:'turn',description:'Enables the named protocol and its visible decisions.'}
+    {key:'sequenceResponse',label:'Counter-capture responses',type:'select',options:[['none','Off'],['ronda','Ronda: 1 / 5 / 10'],['porrazo','Porrazo: initial match and two counters'],['cau','Cau: initial match and two counters with card payments']],tab:'turn',description:'The next player may counter a match of the previous trailed card.'},
+    {key:'familyCalls',label:'Game-specific play protocol',type:'select',options:[['none','Off'],['mitaines','Mitaines calls and obligations'],['hockey','Hockey breakaways and goals'],['money','Money banks and purchases'],['laugh','Laugh and Lie Down elimination'],['ronda','Ronda declarations'],['cuarenta','Cuarenta declarations and live scores'],['porrazo','Porrazo declarations and final stock layout']],tab:'turn',description:'Enables the named protocol and its visible decisions.'}
   ];
   const CAPTURE_SCORE_PROFILES=['countCards','pisti','xeri','chineseTen','redFrog','mainMerah','shllaat','gharat','bellaDonnaThief','mitaines','hockey','money','laugh','ronda','cuarenta','porrazo','cau'];
   const captureFamilyEnabled=r=>r.tableMode==='stack'||['pairTen','sequence'].includes(r.capturePattern)||['whole','rankRuns','topGroup','sequence'].includes(r.capturePileRule)||!!r.stockTurn||!!r.drawBeforePlay||!!r.repeatAfterCapture||r.specialCaptureCards==='shllaat'||!!r.familyCalls&&r.familyCalls!=='none'||!!r.sequenceResponse&&r.sequenceResponse!=='none'||!!r.stackJackCapture||!!r.stackBonus&&r.stackBonus!=='none'||['pisti','xeri','chineseTen','mainMerah','shllaat','gharat','ronda','distinct'].includes(r.initialTableRule);
@@ -5387,7 +5402,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if(f.stage==='rondaReview')return {title:'Winning declaration',message:'Accept the announced winning points or challenge before they are awarded. An incorrect challenge loses the game.',handSelectable:false,tableSelectable:false};
     if(f.stage==='laughForeplay')return {title:'Opening pair claims',message:'Bank eligible prials or four of a kind, then finish checking your hand.',handSelectable:false,tableSelectable:false};
     if(f.stage==='declarations')return {title:'Declarations',message:'Make a declaration before playing this batch.',handSelectable:false,tableSelectable:false};
-    if(f.stage==='tendido')return {title:'Tendido',message:'The final four stock cards are laid out and scored before play.',handSelectable:false,tableSelectable:false};
+    if(f.stage==='tendido')return {title:'Final stock layout',message:'The final four stock cards are laid out and scored before play.',handSelectable:false,tableSelectable:false};
     if(f.call)return {details:[{label:'Called rank',value:String({1:'A',11:'J',12:'Q',13:'K'}[f.call.rank]||f.call.rank)},{label:'Still required',value:String(f.call.remaining)}],title:'Called '+({2:'mitten',3:'glove',4:'sock'}[f.call.size]),message:state.players[f.call.owner].name+' must complete the call unless it is stolen.',handSelectable:true,tableSelectable:false};
     if(state.rules.familyCalls==='money')return {details:[...state.players.map((p,i)=>({label:p.name+' · bank',value:(f.banks?.[i]||[]).map(c=>cardName(c)+' = '+moneyValue(c)).join(', ')||'Empty'})),{label:'Floor money',value:(f.floorBank||[]).map(c=>cardName(c)+' = '+moneyValue(c)).join(', ')||'None'},{label:'Hidden play stacks',value:state.players.map(p=>p.name+': '+p.hand.length).join(' · ')}],title:'Money',message:'Turn over the top card of the face-down stack. Cards may also be bought before playing.',handHidden:true,handSelectable:false,tableSelectable:false};
     if(state.rules.familyCalls==='hockey')return {title:f.breakaway!=null?'Breakaway: '+state.players[f.breakaway].name:'Hockey',message:'Match on your next play to score; a jack creates a breakaway.',handSelectable:true,tableSelectable:false};
@@ -5954,7 +5969,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if(r.pluck&&(r.dealMode!=='batch'||r.multiHandCapture))issue('error','Plucking uses batch hands with one normal hand card per turn.',['pluck','dealMode','multiHandCapture']);
     if(r.handDeclaration!=='none'&&(r.builds||r.openingSequence==null&&!['cirullone'].includes(r.handDeclaration)&&r.handSize!==3))issue('error','Hand declarations require three-card hands (or nine-card Cirullone) and building off.',['handDeclaration','handSize','builds']);
     if(r.handDeclaration==='cirullone'&&(r.playerCount!==4||r.openingSequence==null&&(r.handSize!==9||r.dealMode!=='full')))issue('error','Cirullone declarations require four players with nine cards dealt in full.',['handDeclaration','handSize','playerCount','dealMode']);
-    if(r.declarationBank15&&!['chorizo','baciga'].includes(r.handDeclaration))issue('error','Escoba en mano requires Chorizo or Báciga declarations.',['declarationBank15','handDeclaration']);
+    if(r.declarationBank15&&!['chorizo','baciga'].includes(r.handDeclaration))issue('error','Banking a three-card hand totaling 15 requires Chorizo or Báciga declarations.',['declarationBank15','handDeclaration']);
     if(r.openingSequence==null&&r.profileOpening==='elewenjewe'&&(!['D13','D12','D11','D9'].every(id=>deck.some(c=>c.id===id))||r.initialTableSize!==4))issue('error','The fixed diamond opening needs K, Q, J and 9 of diamonds and four table cards.',['profileOpening','initialTableSize',...deckKeys]);
     if(r.profileOpening==='chkobba'&&(r.initialTableSize!==4||r.handSize!==3||r.dealMode!=='batch'))issue('error','Chkobba opening needs four table cards and three-card batch hands.',['profileOpening','initialTableSize','handSize','dealMode']);
     if(r.openingSequence==null&&r.profileOpening==='cirulla'&&(r.initialTableSize!==4||deck.filter(c=>c.rank!==1).length<4))issue('error','Cirulla needs a four-card table with fewer than two aces.',['profileOpening','initialTableSize',...deckKeys]);
@@ -5974,12 +5989,12 @@ html,body,#app{background:#005d0b;color:#fff}
     if(r.sweepValue!=='fixed'&&r.sweepCancel)issue('error','Variable sweep-point awards cannot use count-based sweep cancellation.',['sweepValue','sweepCancel']);
     if(r.sweepValue==='sum'&&(r.captureRule!=='match'||r.profileCapture!=='standard'||!['none','jackSweep'].includes(r.cardPowers)))issue('error','Summed-value sweeps require ordinary additive matching, optionally with the Tablanette jack power.',['sweepValue','captureRule','profileCapture','cardPowers']);
     if(r.endgameRule==='callabra'&&(r.profileOpening!=='callabra'||![2,3].includes(r.playerCount)))issue('error','Callabra endgame needs its short opening and two or three players.',['endgameRule','profileOpening','playerCount']);
-    if(r.orangeClaims&&(r.builds&&r.protectedBuilds||r.profileEconomy!=='none'))issue('error','Orange claims cannot be combined with historical counter economies or protected piles.',['orangeClaims','protectedBuilds','profileEconomy']);
+    if(r.orangeClaims&&(r.builds&&r.protectedBuilds||r.profileEconomy!=='none'))issue('error','Heart-and-diamond claims cannot be combined with historical counter economies or protected piles.',['orangeClaims','protectedBuilds','profileEconomy']);
     if(r.profileEconomy==='papillon'&&(r.profileCapture!=='papillon'||![3,4].includes(r.playerCount)||r.teamMode!=='freeForAll'||r.handSize!==3||r.initialTableSize!==(r.playerCount===3?7:4)))issue('error','Papillon counters require three or four individual players, its capture rules, three-card hands, and a seven-card table (four with four players).',['profileEconomy','profileCapture','playerCount','teamMode','handSize','initialTableSize']);
-    if(r.protectedBuilds&&(!r.builds||r.buildAnything||r.tableOnlyBuild||r.subtractiveBuilds))issue('error','Esun needs backed hand-card builds without table-only or subtractive construction.',['protectedBuilds','builds','buildAnything','tableOnlyBuild','subtractiveBuilds']);
+    if(r.protectedBuilds&&(!r.builds||r.buildAnything||r.tableOnlyBuild||r.subtractiveBuilds))issue('error','Protected piles need backed hand-card builds without table-only or subtractive construction.',['protectedBuilds','builds','buildAnything','tableOnlyBuild','subtractiveBuilds']);
     for(const key of ['completeRankBonus','dealsPerPlayer'])if(!Number.isSafeInteger(r[key])||r[key]<0||r[key]>20)issue('error','Invalid nonnegative rule value: '+key+'.',[key]);
     if(r.protectedBuilds&&(r.mutableBuilds||r.africanRules!=='none'||r.lockedRankBuilds))issue('error','Protected piles cannot share a build policy with mutable, African or locked-rank builds.',['protectedBuilds','mutableBuilds','africanRules','lockedRankBuilds']);
-    if(r.orangeClaims&&hasBuildingTurns(r))issue('error','Orange calls and multi-action building/pluck turns use different turn-completion phases.',['orangeClaims','actionsPerTurn','pluck']);
+    if(r.orangeClaims&&hasBuildingTurns(r))issue('error','Heart-and-diamond claims and multi-action building/pluck turns use different turn-completion phases.',['orangeClaims','actionsPerTurn','pluck']);
     if(r.handDeclaration!=='none'&&r.multiHandCapture)issue('error','Declared hand groups currently use single hand-card plays.',['handDeclaration','multiHandCapture']);
     return {rules:r,errors,warnings,unavailable,issues,playable:!errors.length&&!unavailable.length};
   }
@@ -6286,7 +6301,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if(r.replenishment!=null)return normalizeReplenishment(r.replenishment);
     const special=r.familyCalls!=='none'||r.drawBeforePlay;
     return {when:special?'legacy':r.stockTurn||r.dealMode==='full'?'never':r.dealMode==='draw'?'turn':'empty',count:r.handSize,final:r.remainderMode,schedule:r.dealSchedule,
-      ...(special?{protocol:r.drawBeforePlay?'drawBeforePlay':r.familyCalls,label:r.drawBeforePlay?'Draw before playing':({mitaines:'Mitaines calls and deals',hockey:'Hockey period deals',money:'Money purchases and exchanges',laugh:'Laugh and Lie Down elimination',ronda:'Ronda deals and declarations',cuarenta:'Cuarenta deals and declarations',porrazo:'Porrazo deals and tendido'}[r.familyCalls]||'Variant replenishment')}:{})};
+      ...(special?{protocol:r.drawBeforePlay?'drawBeforePlay':r.familyCalls,label:r.drawBeforePlay?'Draw before playing':({mitaines:'Mitaines calls and deals',hockey:'Hockey period deals',money:'Money purchases and exchanges',laugh:'Laugh and Lie Down elimination',ronda:'Ronda deals and declarations',cuarenta:'Cuarenta deals and declarations',porrazo:'Porrazo deals and final stock layout'}[r.familyCalls]||'Variant replenishment')}:{})};
   }
   function getOpeningSequence(input={}){
     const r=normalizeRules(input);
@@ -6573,7 +6588,7 @@ html,body,#app{background:#005d0b;color:#fff}
     }
     if(r.openingSequence!=null&&(r.familyCalls!=='none'||r.profileEconomy==='papillon'||r.profileOpening==='chkobba'))fail('This named opening has additional game-specific decisions. Keep its established opening or explicitly disable that protocol before replacing it.');
     if(r.openingSequence!=null&&r.openingCapture!=='none')fail('Opening capture awards require the established opening protocol.');
-    if(r.openingSequence!=null&&sequence.some(s=>s.kind==='play')&&(r.sequenceResponse!=='none'||r.familyCalls!=='none'||r.multiHandCapture||r.orangeClaims||r.handDeclaration!=='none'))fail('This opening turn cannot share a response, declaration, multi-card, or orange-call protocol.');
+    if(r.openingSequence!=null&&sequence.some(s=>s.kind==='play')&&(r.sequenceResponse!=='none'||r.familyCalls!=='none'||r.multiHandCapture||r.orangeClaims||r.handDeclaration!=='none'))fail('This opening turn cannot share a response, declaration, multi-card, or heart-and-diamond claim protocol.');
     const refill=getReplenishment(r);
     if(!errors.length&&!countConditional){const conflict=replenishmentConflict(stock,n,refill);if(conflict)fail(conflict);}
     if(!errors.length){const conflict=openingDeclarationConflict(r,countConditional?null:hands,refill);if(conflict)fail(conflict);}
@@ -7044,7 +7059,7 @@ html,body,#app{background:#005d0b;color:#fff}
   }
   function describeCapture(selection,card,rules,table=selection){
     if(!selection.length)return {ok:false,reason:'Select at least one table card to capture.'};
-    if(selection.some(e=>e.protected))return selection.length===1&&canCaptureProtected(selection[0],card,rules)?{ok:true}:{ok:false,reason:'An Esun pile must be captured whole and alone by a legal matching or additive partition.'};
+    if(selection.some(e=>e.protected))return selection.length===1&&canCaptureProtected(selection[0],card,rules)?{ok:true}:{ok:false,reason:'A protected pile must be captured whole and alone by a legal matching or additive partition.'};
     if(rules.distinctCaptureRanks&&selection.flatMap(cardsInElement).length>1){
       const ranks=[card,...selection.flatMap(cardsInElement)].map(c=>c.declaredValue??c.rank);
       if(new Set(ranks).size!==ranks.length)return {ok:false,reason:'A multi-card Yorùbá capture must contain distinct ranks, different from the played card.'};
@@ -7109,7 +7124,7 @@ html,body,#app{background:#005d0b;color:#fff}
     return describeCapture(loose,card,{...rules,protectedBuilds:false,allMatchingFaces:!rules.distinctCaptureRanks}).ok;
   }
   function describeProtectedBuild(selection,card,remainingHand,rules,value){
-    if(!selection.length||selection.some(e=>e.type!=='loose'))return {ok:false,reason:'Form an Esun from a hand card and loose table cards; existing protected piles cannot be changed.'};
+    if(!selection.length||selection.some(e=>e.type!=='loose'))return {ok:false,reason:'Form a protected pile from a hand card and loose table cards; existing protected piles cannot be changed.'};
     const cards=[card,...selection.flatMap(cardsInElement)],element={type:'build',value,groups:[cards],protected:true};
     const witness=remainingHand.find(c=>(cardValues(c,rules).length?cardValues(c,rules):[c.rank]).includes(value)&&canCaptureProtected(element,c,rules));
     if(!witness)return {ok:false,reason:'Keep a card that can legally capture the whole protected pile.'};
@@ -7600,7 +7615,7 @@ html,body,#app{background:#005d0b;color:#fff}
         }
         const base={kind:'handDeclare',cardIds:cards.map(c=>c.id),targetIds:[],...(wild?{wildValue}:{}),points};
         if(points)options.push({...base,label:names.join(' + ')+' · '+points+' points'+(wild?' · 7♥ as '+wildValue:'')});
-        if(state.rules.declarationBank15&&sum===15)options.push({...base,bank:true,points:points+1,label:[...names,'Escoba en mano'].join(' + ')+' · '+(points+1)+' points'});
+        if(state.rules.declarationBank15&&sum===15)options.push({...base,bank:true,points:points+1,label:[...names,'Bank a hand totaling 15'].join(' + ')+' · '+(points+1)+' points'});
       }
     }
     return options;
@@ -7615,8 +7630,8 @@ html,body,#app{background:#005d0b;color:#fff}
       {kind:'openingChoice',destination:'hand',targetIds:[],label:'Keep the drawn card'},
       {kind:'openingChoice',destination:'table',targetIds:[],label:'Place the drawn card on the table'}];
     if(state.orangeWindow)return [
-      {kind:'orangeClaim',playerIndex:state.turn,targetIds:[],label:'Call orange · 10 points'},
-      {kind:'orangePass',playerIndex:state.turn,targetIds:[],label:'Pass the orange call'}];
+      {kind:'orangeClaim',playerIndex:state.turn,targetIds:[],label:'Claim hearts and diamonds · 10 points'},
+      {kind:'orangePass',playerIndex:state.turn,targetIds:[],label:'Pass the bonus claim'}];
     const actions=handDeclarationOptions(state).filter(a=>!cardId||a.cardIds.includes(cardId));
     if(state.rules.profileEconomy==='papillon'){
       if(!papillonCanCapture(state))actions.push({kind:'spreadHand',cardIds:state.players[state.turn].hand.map(c=>c.id),targetIds:[],label:'Spread your hand on the table'});
@@ -7634,7 +7649,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if(state.openingFlow&&state.opening?.stage==='bid')return {title:'Opening bid',message:'Choose one of the allowed bids before the opening continues.',handSelectable:false,tableSelectable:false};
     if(state.openingFlow&&state.opening?.stage==='play')return {title:'Opening turn',message:state.opening.ruleType==='bid'?'Build '+state.opening.bid+' or play a matching card.':'Play one turn before the opening sequence continues.',handSelectable:true,tableSelectable:true};
     if(state.opening?.stage==='keepOrTable')return {title:'Chkobba opening',message:state.turn===viewer?'Keep your drawn card, or place it in the four-card opening layout.':'The first player is choosing where to place the drawn card.',handSelectable:false,tableSelectable:false};
-    if(state.orangeWindow)return {title:'Orange call',message:'The capture contained hearts (red) and diamonds (yellow). The current caller can claim 10 points or pass.',handSelectable:false,tableSelectable:false};
+    if(state.orangeWindow)return {title:'Heart-and-diamond bonus',message:'The captured table cards included hearts and diamonds. Claim 10 points or pass.',handSelectable:false,tableSelectable:false};
     if(state.players[state.turn]?.declaredGroup?.length)return {title:'Declared group',message:'Play the remaining declared cards before selecting another card.',handSelectable:true,tableSelectable:true};
     if(state.rules.profileEconomy==='papillon'&&(state.papillonForcedSpread===state.turn||state.turn===viewer&&!papillonCanCapture(state)))return {title:'Spread the hand',message:state.papillonForcedSpread===state.turn?'After a sauterelle, spread the whole hand and pay one counter per card to the pool.':'No legal capture is available. Spread the whole hand and pay one counter per card to the pool.',handSelectable:false,tableSelectable:false};
     if(state.turn===viewer&&(state.rules.handDeclaration||'none')!=='none'&&handDeclarationOptions(state).length)return {title:'Declaration available',message:'You may expose a qualifying three-card combination for its bonus before playing.',handSelectable:true,tableSelectable:true};
@@ -7665,7 +7680,7 @@ html,body,#app{background:#005d0b;color:#fff}
   function claimStatus(state,playerIndex=state?.turn){
     if(state?.phase==='playing'&&['cassino','hungarian'].includes(state.rules.claimRule)){
       if(!Number.isInteger(playerIndex)||!state.players[playerIndex])return {ok:false,reason:'Choose a valid claimant.'};
-      if(state.opening||state.orangeWindow)return {ok:false,reason:'Resolve the opening or orange call first.'};
+      if(state.opening||state.orangeWindow)return {ok:false,reason:'Resolve the opening or bonus claim first.'};
       const sides=scoringSides(state),points=lockedClaimPoints(state),scores=sides.map((side,i)=>side.score+points[i].total),winner=sideFor(state.rules,playerIndex);
       return scores[winner]>=state.rules.winningScore?{ok:true,points,scores,winner,playerIndex}:{ok:false,reason:'Your secured captured points have not reached '+state.rules.winningScore+'.',points,scores,playerIndex};
     }
@@ -8001,7 +8016,7 @@ html,body,#app{background:#005d0b;color:#fff}
         return {ok:true,profileAction:{kind:'orangeClaim',playerIndex:state.turn,falseOrange:true}};
       return option?{ok:true,profileAction:option}:{ok:false,reason:'That declaration or special action is not available now.'};
     }
-    if(state.opening?.stage==='keepOrTable'||state.orangeWindow)return {ok:false,reason:'Resolve the opening choice or orange call first.'};
+    if(state.opening?.stage==='keepOrTable'||state.orangeWindow)return {ok:false,reason:'Resolve the opening choice or bonus claim first.'};
     if(state.rules.seepRules&&state.opening?.stage==='bid'){
       if(state.turn!==state.opening.bidder||action?.kind!=='bid'||!legalSeepBids(state).some(b=>b.value===action.value))
         return {ok:false,reason:'Bid the value of a 9, 10, jack, queen or king in your opening hand.'};
@@ -8052,9 +8067,9 @@ html,body,#app{background:#005d0b;color:#fff}
     } else {
       if(state.rules.lockedRankBuilds){
         const locked=selected.filter(e=>e.type==='build'&&e.lockedRank);
-        if(locked.some(e=>e.lockedRank!==card.rank)||locked.length&&selected.flatMap(cardsInElement).some(c=>c.rank!==card.rank))return {ok:false,reason:'Only another equal-rank card may extend a locked tripe.'};
+        if(locked.some(e=>e.lockedRank!==card.rank)||locked.length&&selected.flatMap(cardsInElement).some(c=>c.rank!==card.rank))return {ok:false,reason:'Only another equal-rank card may extend a locked equal-rank pile.'};
         const cards=[card,...selected.flatMap(cardsInElement)];
-        if(cards.length>1&&cards.every(c=>c.rank===card.rank)&&!cardValues(card,state.rules).includes(action.value))return {ok:false,reason:'Equal ranks form a locked tripe at their matching value, not their sum.'};
+        if(cards.length>1&&cards.every(c=>c.rank===card.rank)&&!cardValues(card,state.rules).includes(action.value))return {ok:false,reason:'Equal ranks form a locked equal-rank pile at their matching value, not their sum.'};
       }
       if (!state.rules.protectedBuilds&&own.length && !state.rules.pirateBuilds && !own.some(e => selectedIds.includes(e.id))) {
         return {ok:false,reason:'Finish your current build first, or enable Pirate Builds.'};
@@ -8107,7 +8122,7 @@ html,body,#app{background:#005d0b;color:#fff}
   // All currently legal builds have numerical targets. If a future rule
   // supports non-numerical face-rank builds, their target can be J, Q or K.
   function buildActionLabel(_card, value, build, _rules) {
-    if(build.protected)return 'Protect as Esun';
+    if(build.protected)return 'Create protected pile';
     const title = build.operation === 'lower' ? 'Lower to' : build.operation === 'raise' ? 'Raise to'
       : build.kind === 'multiple' ? 'Multiple Build' : 'Build';
     return `${title} ${build.signedValue??value}`;
@@ -8116,7 +8131,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if (!state.rules.builds || !cardId) return [];
     if(state.rules.protectedBuilds){
       const hand=state.players[state.turn].hand,values=[...new Set(hand.filter(c=>c.id!==cardId).flatMap(c=>cardValues(c,state.rules).length?cardValues(c,state.rules):[c.rank]))];
-      return values.map(value=>({kind:'build',cardId,targetIds:targetIds||[],value,mode:'protected',label:'Protect as Esun'})).filter(action=>validateAction(state,action).ok);
+      return values.map(value=>({kind:'build',cardId,targetIds:targetIds||[],value,mode:'protected',label:'Create protected pile'})).filter(action=>validateAction(state,action).ok);
     }
     if(state.rules.seepRules)return state.opening?.stage==='bid'?[]:seepBuildOptions(state,cardId,targetIds);
     const hand = state.players[state.turn].hand;
@@ -8259,12 +8274,12 @@ html,body,#app{background:#005d0b;color:#fff}
     if(kind==='orangeClaim'||kind==='orangePass'){
       if(option.falseOrange){
         player.profilePoints=(player.profilePoints||0)-10;
-        state.lastAction=player.name+' made a false orange call and lost 10 points.';state.log.push(state.lastAction);
+        state.lastAction=player.name+' made an incorrect heart-and-diamond claim and lost 10 points.';state.log.push(state.lastAction);
         return {ok:true,description:state.lastAction};
       }
       const window=state.orangeWindow;
-      if(kind==='orangeClaim'){player.profilePoints=(player.profilePoints||0)+10;state.lastAction=player.name+' called orange for 10 points.';}
-      else {window.passed.push(seat);state.lastAction=player.name+' passed the orange call.';}
+      if(kind==='orangeClaim'){player.profilePoints=(player.profilePoints||0)+10;state.lastAction=player.name+' claimed the heart-and-diamond bonus for 10 points.';}
+      else {window.passed.push(seat);state.lastAction=player.name+' passed the heart-and-diamond claim.';}
       state.log.push(state.lastAction);
       if(kind==='orangePass'&&window.passed.length<state.players.length){state.turn=seatAfter(state.rules,seat);return {ok:true,description:state.lastAction};}
       state.turn=window.nextTurn;state.orangeWindow=null;completePlayedTurn(state,window.resume.playerIndex,window.resume.swept);
@@ -8432,7 +8447,7 @@ html,body,#app{background:#005d0b;color:#fff}
     // Resolve an earned capture/sweep win before an optional orange call.
     if(state.rules.orangeClaims&&finishProfileImmediate(state))return {ok:true,description};
     if(effectiveKind==='capture'&&state.rules.orangeClaims&&checked.selected.some(e=>cardsInElement(e).some(c=>c.suit==='H'))&&checked.selected.some(e=>cardsInElement(e).some(c=>c.suit==='D'))){
-      state.orangeWindow={actor:playerIndex,nextTurn:state.turn,passed:[],resume:{playerIndex,swept}};state.turn=playerIndex;state.lastAction+=' Orange may be called for 10 points.';
+      state.orangeWindow={actor:playerIndex,nextTurn:state.turn,passed:[],resume:{playerIndex,swept}};state.turn=playerIndex;state.lastAction+=' A heart-and-diamond bonus may be claimed for 10 points.';
     }else completePlayedTurn(state,playerIndex,swept);
     return {ok:true,description};
   }
@@ -8481,7 +8496,7 @@ html,body,#app{background:#005d0b;color:#fff}
   const bonusLabel=id=>id.slice(1)+symbol(id[0]);
   function scoreCategories(rules){
     if(CAPTURE_SCORE_PROFILES.includes(rules.scoreProfile))return familyScoreCategories(rules);
-    if(rules.seepRules)return [['cardPoints','Card points'],...(rules.seepVariant==='thirty'?[['cards','Most cards (4)'],['satthi','Satthi bonus']]:[]),['sweeps','Sweep points'],['total','This hand (total)']];
+    if(rules.seepRules)return [['cardPoints','Card points'],...(rules.seepVariant==='thirty'?[['cards','Most cards (4)'],['satthi','All-points bonus']]:[]),['sweeps','Sweep points'],['total','This hand (total)']];
     const s=scoreSpec(rules),rows=[];
     if(rules.scoreProfile==='haitian')rows.push(['cards','Captured-card bands (0–30)']);
     if(rules.haitianSetBonus)rows.push(['haitianSets','Four kings / four aces (10 each)']);
@@ -8515,7 +8530,7 @@ html,body,#app{background:#005d0b;color:#fff}
   }
   function scoreHelp(rules){
     if(CAPTURE_SCORE_PROFILES.includes(rules.scoreProfile))return [['Capture protocol',rules.name],['Score',familyScoreCategories(rules).filter(row=>row[0]!=='total').map(row=>row[1]).join('; ')],['Rules reference','See the documented variation and the live phase instructions.']];
-    if(rules.seepRules&&rules.seepVariant==='thirty')return [['Point cards','10♦ = 12; 9♠ = 9; 2♠ and each ace = 1.'],['Most cards','4 points. Taking all 30 card points scores 60 (Satthi).'],['Sweep','The value of the played card; no sweep on the final play.'],['Baazi','Win by a cumulative lead of 30. There is no fewer-than-nine-points loss.']];
+    if(rules.seepRules&&rules.seepVariant==='thirty')return [['Point cards','10♦ = 12; 9♠ = 9; 2♠ and each ace = 1.'],['Most cards','4 points. Taking all 30 card points scores 60.'],['Sweep','The value of the played card; no sweep on the final play.'],['Match victory','Win by a cumulative lead of 30. There is no fewer-than-nine-points loss.']];
     if(rules.seepRules)return [['Spades','Their face value: A=1, J=11, Q=12, K=13.'],
       ['Other aces','1 point each.'],['10♦','6 points.'],['Sweep','50 points; 25 on the opening play; none on the final play.'],
       ['Baazi','Win with a cumulative lead of 100, or when the other team scores fewer than 9 in a deal.']];
@@ -8527,7 +8542,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if(s.eachCard)lines.push(['Captured cards','1 point each.']);
     if(s.redCardPoints)lines.push(['Red cards','2–9 score 1 each; A, 10 and faces score 2 each. Black cards score no card points.']);
     if((rules.handDeclaration||'none')!=='none')lines.push(['Declarations','Declare and expose qualifying three-card combinations before playing them; the bonus is added to the deal score.']);
-    if(rules.orangeClaims)lines.push(['Orange','Capturing both mapped red (hearts) and yellow (diamonds) table cards opens a 10-point call.']);
+    if(rules.orangeClaims)lines.push(['Heart-and-diamond bonus','Capturing at least one heart and one diamond from the table opens a 10-point claim.']);
     if(rules.profileEconomy==='papillon')lines.push(['Counters','All transfers, table payments and the pool are tracked as game counters. Most net counters after the agreed dealer circuits wins.']);
     if(rules.completeRankBonus)lines.push(['Complete ranks',points(rules.completeRankBonus)+' for each complete set of four sevens, sixes, or aces.']);
     if((rules.sweepValue||'fixed')!=='fixed')lines.push(['Sweep values',rules.sweepValue==='sum'?'Sum of all captured card values including the played card; jacks do not score.':rules.sweepValue==='bellaDonna'?'Including the played card: 1 per black card and 2 per red card.':'10 points for four or more table cards, otherwise 5; the played card is excluded.']);
@@ -11299,7 +11314,7 @@ html,body,#app{background:#005d0b;color:#fff}
     const ids=selectedHandIds(),targets=currentSelection(),handIds=new Set(me().hand.map(card=>card.id));
     const candidates=[...(E.familyActions?.(game,pickedCard)||[]),
       ...(E.buildingFamilyActions?.(game,ids,targets)||[]),...(E.profileActions?.(game,pickedCard)||[])];
-    if(game.rules.orangeClaims&&!game.opening&&!game.orangeWindow)candidates.push({kind:'orangeClaim',playerIndex:0,targetIds:[],label:'Call orange · −10 if mistaken'});
+    if(game.rules.orangeClaims&&!game.opening&&!game.orangeWindow)candidates.push({kind:'orangeClaim',playerIndex:0,targetIds:[],label:'Claim hearts and diamonds · −10 if mistaken'});
     if(hintAction)candidates.unshift(hintAction);
     const seen=new Set();
     return candidates.filter(move=>{
@@ -12148,7 +12163,7 @@ html,body,#app{background:#005d0b;color:#fff}
     tableOnlyBuild:['Table-only building','Combine table cards into a build without spending a hand card. Complete any required hand play and capture obligations before ending your turn.'],
   };
   let rulesSection='',rulesIssuesOpen=false,labResult=null,difficultyInfoOpen=false,dealFailure='';
-  let newGameStage='';
+  let newGameStage='',resetPresetId='classic',customResetPresetId='classic';
   const NEW_GAME_CATEGORIES=[
     ['preset','Choose Preset'],['players','Players'],['deck','Deck'],['deal','Opening'],
     ['turn','Turn Order'],['values','Card Values'],['capture','Capturing'],['build','Building'],['score','Scoring']
@@ -12199,7 +12214,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if(fields&&!fields.includes(option.key))fields.push(option.key);
   }
   let rulesValidation=null,rulesFieldIssues=new Map(),rulesTabIssues=new Map();
-  let valueCardKey='S1',pointCardKey='S1',valuePickerOpen=false,deckChecklistScroll=0;
+  let valueCardKey='S1',pointCardKey='S1',valuePickerOpen=false,pointPickerOpen=false,deckChecklistScroll=0;
   let deckEditorCounts=null;
   const DECK_PRESETS=[
     ['40-numbers','40 - A–10','A through 10 in every suit; no court cards or jokers.'],
@@ -12970,15 +12985,15 @@ html,body,#app{background:#005d0b;color:#fff}
     const deck=E.makeDeck(draft);
     return deck.find(c=>E.cardKey(c)===valueCardKey)||deck[0]||null;
   }
-  function renderValuePicker(card){
-    if(!valuePickerOpen)return '';
-    const included=new Set(E.makeDeck(draft).map(E.cardKey));
-    const current=card?E.cardKey(card):'';
-    const cell=(key,label,red)=>'<button type="button" class="value-card-choice'+(red?' red-card':'')+(current===key?' selected':'')+'" data-action="value-card" data-value="'+key+'" aria-pressed="'+(current===key)+'" '+(included.has(key)&&!draft.presetBlocker?'':'disabled')+'>'+label+'</button>';
-    return '<div class="value-picker-scroll" id="value-card-options"><div class="value-card-grid" role="group" aria-label="Select a card for value assignment">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'">'+suitGlyph[s]+'</b>').join('')+
+  function renderCardPicker(card,kind='value'){
+    if(!(kind==='point'?pointPickerOpen:valuePickerOpen))return '';
+    const included=new Set(E.makeDeck(draft).map(E.cardKey)),current=card?E.cardKey(card):'';
+    const cell=(key,label,red)=>'<button type="button" class="value-card-choice'+(red?' red-card':'')+(current===key?' selected':'')+'" data-action="'+kind+'-card" data-value="'+key+'" aria-pressed="'+(current===key)+'" '+(included.has(key)&&!draft.presetBlocker?'':'disabled')+'>'+label+'</button>';
+    return '<div class="value-picker-scroll" id="'+kind+'-card-options"><div class="value-card-grid" role="group" aria-label="Select a card for '+(kind==='point'?'scoring points':'value assignment')+'">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'">'+suitGlyph[s]+'</b>').join('')+
       rankOrder.flatMap(rank=>suitOrder.map(s=>cell(s+rank,rankLabel(rank)+suitGlyph[s],s==='H'||s==='D'))).join('')+
       '<div class="value-joker-row">'+E.allCards(draft).filter(card=>card.suit==='X').map(joker=>cell(E.cardKey(joker),escapeHtml(E.cardName(joker)),isRed(joker))).join('')+'</div></div></div>';
   }
+  function renderValuePicker(card){return renderCardPicker(card,'value');}
   function renderValueEditor(){
     if(!draft.customizeCardValues)return '';
     const card=currentValueCard(),key=card?E.cardKey(card):'',values=card?E.cardValues(card,draft):[];
@@ -12996,9 +13011,9 @@ html,body,#app{background:#005d0b;color:#fff}
     const cards=E.makeDeck(draft).filter((card,index,deck)=>deck.findIndex(c=>E.cardKey(c)===E.cardKey(card))===index);
     const card=cards.find(c=>E.cardKey(c)===pointCardKey)||cards[0];
     const disabled=!card||!!draft.presetBlocker;
-    return '<div '+ruleRowAttributes('cardPointOverrides','card-point-editor')+'><label><span class="rules-label">'+ruleLabel('cardPointOverrides','Scoring card')+'</span><select data-setting="pointCard" aria-label="Scoring card" '+(disabled?'disabled':'')+ruleControlAttributes('cardPointOverrides')+'>'+cards.map(c=>'<option value="'+E.cardKey(c)+'" '+(c===card?'selected':'')+'>'+escapeHtml(E.cardName(c))+'</option>').join('')+'</select></label>'+
+    return '<div '+ruleRowAttributes('cardPointOverrides','card-point-editor')+'><label><span class="rules-label">'+ruleLabel('cardPointOverrides','Scoring card')+'</span><button type="button" class="value-picker-button" id="point-card-picker" data-action="toggle-point-picker" aria-label="Choose scoring card. Current card: '+escapeHtml(card?E.cardName(card):'none')+'" aria-expanded="'+pointPickerOpen+'"'+(pointPickerOpen?' aria-controls="point-card-options"':'')+' '+(disabled?'disabled':'')+ruleControlAttributes('cardPointOverrides')+'>'+(card?escapeHtml(E.cardName(card)):'—')+' <span aria-hidden="true">▾</span></button></label>'+
       '<label>Points<input type="number" inputmode="numeric" data-setting="cardPoint" aria-label="Points for selected card" min="-100" max="100" step="1" value="'+(card?E.cardPoints(card,draft):0)+'" '+(disabled?'disabled':'')+ruleControlAttributes('cardPointOverrides')+'></label>'+
-      '<p>Points for capturing this card. Negative points and zero are allowed. Its play value stays in Card values.</p>'+ruleIssueNote('cardPointOverrides')+'</div>';
+      '<p>Points for capturing this card. Negative points and zero are allowed. Its play value stays in Card values.</p>'+ruleIssueNote('cardPointOverrides')+renderCardPicker(card,'point')+'</div>';
   }
   function targetSetting(){
     const targets=[...new Set([11,16,21,31,41,50,51,61,62,100,101,121,draft.winningScore,...Object.values(E.PRESETS).map(preset=>preset.winningScore)].filter(Number.isFinite))].sort((a,b)=>a-b);
@@ -13665,20 +13680,38 @@ html,body,#app{background:#005d0b;color:#fff}
       rulesPanel('troubleshooting','Troubleshooting','Temporary tools for checking game behavior',renderCpuPlaytestOptions())+
       '</div>';
   }
-  function rulesFooter(){
+  const ISSUE_FIELD_NAMES={playerCount:'Number of players',teamMode:'Teams',deckPreset:'Deck presets',deckCounts:'Customize deck',openingSequence:'Opening sequence',replenishment:'Hand replenishment',faceMode:'Face cards',aceMode:'Ace values',scoreMode:'Scoring system',matchLengthMode:'Match length',matchLengthCount:'Number of deals',cardValueOverrides:'Individual card values',cardPointOverrides:'Scoring card',rankCapturePolicy:'Rank-only matches per capture',independentBuilds:'Independent builds per player',buildObligation:'Keep a capturing card',builds:'Allow building',winningScore:'Winning score'};
+  function ruleFieldName(field){return ISSUE_FIELD_NAMES[field]||EXTRA_RULE_OPTIONS.find(option=>option.key===field)?.label||SETTING_INFO[field]?.[0]||field.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase());}
+  function issueTargets(issue){
+    const fields=new Set(issue.keys.flatMap(key=>RULE_FIELD_ALIASES[key]||[key]));
+    const legacy=openingSteps().some(step=>step.kind==='legacy');
+    const stepError=fields.has('openingSequence')?openingPreview().results.find(result=>result.error&&issue.message.includes(result.error)):null;
+    const targets=[];
+    for(const [area,title] of RULE_TABS){
+      for(let field of RULE_TAB_FIELDS[area]||[]){
+        if(!fields.has(field))continue;
+        if(area==='deal'&&!legacy&&['initialTableSize','dealMode','handSize','remainderMode','initialTableRule','openingCapture'].includes(field))field='openingSequence';
+        if(field==='cardValueOverrides'&&!draft.customizeCardValues)field='customizeCardValues';
+        if(field==='cardPointOverrides'&&!draft.customizeCardPoints)field='customizeCardPoints';
+        if(!targets.some(t=>t.area===area&&t.field===field))targets.push({area,title,field,step:field==='openingSequence'&&stepError?String(stepError.id):''});
+      }
+    }
+    if(fields.has('preset')||!targets.length)targets.push({area:'preset',title:'Choose Preset',field:'preset',step:''});
+    return targets;
+  }
+  function rulesFooter(showActions=!newGameStage||newGameStage==='customize'){
     const validation=rulesValidation||refreshRulesValidation();
     const issues=validation.issues;
     const count=validation.errors.length+validation.unavailable.length;
     const status=count?count+' blocking '+(count===1?'issue':'issues'):validation.warnings.length?validation.warnings.length+' '+(validation.warnings.length===1?'warning':'warnings'):'No known conflicts';
     const detail=issues.length&&rulesIssuesOpen?'<div class="rules-issues" id="rules-issues">'+issues.map(issue=>{
-      const areas=RULE_TABS.filter(([key])=>(rulesTabIssues.get(key)||[]).includes(issue));
-      const controls=areas.length?areas.map(([key,title])=>'<button type="button" data-action="rules-jump" data-value="'+key+'">'+escapeHtml(title)+'</button>').join(''):'<button type="button" data-action="rules-jump" data-value="preset">Game variation</button>';
+      const controls=issueTargets(issue).map(target=>'<button type="button" data-action="rules-jump" data-value="'+target.area+'" data-key="'+target.field+'"'+(target.step?' data-step="'+escapeHtml(target.step)+'"':'')+'>'+escapeHtml(target.area==='preset'?'Choose Preset':ruleFieldName(target.field))+'<small>'+escapeHtml(target.title)+'</small></button>').join('');
       return '<div class="rules-issue"><span class="rule-'+(issue.severity==='warning'?'warning':'error')+'">'+escapeHtml((issue.severity==='unavailable'?'Not available: ':'')+issue.message)+'</span><div class="rules-issue-links">'+controls+'</div></div>';
     }).join('')+(validation.unavailable.length?'<button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button>':'')+'</div>':'';
     return '<div class="rules-footer">'+(dealFailure?'<p class="deal-failure" role="alert">'+escapeHtml(dealFailure)+'</p>':'')+'<div class="rules-status-line '+(count?'status-blocked':issues.length?'status-warning':'status-ready')+'" role="status">'+
       (issues.length?'<button class="rules-status-button" type="button" data-action="rules-issues" aria-expanded="'+rulesIssuesOpen+'"'+(rulesIssuesOpen?' aria-controls="rules-issues"':'')+'><span aria-hidden="true">'+(count?'!':'⚠')+'</span> '+status+' <span aria-hidden="true">'+(rulesIssuesOpen?'▴':'▾')+'</span></button>':'<span><span aria-hidden="true">✓</span> '+status+'</span>')+
-      '</div>'+detail+(settingsOrigin==='game'?'<p class="rules-replace-note">Starting a game replaces the current match.</p>':'')+
-      '<div class="dialog-actions"><button type="button" data-action="close" class="action-btn">Cancel</button><button type="button" data-action="apply-settings" class="action-btn primary" '+(validation.playable?'':'disabled')+'>Start Game</button></div></div>';
+      '</div>'+detail+(showActions&&settingsOrigin==='game'?'<p class="rules-replace-note">Starting a game replaces the current match.</p>':'')+
+      (showActions?'<div class="dialog-actions"><button type="button" data-action="close" class="action-btn">Cancel</button><button type="button" data-action="apply-settings" class="action-btn primary" '+(validation.playable?'':'disabled')+'>Start Game</button></div>':'')+'</div>';
   }
   function renderCpuPlaytestOptions(){
     const options=typeof prefs!=='undefined'?prefs.cpuPlaytest||{}:{};
@@ -13702,12 +13735,16 @@ html,body,#app{background:#005d0b;color:#fff}
     }else if(stage==='customize'){
       content='<div class="new-game-menu">'+NEW_GAME_CATEGORIES.map(([key,label])=>newGameMenuRow('new-game-category',label,key,key==='preset'?(presetPickerEntries().find(p=>p.id===draftPreset)?.label||'Custom rules'):'')).join('')+'</div>';
     }else if(stage==='preset'){
-      content=renderPresetPicker()+'<button type="button" class="rules-reset new-game-reset" data-action="reset-rules">Reset to Classic</button>';
+      content=renderPresetPicker();
     }else if(category){
       content=renderAllRules();
     }
+    if(!choice){
+      const reset='<button type="button" class="rules-reset new-game-reset" data-action="reset-defaults" data-value="'+(stage==='customize'?'all':stage==='preset'?'preset':rulesSection)+'" '+(category&&draft.presetBlocker?'disabled':'')+'>Reset to default</button>';
+      content=stage==='customize'?content+reset:reset+content;
+    }
     return '<div class="dialog-head rules-header"><div>'+back+'<h2 id="setup-dialog-title" tabindex="-1">'+escapeHtml(title)+'</h2></div><button type="button" data-action="close" class="icon-close" aria-label="Close game setup">×</button></div>'+
-      '<div class="dialog-content variations-content unified-setup rules-content new-game-content">'+content+'</div>'+(choice?'':rulesFooter());
+      '<div class="dialog-content variations-content unified-setup rules-content new-game-content">'+content+'</div>'+(choice?'':rulesFooter(stage==='customize'));
   }
   function renderSettings(){
     if(!draft)draft=E.normalizeRules(game.rules);
@@ -14108,7 +14145,7 @@ html,body,#app{background:#005d0b;color:#fff}
     newGameStage=stage;
     deckEditorCounts=null;dealFailure='';
     closePresetPicker();presetFilters=[];openingEditorId=null;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};
-    variationsScrollTop = 0; detailSetting = ''; settingsOrigin = origin; rulesSection=''; rulesIssuesOpen=false; labResult=null; difficultyInfoOpen=false; valueCardKey='S1';valuePickerOpen=false;deckChecklistScroll=0;
+    variationsScrollTop = 0; detailSetting = ''; settingsOrigin = origin; rulesSection=''; rulesIssuesOpen=false; labResult=null; difficultyInfoOpen=false; valueCardKey='S1';pointCardKey='S1';valuePickerOpen=false;pointPickerOpen=false;deckChecklistScroll=0;
     savedVariantSource=null;clearVariantEditor();
     const difficulty = game.rules.difficulty || 'thoughtful';
     // The persisted match is the last game actually started. Browsing or
@@ -14136,13 +14173,14 @@ html,body,#app{background:#005d0b;color:#fff}
       draft=rulesForPresetEntry(draftPreset,{difficulty});draft.presetEntryId=draftPreset;
     }
     customDraft = draftPreset === 'custom' ? cloneVariantRules(draft) : customRules ? cloneVariantRules(customRules) : null;
+    resetPresetId=draftPreset==='custom'?'classic':draftPreset;customResetPresetId='classic';
     rulesTabScroll=new Map();matchLengthChoices={deals:draft.matchDeals||1,rounds:draft.dealsPerPlayer||1};nonBiddingDeal=draft.dealMode==='bid'?'batch':draft.dealMode;
     modal = 'settings'; render('overlay');
     if(app.ownerDocument)syncSetupFocus(true);
   }
   function navigateNewGame(stage,key=''){
     if(modal!=='settings'||!newGameStage)return;
-    closePresetPicker();detailSetting='';rulesIssuesOpen=false;openingDealPopupId=null;
+    closePresetPicker();detailSetting='';rulesIssuesOpen=false;openingDealPopupId=null;valuePickerOpen=false;pointPickerOpen=false;
     if(stage==='category')rulesSection=key;
     newGameStage=stage;render('overlay');
     const area=app.querySelector('.variations-content');if(area)area.scrollTop=0;
@@ -14164,19 +14202,48 @@ html,body,#app{background:#005d0b;color:#fff}
     closePresetPicker();openingEditorId=null;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};dealFailure='';
     if (key === draftPreset&&(!entry||draft.playerCount===entry.players[0])) {render('overlay');return;}
     savedVariantSource=saved?.id||null;clearVariantEditor();
-    labResult=null; rulesIssuesOpen=false;valuePickerOpen=false;deckChecklistScroll=0;deckEditorCounts=null;
+    labResult=null; rulesIssuesOpen=false;valuePickerOpen=false;pointPickerOpen=false;deckChecklistScroll=0;deckEditorCounts=null;
     const difficulty = draft.difficulty;
-    if (draftPreset === 'custom') customDraft = cloneVariantRules(draft);
+    if (draftPreset === 'custom') {customDraft = cloneVariantRules(draft);customResetPresetId=resetPresetId;}
     if (key === 'custom') {
+      resetPresetId=customDraft?customResetPresetId:resetPresetId;
       // Restore custom edits, or inherit the previewed preset on first use.
       draft = {...cloneVariantRules(customDraft || (draft.presetBlocker?E.rulesFor('classic'):draft)),name:'Custom Fishing',difficulty,presetBlocker:''};delete draft.savedVariantId;delete draft.presetEntryId;
     } else if(saved) {
-      draft=copySavedRules(saved);
+      resetPresetId=key;draft=copySavedRules(saved);
     } else {
-      draft = rulesForPresetEntry(key,{difficulty});draft.presetEntryId=key;
+      resetPresetId=key;draft = rulesForPresetEntry(key,{difficulty});draft.presetEntryId=key;
     }
     draft=E.normalizeRules(draft);if(!saved)draft.difficulty=difficulty;fitBuildBounds();draftPreset = key;
     matchLengthChoices={deals:draft.matchDeals||1,rounds:draft.dealsPerPlayer||1};nonBiddingDeal=draft.dealMode==='bid'?'batch':draft.dealMode;
+    render('overlay');
+  }
+  function resetDefaults(category='all'){
+    if(!draft)return;
+    const all=category==='all'||category==='preset';
+    if(!all&&!RULE_TAB_FIELDS[category]||!all&&draft.presetBlocker)return;
+    const saved=savedVariant(resetPresetId),entry=builtinPresetEntry(resetPresetId);
+    const baseEntry=entry?.status==='playable'?entry:builtinPresetEntry('classic');
+    const baseline=saved?copySavedRules(saved):E.rulesFor(baseEntry.baseId,{...baseEntry.overrides,playerCount:all||category==='players'?baseEntry.players[0]:draft.playerCount});
+    if(all){
+      draft=E.normalizeRules(cloneVariantRules(baseline));draftPreset=saved?saved.id:baseEntry.id;
+      if(!saved)draft.presetEntryId=baseEntry.id;
+      resetPresetId=draftPreset;customDraft=null;customResetPresetId=resetPresetId;
+      savedVariantSource=saved?.id||null;clearVariantEditor();closePresetPicker();
+    }else{
+      const fields=new Set(RULE_TAB_FIELDS[category]);
+      const keys=new Set([...fields].filter(key=>Object.hasOwn(E.DEFAULT_RULES,key)));
+      for(const [key,aliases] of Object.entries(RULE_FIELD_ALIASES))if(Object.hasOwn(E.DEFAULT_RULES,key)&&key!=='presetBlocker'&&aliases.some(alias=>fields.has(alias)))keys.add(key);
+      if(category==='deal')keys.add('removeCourtsOnDeal');
+      if(category==='score')keys.add('scoreProfile');
+      const previousCount=draft.playerCount;
+      for(const key of keys)draft[key]=cloneVariantRules(baseline[key]);
+      if(category==='players'&&draft.playerCount!==previousCount||category==='deal'&&saved&&baseline.playerCount!==draft.playerCount)resetOpeningAssignmentsForPlayerCount();
+      draft=E.normalizeRules(draft);markCustomDraft();
+    }
+    openingEditorId=null;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};
+    deckEditorCounts=null;rulesIssuesOpen=false;labResult=null;dealFailure='';detailSetting='';valuePickerOpen=false;pointPickerOpen=false;
+    valueCardKey='S1';pointCardKey='S1';matchLengthChoices={deals:draft.matchDeals||1,rounds:draft.dealsPerPlayer||1};nonBiddingDeal=draft.dealMode==='bid'?'batch':draft.dealMode;
     render('overlay');
   }
   function commitDraftEdit(inPlace=false){
@@ -14194,7 +14261,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if(!draft||draft.presetBlocker)return;
     draft.deckCounts=Object.fromEntries(E.allCards(draft).map(card=>[card.id,counts[card.id]||0]));
     draft.deckMode='custom';draft.deckCards=Object.keys(draft.deckCounts).filter(id=>draft.deckCounts[id]>0);
-    fitHandSize();valuePickerOpen=false;commitDraftEdit();
+    fitHandSize();valuePickerOpen=false;pointPickerOpen=false;commitDraftEdit();
   }
   function openDeckCustomizer(){
     if(!draft||draft.presetBlocker)return;
@@ -14320,7 +14387,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if(prop==='deckMode'){
       if(!['40','52','54','custom'].includes(value)||draft.deckMode===value)return;
       if(value==='custom'&&!Array.isArray(draft.deckCards))draft.deckCards=[...new Set(E.makeDeck(draft).map(c=>c.baseId||c.id))];
-      draft.deckCounts=null;draft.deckMode=value;fitHandSize();valuePickerOpen=false;commitDraftEdit();return;
+      draft.deckCounts=null;draft.deckMode=value;fitHandSize();valuePickerOpen=false;pointPickerOpen=false;commitDraftEdit();return;
     }
     if(prop==='deckSize'){
       // Legacy compatibility for programmatic callers of the old editor.
@@ -14329,7 +14396,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if(prop==='customizeCardPoints'){
       if(!!draft.customizeCardPoints===!!value)return;
       if(value&&!draft.cardPointOverrides)draft.cardPointOverrides=E.initialCardPoints(draft);
-      draft.customizeCardPoints=!!value;commitDraftEdit();return;
+      draft.customizeCardPoints=!!value;pointPickerOpen=false;commitDraftEdit();return;
     }
     if(prop==='customizeCardValues'){
       if(!!draft.customizeCardValues===!!value)return;
@@ -14467,6 +14534,28 @@ html,body,#app{background:#005d0b;color:#fff}
       variationsScrollTop=nextArea.scrollTop;
     }
     app.querySelector('#rules-tab-'+key)?.focus({preventScroll:true});
+  }
+  function jumpToRule(area,field,step=''){
+    if(area==='preset'){
+      if(newGameStage)navigateNewGame('preset');
+      else {rulesIssuesOpen=false;detailSetting='';render('overlay');}
+    }else{
+      if(step)openingEditorId=step;
+      selectRulesTab(area,true);
+    }
+    const panel=app.querySelector('.variations-content');
+    if(!panel)return;
+    const section=area==='preset'?panel:panel.querySelector('#rules-area-'+area);
+    let row=step&&area==='deal'?[...(section?.querySelectorAll('[id]')||[])].find(el=>el.id==='opening-step-'+step):null;
+    row=row||section?.querySelector('[data-rule-key="'+field+'"]')||section?.querySelector('.has-rule-conflict[data-rule-key]')||section;
+    if(!row)return;
+    for(let node=row;node&&node!==panel;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;
+    if(field==='replenishment'){const disclosure=row.querySelector('details');if(disclosure)disclosure.open=true;}
+    const control=row.querySelector('input:not([type="hidden"]),select')||row.querySelector('button:not(.rules-info),summary')||row;
+    if(control.disabled||control===row)row.tabIndex=-1;
+    row.scrollIntoView?.({block:'center',behavior:'auto'});
+    (control.disabled?row:control).focus?.({preventScroll:true});
+    variationsScrollTop=panel.scrollTop;
   }
   function finishHandSizeText(target){
     if(!draft||draft.dealMode==='full'||handMaximum()<1)return;
@@ -14683,6 +14772,8 @@ html,body,#app{background:#005d0b;color:#fff}
     if(modal==='settings'&&(action==='deck-all'||action==='deck-none'))return updateDeckCards(action==='deck-all'?E.allCards(draft).map(c=>c.id):[]);
     if(modal==='settings'&&action==='toggle-value-picker'){if(draft.customizeCardValues&&E.makeDeck(draft).length){valuePickerOpen=!valuePickerOpen;render('overlay');}return;}
     if(modal==='settings'&&action==='value-card'){if(draft.customizeCardValues&&E.makeDeck(draft).some(c=>E.cardKey(c)===node.dataset.value)){valueCardKey=node.dataset.value;valuePickerOpen=false;render('overlay');}return;}
+    if(modal==='settings'&&action==='toggle-point-picker'){if(draft.customizeCardPoints&&E.makeDeck(draft).length){pointPickerOpen=!pointPickerOpen;render('overlay');}return;}
+    if(modal==='settings'&&action==='point-card'){if(draft.customizeCardPoints&&E.makeDeck(draft).some(c=>E.cardKey(c)===node.dataset.value)){pointCardKey=node.dataset.value;pointPickerOpen=false;render('overlay');}return;}
     if(action==='use-partial-preset'&&modal==='settings'){
       const p=builtinPresetEntry(draftPreset);
       if(!p?.partial||!draft.presetBlocker)return;
@@ -14692,19 +14783,13 @@ html,body,#app{background:#005d0b;color:#fff}
     if(action==='rules-tab'&&modal==='settings')return selectRulesTab(node.dataset.value);
     if(action==='menu-tab'&&modal==='menu')return selectMenuTab(node.dataset.value);
     if(action==='rules-issues'&&modal==='settings'){rulesIssuesOpen=!rulesIssuesOpen;render('overlay');return;}
-    if(action==='rules-jump'&&modal==='settings'){
-      if(node.dataset.value!=='preset')return selectRulesTab(node.dataset.value,true);
-      if(newGameStage)return navigateNewGame('preset');
-      rulesIssuesOpen=false;detailSetting='';render('overlay');
-      const area=app.querySelector('.variations-content');if(area)area.scrollTop=0;
-      app.querySelector('#preset-search')?.focus({preventScroll:true});
-      return;
-    }
+    if(action==='rules-jump'&&modal==='settings')return jumpToRule(node.dataset.value,node.dataset.key||'preset',node.dataset.step||'');
+    if(action==='reset-defaults'&&modal==='settings')return resetDefaults(node.dataset.value);
     if(action==='reset-rules'&&modal==='settings'){
       if(draftPreset==='custom')customDraft=cloneVariantRules(draft);
       savedVariantSource=null;clearVariantEditor();
       closePresetPicker();openingEditorId=null;visualDealView={id:null,group:null,deck:false,slot:null};
-      draft=rulesForPresetEntry('classic',{difficulty:draft.difficulty});draftPreset='classic';draft.presetEntryId='classic';rulesIssuesOpen=false;labResult=null;detailSetting='';valuePickerOpen=false;valueCardKey='S1';deckChecklistScroll=0;render('overlay');return;
+      draft=rulesForPresetEntry('classic',{difficulty:draft.difficulty});draftPreset='classic';resetPresetId='classic';draft.presetEntryId='classic';rulesIssuesOpen=false;labResult=null;detailSetting='';valuePickerOpen=false;valueCardKey='S1';deckChecklistScroll=0;render('overlay');return;
     }
     if (action === 'run-rules-lab' && modal === 'settings'){
       if(!E.validateRules(effectiveDraftRules()).playable)return;
@@ -14744,6 +14829,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if (action === 'next-hand') return nextHand();
     if (action === 'undo') return undo();
     if (action === 'apply-settings' && modal === 'settings') {
+      if(typeof newGameStage!=='undefined'&&newGameStage&&newGameStage!=='customize')return;
       const saved=savedVariant(draftPreset);
       const entry=builtinPresetEntry(draftPreset,draft.playerCount);
       const nextRules={...effectiveDraftRules(),name:saved?saved.name:draftPreset==='custom'?'Custom Fishing':entry?.name||draft.name};
