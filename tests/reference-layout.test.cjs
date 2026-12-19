@@ -38,7 +38,8 @@ test('Legal moves remain contextual; capture cards gather before moving as a sta
 });
 
 test('Unified setup and exit confirmation are preserved',()=>{
-  assert.match(app,/return openSettings\('newgame'\)/);
+  assert.match(app,/return openSettings\('newgame','choice'\)/);
+  assert.match(app,/data-action="new-game-back"/);
   assert.doesNotMatch(app,/overlay\.classList\.add\('modal-stack'\)/);
   assert.match(app,/function showExitConfirm\(\)/);
   assert.match(app,/function cancelExit\(\)/);

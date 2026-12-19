@@ -11,7 +11,7 @@ function harness(){
     let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';
     const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     ${markup}${state}
-    return {open:openSettings,choose:selectVariation,set:updateDraftSetting,tab:selectRulesTab,html:renderSettings,
+    return {open:openSettings,choose:selectVariation,set:updateDraftSetting,tab:selectRulesTab,html:renderSettings,popup:renderOpeningDealPopup,steps:openingSteps,act:(action,data)=>openingEditorAction("opening-visual-"+action,{dataset:data}),
       rules:()=>JSON.parse(JSON.stringify(draft)),effective:effectiveDraftRules,input:settingControlValue,issues:()=>{rulesIssuesOpen=true;}};
   `)(E);
   h.open('newgame');return h;
@@ -154,7 +154,9 @@ test('Every new mechanic has a real control in its declared category, and named 
   h.choose('mulle');chosen=h.html();
   assert.match(row(chosen,'deckPreset'),/<option value="104" selected/);
   assert.equal(E.makeDeck(h.rules()).length,104);
-  assert.match(row(chosen,'openingSequence'),/data-group="table" data-deal-count="5"/);
+  assert.match(row(chosen,'openingSequence'),/Edit dealt cards/);
+ h.act('open',{id:h.steps()[0].id});assert.match(h.popup(),/data-group="table" data-deal-count="5"/);
+ h.act('close',{id:h.steps()[0].id});
   assert.match(row(html,'replenishment'),/data-field="schedule"/);
 });
 

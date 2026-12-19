@@ -2,12 +2,21 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 globalThis.FishingPresetOptions=require('../src/preset-options.js');
 const E=require('../src/engine.js'),app=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
 const card=id=>E.allCards().find(c=>c.id===id);
-test('Opening hand quantities use direct numeric entries; capture controls and help stay available',()=>{
+test('Opening hand quantities use visual counters and preserve their limits; capture controls and help stay available',()=>{
  const markup=app.slice(app.indexOf('  const SETTING_INFO = {'),app.indexOf('  function renderMenu()'));
  const state=app.slice(app.indexOf('  function openSettings('),app.indexOf("  app.addEventListener('change'"));
- const h=new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,html:renderSettings,set:updateDraftSetting,normalize:normalizedHandSize,info:key=>{detailSetting=key;}};")(E);
- h.open('newgame');assert.match(h.html(),/data-setting="openingField"[^>]*data-field="hand"[^>]*type="number"[^>]*value="4"/);
- h.set('handSize',18);assert.match(h.html(),/data-field="hand"[^>]*type="number"[^>]*value="18"/);
+ const h=new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,html:renderSettings,popup:renderOpeningDealPopup,steps:openingSteps,preview:openingPreview,act:(action,data)=>openingEditorAction('opening-visual-'+action,{dataset:data}),set:updateDraftSetting,normalize:normalizedHandSize,info:key=>{detailSetting=key;}};")(E);
+ h.open('newgame');const id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
+ assert.match(h.html(),/Edit dealt cards/);
+ act('open');assert.match(h.popup(),/data-group="0" data-deal-count="4"/);
+ for(let i=4;i<18;i++)act('count',{group:'0',delta:'1'});
+ assert.match(h.popup(),/data-group="0" data-deal-count="18"/);
+ assert.deepEqual(h.preview().results[0].allocation,[18,4]);
+ for(let i=0;i<40;i++)act('count',{group:'0',delta:'1'});
+ assert.equal(h.preview().results[0].after,0);
+ assert.match(h.popup(),/data-group="0" data-delta="1"[^>]* disabled/);
+ assert.equal(h.preview().results[0].allocation[0],44);
+ act('close');
  assert.doesNotMatch(h.html(),/data-setting="handSizeText"/);
  assert.equal(h.normalize('99',4,26),26);assert.equal(h.normalize('0',4,26),1);assert.equal(h.normalize('',4,26),4);assert.equal(h.normalize('8',4,26),8);
  assert.match(h.html(),/Allow single card captures/);assert.match(h.html(),/Allow multiple card \/ sum captures/);assert.match(h.html(),/Allow single builds in sum captures/);
