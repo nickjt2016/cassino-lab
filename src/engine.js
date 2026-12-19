@@ -76,7 +76,7 @@
     {key:'claimRule',label:'Announced victory',type:'select',options:[['none','End of deal'],['cassino','First correct target claim'],['hungarian','Hungarian target claim']],tab:'score',description:'A player may announce the target using captured points and majorities that cannot be overtaken.'},
     {key:'claimFailure',label:'Incorrect victory claim',type:'select',options:[['reject','Prevent the claim'],['lose','Claimant loses']],tab:'score',description:'Choose whether an incorrect announced win loses the game.'},
     {key:'profileOpening',label:'Special opening',type:'select',options:[['none','Ordinary deal'],['elewenjewe','Fixed diamond K Q J 9'],['chkobba','Chkobba keep or table'],['cirulla','Cirulla ace restriction'],['noJacks','Put opening jacks below stock'],['zandari','Opening jacks to cutter'],['callabra','Short Callabra deal']],tab:'deal',description:'Select a documented opening procedure and initial public information.'},
-    {key:'profileCapture',label:'Special capture pattern',type:'select',options:[['standard','Ordinary matching and sums'],['snitchems','Snitch’ems eights and tens'],['snitchemsPaired','Snitch’ems totals need a matching card'],['papillon','Papillon pairs and hannetons']],tab:'capture',description:'Use the named capture structure, including its special combinations.'},
+    {key:'profileCapture',label:'Special capture pattern',type:'select',options:[['standard','Ordinary matching and sums'],['snitchems','Snitch’ems eights and tens'],['snitchemsPaired','Snitch’ems totals need a matching card'],['papillon','Papillon pairs and three-card combinations']],tab:'capture',description:'Use the named capture structure, including its special combinations.'},
     {key:'distinctCaptureRanks',label:'Distinct ranks in a capture',type:'boolean',tab:'capture',description:'For a multi-card capture, table ranks must be different from each other and the played rank (Yorùbá rules).'},
     {key:'allMatchingFaces',label:'Capture multiple matching faces',type:'boolean',tab:'capture',description:'One rank-only face card may capture any number of equal face cards.'},
     {key:'captureFromAnyHand',label:'Capture if any hand card can',type:'boolean',tab:'capture',description:'Trailing is permitted only when no card in the current hand can legally capture.'},
@@ -85,14 +85,14 @@
     {key:'endgameRule',label:'Special endgame',type:'select',options:[['standard','Ordinary target'],['orderedCassino','Count Cassino categories in order'],['dominican','Dominican 18 / 19 / 20 restrictions'],['callabra','Callabra first majority']],tab:'score',description:'Apply the documented special victory condition.'},
     {key:'completeRankBonus',label:'Four sevens / sixes / aces',type:'number',min:0,max:20,tab:'score',description:'Award this many points for each complete set of four sevens, sixes, or aces.'},
     {key:'highSequenceMax',label:'High sequence cap',type:'select',options:[[null,'No cap'],[3,'Three cards'],[4,'Four cards'],[5,'Five cards'],[6,'Six cards'],[7,'Seven cards'],[8,'Eight cards'],[9,'Nine cards'],[10,'Ten cards'],[11,'Eleven cards'],[12,'Twelve cards'],[13,'Thirteen cards']],tab:'score',description:'Limit the high-suit sequence separately from the low sequence; Cirulla scores only K-Q-J.'},
-    {key:'declarationBank15',label:'Escoba en mano',type:'boolean',tab:'turn',description:'In Chorizo or Báciga, retire a whole three-card hand totalling 15 for one extra point.'},
-    {key:'protectedBuilds',label:'Esun protected piles',type:'boolean',tab:'build',description:'Create immutable protected piles. They must be captured alone, and their owner must keep a capturing card.'},
-    {key:'lockedRankBuilds',label:'Lock equal-rank builds',type:'boolean',tab:'build',description:'Equal-rank cards form a locked tripe at that rank, not their arithmetic sum; only more cards of that rank may be added.'},
+    {key:'declarationBank15',label:'Bank a three-card hand totaling 15',type:'boolean',tab:'turn',description:'In Chorizo or Báciga, retire a whole three-card hand totalling 15 for one extra point.'},
+    {key:'protectedBuilds',label:'Protected piles',type:'boolean',tab:'build',description:'Create immutable protected piles. They must be captured alone, and their owner must keep a capturing card.'},
+    {key:'lockedRankBuilds',label:'Lock equal-rank builds',type:'boolean',tab:'build',description:'Equal-rank cards form a locked equal-rank pile at that rank, not their arithmetic sum; only more cards of that rank may be added.'},
     {key:'haitianSetBonus',label:'Four kings / four aces',type:'boolean',tab:'score',description:'In Haitian Kazino, award 10 points for each complete set of kings or aces.'},
-    {key:'orangeClaims',label:'Tuxedo orange calls',type:'boolean',tab:'turn',description:'Capturing red and yellow table cards opens a claim window; an opponent can claim a missed orange.'},
+    {key:'orangeClaims',label:'Heart-and-diamond capture bonus',type:'boolean',tab:'turn',description:'Capturing at least one heart and one diamond from the table allows a 10-point claim. If the capturer passes, another player can claim it. An incorrect claim costs 10 points.'},
     {key:'profileEconomy',label:'Historical counter scoring',type:'select',options:[['none','Ordinary points'],['papillon','Papillon counters and pool']],tab:'score',description:'Track transfers and a shared pool as abstract game counters.'},
     {key:'dealsPerPlayer',label:'Deals per player',type:'number',min:0,max:10,tab:'score',description:'End after this many dealer circuits; zero uses the ordinary match length.'},
-    {key:'seepVariant',label:'Seep scoring tradition',type:'select',options:[['hundred','100-point Seep'],['thirty','30-point Seep']],tab:'score',description:'Thirty-point Seep changes point cards, sweep values, the opening floor and Satthi scoring.'}
+    {key:'seepVariant',label:'Seep scoring tradition',type:'select',options:[['hundred','100-point Seep'],['thirty','30-point Seep']],tab:'score',description:'Thirty-point Seep changes point cards, sweep values, the opening minimum and all-points bonus.'}
   ]);
   const PRESETS = Object.freeze({
   "classic": {
@@ -1210,7 +1210,7 @@
     "id": "haitian",
     "name": "Haitian Kazino (Lakou Jwèt, two players)",
     "group": "Small variations",
-    "note": "Lakou Jwèt’s published two-player solo rules: locked tripe builds, capture bands and a target of 160. Four-kings/four-aces bonuses are optional.",
+    "note": "Lakou Jwèt’s published two-player solo rules: locked equal-rank pile builds, capture bands and a target of 160. Four-kings/four-aces bonuses are optional.",
     "status": "playable",
     "partial": false
   },
@@ -1482,7 +1482,7 @@
     "id": "chorizo",
     "name": "Chorizo (Flores)",
     "group": "Major variations",
-    "note": "Flores tradition: cumulative hand declarations, total-15 captures, two of clubs worth four, numeral prime and shared partial ties. Optional Escoba en mano.",
+    "note": "Flores tradition: cumulative hand declarations, total-15 captures, two of clubs worth four, numeral prime and shared partial ties. Optional three-card hand total of 15 bonus.",
     "status": "playable",
     "partial": false
   },
@@ -1747,7 +1747,7 @@
     "id": "tuxedo",
     "name": "Tuxedo (Rook colours mapped to suits)",
     "group": "Historical research",
-    "note": "Pagat’s forty-card Tuxedo, with Rook colours mapped to suits. Orange calls use an explicit pass/claim window; final stock remainder is placed on the table.",
+    "note": "Pagat’s forty-card Tuxedo, with Rook colors mapped to suits. Heart-and-diamond capture bonuses use an explicit pass/claim window; final stock remainder is placed on the table.",
     "status": "playable",
     "partial": false
   },
@@ -2056,8 +2056,8 @@
     {key:'stackBonus',label:'Single-card pile bonus',type:'select',options:[['none','Off'],['pisti','Pişti: 10 / double-jack 20; no opening or final bonus'],['xeri','Xeri: 10 / double-jack 20']],tab:'score',description:'A matching capture of a single exposed card earns the bonus.'},
     {key:'specialCaptureCards',label:'Special rank-capture cards',type:'select',options:[['none','Off'],['shllaat','Shlla’at aces and jokers']],tab:'capture',description:'Jokers choose a rank; aces cannot take joker-protected sets.'},
     {key:'sequenceWrap',label:'Sequences continue from king to ace',type:'boolean',tab:'capture',description:'Use the ranks present in the chosen deck, skipping removed ranks.'},
-    {key:'sequenceResponse',label:'Counter-capture responses',type:'select',options:[['none','Off'],['ronda','Ronda: 1 / 5 / 10'],['porrazo','Porrazo / counter / San Benito'],['cau','Cau / recau / contracau with card payments']],tab:'turn',description:'The next player may counter a match of the previous trailed card.'},
-    {key:'familyCalls',label:'Game-specific play protocol',type:'select',options:[['none','Off'],['mitaines','Mitaines calls and obligations'],['hockey','Hockey breakaways and goals'],['money','Money banks and purchases'],['laugh','Laugh and Lie Down elimination'],['ronda','Ronda declarations'],['cuarenta','Cuarenta declarations and live scores'],['porrazo','Porrazo declarations and tendido']],tab:'turn',description:'Enables the named protocol and its visible decisions.'}
+    {key:'sequenceResponse',label:'Counter-capture responses',type:'select',options:[['none','Off'],['ronda','Ronda: 1 / 5 / 10'],['porrazo','Porrazo: initial match and two counters'],['cau','Cau: initial match and two counters with card payments']],tab:'turn',description:'The next player may counter a match of the previous trailed card.'},
+    {key:'familyCalls',label:'Game-specific play protocol',type:'select',options:[['none','Off'],['mitaines','Mitaines calls and obligations'],['hockey','Hockey breakaways and goals'],['money','Money banks and purchases'],['laugh','Laugh and Lie Down elimination'],['ronda','Ronda declarations'],['cuarenta','Cuarenta declarations and live scores'],['porrazo','Porrazo declarations and final stock layout']],tab:'turn',description:'Enables the named protocol and its visible decisions.'}
   ];
   const CAPTURE_SCORE_PROFILES=['countCards','pisti','xeri','chineseTen','redFrog','mainMerah','shllaat','gharat','bellaDonnaThief','mitaines','hockey','money','laugh','ronda','cuarenta','porrazo','cau'];
   const captureFamilyEnabled=r=>r.tableMode==='stack'||['pairTen','sequence'].includes(r.capturePattern)||['whole','rankRuns','topGroup','sequence'].includes(r.capturePileRule)||!!r.stockTurn||!!r.drawBeforePlay||!!r.repeatAfterCapture||r.specialCaptureCards==='shllaat'||!!r.familyCalls&&r.familyCalls!=='none'||!!r.sequenceResponse&&r.sequenceResponse!=='none'||!!r.stackJackCapture||!!r.stackBonus&&r.stackBonus!=='none'||['pisti','xeri','chineseTen','mainMerah','shllaat','gharat','ronda','distinct'].includes(r.initialTableRule);
@@ -2491,7 +2491,7 @@
     if(f.stage==='rondaReview')return {title:'Winning declaration',message:'Accept the announced winning points or challenge before they are awarded. An incorrect challenge loses the game.',handSelectable:false,tableSelectable:false};
     if(f.stage==='laughForeplay')return {title:'Opening pair claims',message:'Bank eligible prials or four of a kind, then finish checking your hand.',handSelectable:false,tableSelectable:false};
     if(f.stage==='declarations')return {title:'Declarations',message:'Make a declaration before playing this batch.',handSelectable:false,tableSelectable:false};
-    if(f.stage==='tendido')return {title:'Tendido',message:'The final four stock cards are laid out and scored before play.',handSelectable:false,tableSelectable:false};
+    if(f.stage==='tendido')return {title:'Final stock layout',message:'The final four stock cards are laid out and scored before play.',handSelectable:false,tableSelectable:false};
     if(f.call)return {details:[{label:'Called rank',value:String({1:'A',11:'J',12:'Q',13:'K'}[f.call.rank]||f.call.rank)},{label:'Still required',value:String(f.call.remaining)}],title:'Called '+({2:'mitten',3:'glove',4:'sock'}[f.call.size]),message:state.players[f.call.owner].name+' must complete the call unless it is stolen.',handSelectable:true,tableSelectable:false};
     if(state.rules.familyCalls==='money')return {details:[...state.players.map((p,i)=>({label:p.name+' · bank',value:(f.banks?.[i]||[]).map(c=>cardName(c)+' = '+moneyValue(c)).join(', ')||'Empty'})),{label:'Floor money',value:(f.floorBank||[]).map(c=>cardName(c)+' = '+moneyValue(c)).join(', ')||'None'},{label:'Hidden play stacks',value:state.players.map(p=>p.name+': '+p.hand.length).join(' · ')}],title:'Money',message:'Turn over the top card of the face-down stack. Cards may also be bought before playing.',handHidden:true,handSelectable:false,tableSelectable:false};
     if(state.rules.familyCalls==='hockey')return {title:f.breakaway!=null?'Breakaway: '+state.players[f.breakaway].name:'Hockey',message:'Match on your next play to score; a jack creates a breakaway.',handSelectable:true,tableSelectable:false};
@@ -3058,7 +3058,7 @@
     if(r.pluck&&(r.dealMode!=='batch'||r.multiHandCapture))issue('error','Plucking uses batch hands with one normal hand card per turn.',['pluck','dealMode','multiHandCapture']);
     if(r.handDeclaration!=='none'&&(r.builds||r.openingSequence==null&&!['cirullone'].includes(r.handDeclaration)&&r.handSize!==3))issue('error','Hand declarations require three-card hands (or nine-card Cirullone) and building off.',['handDeclaration','handSize','builds']);
     if(r.handDeclaration==='cirullone'&&(r.playerCount!==4||r.openingSequence==null&&(r.handSize!==9||r.dealMode!=='full')))issue('error','Cirullone declarations require four players with nine cards dealt in full.',['handDeclaration','handSize','playerCount','dealMode']);
-    if(r.declarationBank15&&!['chorizo','baciga'].includes(r.handDeclaration))issue('error','Escoba en mano requires Chorizo or Báciga declarations.',['declarationBank15','handDeclaration']);
+    if(r.declarationBank15&&!['chorizo','baciga'].includes(r.handDeclaration))issue('error','Banking a three-card hand totaling 15 requires Chorizo or Báciga declarations.',['declarationBank15','handDeclaration']);
     if(r.openingSequence==null&&r.profileOpening==='elewenjewe'&&(!['D13','D12','D11','D9'].every(id=>deck.some(c=>c.id===id))||r.initialTableSize!==4))issue('error','The fixed diamond opening needs K, Q, J and 9 of diamonds and four table cards.',['profileOpening','initialTableSize',...deckKeys]);
     if(r.profileOpening==='chkobba'&&(r.initialTableSize!==4||r.handSize!==3||r.dealMode!=='batch'))issue('error','Chkobba opening needs four table cards and three-card batch hands.',['profileOpening','initialTableSize','handSize','dealMode']);
     if(r.openingSequence==null&&r.profileOpening==='cirulla'&&(r.initialTableSize!==4||deck.filter(c=>c.rank!==1).length<4))issue('error','Cirulla needs a four-card table with fewer than two aces.',['profileOpening','initialTableSize',...deckKeys]);
@@ -3078,12 +3078,12 @@
     if(r.sweepValue!=='fixed'&&r.sweepCancel)issue('error','Variable sweep-point awards cannot use count-based sweep cancellation.',['sweepValue','sweepCancel']);
     if(r.sweepValue==='sum'&&(r.captureRule!=='match'||r.profileCapture!=='standard'||!['none','jackSweep'].includes(r.cardPowers)))issue('error','Summed-value sweeps require ordinary additive matching, optionally with the Tablanette jack power.',['sweepValue','captureRule','profileCapture','cardPowers']);
     if(r.endgameRule==='callabra'&&(r.profileOpening!=='callabra'||![2,3].includes(r.playerCount)))issue('error','Callabra endgame needs its short opening and two or three players.',['endgameRule','profileOpening','playerCount']);
-    if(r.orangeClaims&&(r.builds&&r.protectedBuilds||r.profileEconomy!=='none'))issue('error','Orange claims cannot be combined with historical counter economies or protected piles.',['orangeClaims','protectedBuilds','profileEconomy']);
+    if(r.orangeClaims&&(r.builds&&r.protectedBuilds||r.profileEconomy!=='none'))issue('error','Heart-and-diamond claims cannot be combined with historical counter economies or protected piles.',['orangeClaims','protectedBuilds','profileEconomy']);
     if(r.profileEconomy==='papillon'&&(r.profileCapture!=='papillon'||![3,4].includes(r.playerCount)||r.teamMode!=='freeForAll'||r.handSize!==3||r.initialTableSize!==(r.playerCount===3?7:4)))issue('error','Papillon counters require three or four individual players, its capture rules, three-card hands, and a seven-card table (four with four players).',['profileEconomy','profileCapture','playerCount','teamMode','handSize','initialTableSize']);
-    if(r.protectedBuilds&&(!r.builds||r.buildAnything||r.tableOnlyBuild||r.subtractiveBuilds))issue('error','Esun needs backed hand-card builds without table-only or subtractive construction.',['protectedBuilds','builds','buildAnything','tableOnlyBuild','subtractiveBuilds']);
+    if(r.protectedBuilds&&(!r.builds||r.buildAnything||r.tableOnlyBuild||r.subtractiveBuilds))issue('error','Protected piles need backed hand-card builds without table-only or subtractive construction.',['protectedBuilds','builds','buildAnything','tableOnlyBuild','subtractiveBuilds']);
     for(const key of ['completeRankBonus','dealsPerPlayer'])if(!Number.isSafeInteger(r[key])||r[key]<0||r[key]>20)issue('error','Invalid nonnegative rule value: '+key+'.',[key]);
     if(r.protectedBuilds&&(r.mutableBuilds||r.africanRules!=='none'||r.lockedRankBuilds))issue('error','Protected piles cannot share a build policy with mutable, African or locked-rank builds.',['protectedBuilds','mutableBuilds','africanRules','lockedRankBuilds']);
-    if(r.orangeClaims&&hasBuildingTurns(r))issue('error','Orange calls and multi-action building/pluck turns use different turn-completion phases.',['orangeClaims','actionsPerTurn','pluck']);
+    if(r.orangeClaims&&hasBuildingTurns(r))issue('error','Heart-and-diamond claims and multi-action building/pluck turns use different turn-completion phases.',['orangeClaims','actionsPerTurn','pluck']);
     if(r.handDeclaration!=='none'&&r.multiHandCapture)issue('error','Declared hand groups currently use single hand-card plays.',['handDeclaration','multiHandCapture']);
     return {rules:r,errors,warnings,unavailable,issues,playable:!errors.length&&!unavailable.length};
   }
@@ -3390,7 +3390,7 @@
     if(r.replenishment!=null)return normalizeReplenishment(r.replenishment);
     const special=r.familyCalls!=='none'||r.drawBeforePlay;
     return {when:special?'legacy':r.stockTurn||r.dealMode==='full'?'never':r.dealMode==='draw'?'turn':'empty',count:r.handSize,final:r.remainderMode,schedule:r.dealSchedule,
-      ...(special?{protocol:r.drawBeforePlay?'drawBeforePlay':r.familyCalls,label:r.drawBeforePlay?'Draw before playing':({mitaines:'Mitaines calls and deals',hockey:'Hockey period deals',money:'Money purchases and exchanges',laugh:'Laugh and Lie Down elimination',ronda:'Ronda deals and declarations',cuarenta:'Cuarenta deals and declarations',porrazo:'Porrazo deals and tendido'}[r.familyCalls]||'Variant replenishment')}:{})};
+      ...(special?{protocol:r.drawBeforePlay?'drawBeforePlay':r.familyCalls,label:r.drawBeforePlay?'Draw before playing':({mitaines:'Mitaines calls and deals',hockey:'Hockey period deals',money:'Money purchases and exchanges',laugh:'Laugh and Lie Down elimination',ronda:'Ronda deals and declarations',cuarenta:'Cuarenta deals and declarations',porrazo:'Porrazo deals and final stock layout'}[r.familyCalls]||'Variant replenishment')}:{})};
   }
   function getOpeningSequence(input={}){
     const r=normalizeRules(input);
@@ -3677,7 +3677,7 @@
     }
     if(r.openingSequence!=null&&(r.familyCalls!=='none'||r.profileEconomy==='papillon'||r.profileOpening==='chkobba'))fail('This named opening has additional game-specific decisions. Keep its established opening or explicitly disable that protocol before replacing it.');
     if(r.openingSequence!=null&&r.openingCapture!=='none')fail('Opening capture awards require the established opening protocol.');
-    if(r.openingSequence!=null&&sequence.some(s=>s.kind==='play')&&(r.sequenceResponse!=='none'||r.familyCalls!=='none'||r.multiHandCapture||r.orangeClaims||r.handDeclaration!=='none'))fail('This opening turn cannot share a response, declaration, multi-card, or orange-call protocol.');
+    if(r.openingSequence!=null&&sequence.some(s=>s.kind==='play')&&(r.sequenceResponse!=='none'||r.familyCalls!=='none'||r.multiHandCapture||r.orangeClaims||r.handDeclaration!=='none'))fail('This opening turn cannot share a response, declaration, multi-card, or heart-and-diamond claim protocol.');
     const refill=getReplenishment(r);
     if(!errors.length&&!countConditional){const conflict=replenishmentConflict(stock,n,refill);if(conflict)fail(conflict);}
     if(!errors.length){const conflict=openingDeclarationConflict(r,countConditional?null:hands,refill);if(conflict)fail(conflict);}
@@ -4148,7 +4148,7 @@
   }
   function describeCapture(selection,card,rules,table=selection){
     if(!selection.length)return {ok:false,reason:'Select at least one table card to capture.'};
-    if(selection.some(e=>e.protected))return selection.length===1&&canCaptureProtected(selection[0],card,rules)?{ok:true}:{ok:false,reason:'An Esun pile must be captured whole and alone by a legal matching or additive partition.'};
+    if(selection.some(e=>e.protected))return selection.length===1&&canCaptureProtected(selection[0],card,rules)?{ok:true}:{ok:false,reason:'A protected pile must be captured whole and alone by a legal matching or additive partition.'};
     if(rules.distinctCaptureRanks&&selection.flatMap(cardsInElement).length>1){
       const ranks=[card,...selection.flatMap(cardsInElement)].map(c=>c.declaredValue??c.rank);
       if(new Set(ranks).size!==ranks.length)return {ok:false,reason:'A multi-card Yorùbá capture must contain distinct ranks, different from the played card.'};
@@ -4213,7 +4213,7 @@
     return describeCapture(loose,card,{...rules,protectedBuilds:false,allMatchingFaces:!rules.distinctCaptureRanks}).ok;
   }
   function describeProtectedBuild(selection,card,remainingHand,rules,value){
-    if(!selection.length||selection.some(e=>e.type!=='loose'))return {ok:false,reason:'Form an Esun from a hand card and loose table cards; existing protected piles cannot be changed.'};
+    if(!selection.length||selection.some(e=>e.type!=='loose'))return {ok:false,reason:'Form a protected pile from a hand card and loose table cards; existing protected piles cannot be changed.'};
     const cards=[card,...selection.flatMap(cardsInElement)],element={type:'build',value,groups:[cards],protected:true};
     const witness=remainingHand.find(c=>(cardValues(c,rules).length?cardValues(c,rules):[c.rank]).includes(value)&&canCaptureProtected(element,c,rules));
     if(!witness)return {ok:false,reason:'Keep a card that can legally capture the whole protected pile.'};
@@ -4704,7 +4704,7 @@
         }
         const base={kind:'handDeclare',cardIds:cards.map(c=>c.id),targetIds:[],...(wild?{wildValue}:{}),points};
         if(points)options.push({...base,label:names.join(' + ')+' · '+points+' points'+(wild?' · 7♥ as '+wildValue:'')});
-        if(state.rules.declarationBank15&&sum===15)options.push({...base,bank:true,points:points+1,label:[...names,'Escoba en mano'].join(' + ')+' · '+(points+1)+' points'});
+        if(state.rules.declarationBank15&&sum===15)options.push({...base,bank:true,points:points+1,label:[...names,'Bank a hand totaling 15'].join(' + ')+' · '+(points+1)+' points'});
       }
     }
     return options;
@@ -4719,8 +4719,8 @@
       {kind:'openingChoice',destination:'hand',targetIds:[],label:'Keep the drawn card'},
       {kind:'openingChoice',destination:'table',targetIds:[],label:'Place the drawn card on the table'}];
     if(state.orangeWindow)return [
-      {kind:'orangeClaim',playerIndex:state.turn,targetIds:[],label:'Call orange · 10 points'},
-      {kind:'orangePass',playerIndex:state.turn,targetIds:[],label:'Pass the orange call'}];
+      {kind:'orangeClaim',playerIndex:state.turn,targetIds:[],label:'Claim hearts and diamonds · 10 points'},
+      {kind:'orangePass',playerIndex:state.turn,targetIds:[],label:'Pass the bonus claim'}];
     const actions=handDeclarationOptions(state).filter(a=>!cardId||a.cardIds.includes(cardId));
     if(state.rules.profileEconomy==='papillon'){
       if(!papillonCanCapture(state))actions.push({kind:'spreadHand',cardIds:state.players[state.turn].hand.map(c=>c.id),targetIds:[],label:'Spread your hand on the table'});
@@ -4738,7 +4738,7 @@
     if(state.openingFlow&&state.opening?.stage==='bid')return {title:'Opening bid',message:'Choose one of the allowed bids before the opening continues.',handSelectable:false,tableSelectable:false};
     if(state.openingFlow&&state.opening?.stage==='play')return {title:'Opening turn',message:state.opening.ruleType==='bid'?'Build '+state.opening.bid+' or play a matching card.':'Play one turn before the opening sequence continues.',handSelectable:true,tableSelectable:true};
     if(state.opening?.stage==='keepOrTable')return {title:'Chkobba opening',message:state.turn===viewer?'Keep your drawn card, or place it in the four-card opening layout.':'The first player is choosing where to place the drawn card.',handSelectable:false,tableSelectable:false};
-    if(state.orangeWindow)return {title:'Orange call',message:'The capture contained hearts (red) and diamonds (yellow). The current caller can claim 10 points or pass.',handSelectable:false,tableSelectable:false};
+    if(state.orangeWindow)return {title:'Heart-and-diamond bonus',message:'The captured table cards included hearts and diamonds. Claim 10 points or pass.',handSelectable:false,tableSelectable:false};
     if(state.players[state.turn]?.declaredGroup?.length)return {title:'Declared group',message:'Play the remaining declared cards before selecting another card.',handSelectable:true,tableSelectable:true};
     if(state.rules.profileEconomy==='papillon'&&(state.papillonForcedSpread===state.turn||state.turn===viewer&&!papillonCanCapture(state)))return {title:'Spread the hand',message:state.papillonForcedSpread===state.turn?'After a sauterelle, spread the whole hand and pay one counter per card to the pool.':'No legal capture is available. Spread the whole hand and pay one counter per card to the pool.',handSelectable:false,tableSelectable:false};
     if(state.turn===viewer&&(state.rules.handDeclaration||'none')!=='none'&&handDeclarationOptions(state).length)return {title:'Declaration available',message:'You may expose a qualifying three-card combination for its bonus before playing.',handSelectable:true,tableSelectable:true};
@@ -4769,7 +4769,7 @@
   function claimStatus(state,playerIndex=state?.turn){
     if(state?.phase==='playing'&&['cassino','hungarian'].includes(state.rules.claimRule)){
       if(!Number.isInteger(playerIndex)||!state.players[playerIndex])return {ok:false,reason:'Choose a valid claimant.'};
-      if(state.opening||state.orangeWindow)return {ok:false,reason:'Resolve the opening or orange call first.'};
+      if(state.opening||state.orangeWindow)return {ok:false,reason:'Resolve the opening or bonus claim first.'};
       const sides=scoringSides(state),points=lockedClaimPoints(state),scores=sides.map((side,i)=>side.score+points[i].total),winner=sideFor(state.rules,playerIndex);
       return scores[winner]>=state.rules.winningScore?{ok:true,points,scores,winner,playerIndex}:{ok:false,reason:'Your secured captured points have not reached '+state.rules.winningScore+'.',points,scores,playerIndex};
     }
@@ -5105,7 +5105,7 @@
         return {ok:true,profileAction:{kind:'orangeClaim',playerIndex:state.turn,falseOrange:true}};
       return option?{ok:true,profileAction:option}:{ok:false,reason:'That declaration or special action is not available now.'};
     }
-    if(state.opening?.stage==='keepOrTable'||state.orangeWindow)return {ok:false,reason:'Resolve the opening choice or orange call first.'};
+    if(state.opening?.stage==='keepOrTable'||state.orangeWindow)return {ok:false,reason:'Resolve the opening choice or bonus claim first.'};
     if(state.rules.seepRules&&state.opening?.stage==='bid'){
       if(state.turn!==state.opening.bidder||action?.kind!=='bid'||!legalSeepBids(state).some(b=>b.value===action.value))
         return {ok:false,reason:'Bid the value of a 9, 10, jack, queen or king in your opening hand.'};
@@ -5156,9 +5156,9 @@
     } else {
       if(state.rules.lockedRankBuilds){
         const locked=selected.filter(e=>e.type==='build'&&e.lockedRank);
-        if(locked.some(e=>e.lockedRank!==card.rank)||locked.length&&selected.flatMap(cardsInElement).some(c=>c.rank!==card.rank))return {ok:false,reason:'Only another equal-rank card may extend a locked tripe.'};
+        if(locked.some(e=>e.lockedRank!==card.rank)||locked.length&&selected.flatMap(cardsInElement).some(c=>c.rank!==card.rank))return {ok:false,reason:'Only another equal-rank card may extend a locked equal-rank pile.'};
         const cards=[card,...selected.flatMap(cardsInElement)];
-        if(cards.length>1&&cards.every(c=>c.rank===card.rank)&&!cardValues(card,state.rules).includes(action.value))return {ok:false,reason:'Equal ranks form a locked tripe at their matching value, not their sum.'};
+        if(cards.length>1&&cards.every(c=>c.rank===card.rank)&&!cardValues(card,state.rules).includes(action.value))return {ok:false,reason:'Equal ranks form a locked equal-rank pile at their matching value, not their sum.'};
       }
       if (!state.rules.protectedBuilds&&own.length && !state.rules.pirateBuilds && !own.some(e => selectedIds.includes(e.id))) {
         return {ok:false,reason:'Finish your current build first, or enable Pirate Builds.'};
@@ -5211,7 +5211,7 @@
   // All currently legal builds have numerical targets. If a future rule
   // supports non-numerical face-rank builds, their target can be J, Q or K.
   function buildActionLabel(_card, value, build, _rules) {
-    if(build.protected)return 'Protect as Esun';
+    if(build.protected)return 'Create protected pile';
     const title = build.operation === 'lower' ? 'Lower to' : build.operation === 'raise' ? 'Raise to'
       : build.kind === 'multiple' ? 'Multiple Build' : 'Build';
     return `${title} ${build.signedValue??value}`;
@@ -5220,7 +5220,7 @@
     if (!state.rules.builds || !cardId) return [];
     if(state.rules.protectedBuilds){
       const hand=state.players[state.turn].hand,values=[...new Set(hand.filter(c=>c.id!==cardId).flatMap(c=>cardValues(c,state.rules).length?cardValues(c,state.rules):[c.rank]))];
-      return values.map(value=>({kind:'build',cardId,targetIds:targetIds||[],value,mode:'protected',label:'Protect as Esun'})).filter(action=>validateAction(state,action).ok);
+      return values.map(value=>({kind:'build',cardId,targetIds:targetIds||[],value,mode:'protected',label:'Create protected pile'})).filter(action=>validateAction(state,action).ok);
     }
     if(state.rules.seepRules)return state.opening?.stage==='bid'?[]:seepBuildOptions(state,cardId,targetIds);
     const hand = state.players[state.turn].hand;
@@ -5363,12 +5363,12 @@
     if(kind==='orangeClaim'||kind==='orangePass'){
       if(option.falseOrange){
         player.profilePoints=(player.profilePoints||0)-10;
-        state.lastAction=player.name+' made a false orange call and lost 10 points.';state.log.push(state.lastAction);
+        state.lastAction=player.name+' made an incorrect heart-and-diamond claim and lost 10 points.';state.log.push(state.lastAction);
         return {ok:true,description:state.lastAction};
       }
       const window=state.orangeWindow;
-      if(kind==='orangeClaim'){player.profilePoints=(player.profilePoints||0)+10;state.lastAction=player.name+' called orange for 10 points.';}
-      else {window.passed.push(seat);state.lastAction=player.name+' passed the orange call.';}
+      if(kind==='orangeClaim'){player.profilePoints=(player.profilePoints||0)+10;state.lastAction=player.name+' claimed the heart-and-diamond bonus for 10 points.';}
+      else {window.passed.push(seat);state.lastAction=player.name+' passed the heart-and-diamond claim.';}
       state.log.push(state.lastAction);
       if(kind==='orangePass'&&window.passed.length<state.players.length){state.turn=seatAfter(state.rules,seat);return {ok:true,description:state.lastAction};}
       state.turn=window.nextTurn;state.orangeWindow=null;completePlayedTurn(state,window.resume.playerIndex,window.resume.swept);
@@ -5536,7 +5536,7 @@
     // Resolve an earned capture/sweep win before an optional orange call.
     if(state.rules.orangeClaims&&finishProfileImmediate(state))return {ok:true,description};
     if(effectiveKind==='capture'&&state.rules.orangeClaims&&checked.selected.some(e=>cardsInElement(e).some(c=>c.suit==='H'))&&checked.selected.some(e=>cardsInElement(e).some(c=>c.suit==='D'))){
-      state.orangeWindow={actor:playerIndex,nextTurn:state.turn,passed:[],resume:{playerIndex,swept}};state.turn=playerIndex;state.lastAction+=' Orange may be called for 10 points.';
+      state.orangeWindow={actor:playerIndex,nextTurn:state.turn,passed:[],resume:{playerIndex,swept}};state.turn=playerIndex;state.lastAction+=' A heart-and-diamond bonus may be claimed for 10 points.';
     }else completePlayedTurn(state,playerIndex,swept);
     return {ok:true,description};
   }
@@ -5585,7 +5585,7 @@
   const bonusLabel=id=>id.slice(1)+symbol(id[0]);
   function scoreCategories(rules){
     if(CAPTURE_SCORE_PROFILES.includes(rules.scoreProfile))return familyScoreCategories(rules);
-    if(rules.seepRules)return [['cardPoints','Card points'],...(rules.seepVariant==='thirty'?[['cards','Most cards (4)'],['satthi','Satthi bonus']]:[]),['sweeps','Sweep points'],['total','This hand (total)']];
+    if(rules.seepRules)return [['cardPoints','Card points'],...(rules.seepVariant==='thirty'?[['cards','Most cards (4)'],['satthi','All-points bonus']]:[]),['sweeps','Sweep points'],['total','This hand (total)']];
     const s=scoreSpec(rules),rows=[];
     if(rules.scoreProfile==='haitian')rows.push(['cards','Captured-card bands (0–30)']);
     if(rules.haitianSetBonus)rows.push(['haitianSets','Four kings / four aces (10 each)']);
@@ -5619,7 +5619,7 @@
   }
   function scoreHelp(rules){
     if(CAPTURE_SCORE_PROFILES.includes(rules.scoreProfile))return [['Capture protocol',rules.name],['Score',familyScoreCategories(rules).filter(row=>row[0]!=='total').map(row=>row[1]).join('; ')],['Rules reference','See the documented variation and the live phase instructions.']];
-    if(rules.seepRules&&rules.seepVariant==='thirty')return [['Point cards','10♦ = 12; 9♠ = 9; 2♠ and each ace = 1.'],['Most cards','4 points. Taking all 30 card points scores 60 (Satthi).'],['Sweep','The value of the played card; no sweep on the final play.'],['Baazi','Win by a cumulative lead of 30. There is no fewer-than-nine-points loss.']];
+    if(rules.seepRules&&rules.seepVariant==='thirty')return [['Point cards','10♦ = 12; 9♠ = 9; 2♠ and each ace = 1.'],['Most cards','4 points. Taking all 30 card points scores 60.'],['Sweep','The value of the played card; no sweep on the final play.'],['Match victory','Win by a cumulative lead of 30. There is no fewer-than-nine-points loss.']];
     if(rules.seepRules)return [['Spades','Their face value: A=1, J=11, Q=12, K=13.'],
       ['Other aces','1 point each.'],['10♦','6 points.'],['Sweep','50 points; 25 on the opening play; none on the final play.'],
       ['Baazi','Win with a cumulative lead of 100, or when the other team scores fewer than 9 in a deal.']];
@@ -5631,7 +5631,7 @@
     if(s.eachCard)lines.push(['Captured cards','1 point each.']);
     if(s.redCardPoints)lines.push(['Red cards','2–9 score 1 each; A, 10 and faces score 2 each. Black cards score no card points.']);
     if((rules.handDeclaration||'none')!=='none')lines.push(['Declarations','Declare and expose qualifying three-card combinations before playing them; the bonus is added to the deal score.']);
-    if(rules.orangeClaims)lines.push(['Orange','Capturing both mapped red (hearts) and yellow (diamonds) table cards opens a 10-point call.']);
+    if(rules.orangeClaims)lines.push(['Heart-and-diamond bonus','Capturing at least one heart and one diamond from the table opens a 10-point claim.']);
     if(rules.profileEconomy==='papillon')lines.push(['Counters','All transfers, table payments and the pool are tracked as game counters. Most net counters after the agreed dealer circuits wins.']);
     if(rules.completeRankBonus)lines.push(['Complete ranks',points(rules.completeRankBonus)+' for each complete set of four sevens, sixes, or aces.']);
     if((rules.sweepValue||'fixed')!=='fixed')lines.push(['Sweep values',rules.sweepValue==='sum'?'Sum of all captured card values including the played card; jacks do not score.':rules.sweepValue==='bellaDonna'?'Including the played card: 1 per black card and 2 per red card.':'10 points for four or more table cards, otherwise 5; the played card is excluded.']);

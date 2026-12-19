@@ -1,10 +1,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 globalThis.FishingPresetOptions=require('../src/preset-options.js');
 const E=require('../src/engine.js'),app=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
-function harness(saved=null,current=E.rulesFor()){
+function harness(saved=null,current=E.rulesFor(),ui=null){
   const markup=app.slice(app.indexOf('  const SETTING_INFO = {'),app.indexOf('  function renderMenu()'));
   const state=app.slice(app.indexOf('  function openSettings('),app.indexOf("  app.addEventListener('change'"));
-  return new Function('E','customRules','current',"let game={rules:current},hasSavedMatch=true,draft=null,draftPreset='classic',customDraft=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;function startNewMatch(rules){game={rules:E.normalizeRules(rules)};modal='';draft=null;}"+markup+state+"return {open:openSettings,navigate:navigateNewGame,back:backNewGame,previous:startPreviousRules,played:()=>game.rules,choose:selectVariation,set:updateDraftSetting,html:renderSettings,info:()=>{difficultyInfoOpen=true;},difficulty:v=>{draft.difficulty=v;},issues:()=>{rulesIssuesOpen=true;},rules:()=>({...draft}),preset:()=>draftPreset,effective:effectiveDraftRules};")(E,saved,current);
+  return new Function('E','customRules','current','ui',"let game={rules:current},hasSavedMatch=true,draft=null,draftPreset='classic',customDraft=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app=ui||{querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;function startNewMatch(rules){game={rules:E.normalizeRules(rules)};modal='';draft=null;}"+markup+state+"return {open:openSettings,navigate:navigateNewGame,back:backNewGame,previous:startPreviousRules,played:()=>game.rules,choose:selectVariation,set:updateDraftSetting,html:renderSettings,info:()=>{difficultyInfoOpen=true;},difficulty:v=>{draft.difficulty=v;},issues:()=>{rulesIssuesOpen=true;},rules:()=>({...draft}),preset:()=>draftPreset,effective:effectiveDraftRules,reset:resetDefaults,jump:jumpToRule,stage:()=>newGameStage,section:()=>rulesSection};")(E,saved,current,ui);
 }
 const make=()=>{const h=harness();h.open('newgame');return h;};
 const blocked=h=>/data-action="apply-settings"[^>]*disabled/.test(h.html());
@@ -64,4 +64,43 @@ test('New Game offers a direct restart and an ordered customization hub',()=>{
  assert.match(h.html(),/id="rules-area-deal"/);assert.doesNotMatch(h.html(),/id="rules-area-score"/);
  h.set('handSize',6);h.back();h.navigate('category','deal');assert.equal(h.rules().handSize,6);
  h.back();h.back();assert.match(h.html(),/Use Previous Rules/);
+});
+
+test('Only the customization hub has game actions; all main submenus have their own reset',()=>{
+  const h=harness();h.open('newgame','choice');h.navigate('customize');
+  assert.match(h.html(),/data-action="reset-defaults" data-value="all"/);
+  assert.equal((h.html().match(/data-action="apply-settings"/g)||[]).length,1);
+  assert.match(h.html(),/>Cancel<\/button>/);
+  for(const key of ['preset','players','deck','deal','turn','values','capture','build','score']){
+    h.navigate(key==='preset'?'preset':'category',key);
+    const html=h.html();
+    assert.equal((html.match(/data-action="reset-defaults"/g)||[]).length,1,key);
+    assert.ok(html.includes('data-action="reset-defaults" data-value="'+key+'"'),key);
+    assert.doesNotMatch(html,/data-action="apply-settings"|>Cancel<\/button>/,key);
+  }
+});
+test('Category resets restore preset defaults without discarding unrelated edits',()=>{
+  const h=harness();h.open('newgame','choice');h.navigate('customize');h.choose('royal');
+  const base=h.rules();h.set('winningScore',31);h.set('faceMode','classic');h.difficulty('expert');
+  h.reset('values');assert.equal(h.rules().royal,base.royal);assert.equal(h.rules().winningScore,31);
+  assert.equal(h.rules().difficulty,'expert');
+  h.set('faceMode','classic');h.reset('score');assert.equal(h.rules().winningScore,base.winningScore);assert.equal(h.rules().royal,false);
+  for(const [category,key,value] of [['deck','deckMode','40'],['deal','handSize',6],['turn','turnDirection',-1],['capture','directCapture',false],['build','builds',false],['players','playerCount',6]]){
+    h.set(key,value);h.reset(category);assert.deepEqual(h.rules()[key],base[key],key);
+  }
+  h.set('winningScore',31);h.reset('all');assert.equal(h.preset(),'royal');
+  assert.deepEqual(h.rules(),base);
+});
+test('A cross-category issue links to the individual conflicting rule and focuses it',()=>{
+  let focused=false,scrolled=false,sought='';
+  const control={focus:()=>focused=true};
+  const row={querySelector:()=>control,scrollIntoView:()=>scrolled=true,parentElement:null};
+  const section={querySelector:selector=>{sought=selector;return row;}};
+  const panel={scrollTop:0,querySelector:()=>section};
+  const h=harness(null,E.rulesFor(),{querySelector:selector=>selector==='.variations-content'?panel:null,querySelectorAll:()=>[]});
+  h.open('newgame','choice');h.navigate('customize');h.set('captureRule','total');h.issues();
+  assert.match(h.html(),/data-action="rules-jump" data-value="capture" data-key="captureRule"/);
+  assert.match(h.html(),/data-action="rules-jump" data-value="build" data-key="builds"/);
+  h.jump('build','builds');assert.equal(h.stage(),'category');assert.equal(h.section(),'build');
+  assert.equal(sought,'[data-rule-key="builds"]');assert.ok(focused&&scrolled);
 });

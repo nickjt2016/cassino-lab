@@ -121,3 +121,86 @@ test('Roomy cream deal map has distinct seat, table, and stock cells for every p
   assert.match(css,/\.visual-deal-map\s*\{[^}]*display: grid;[^}]*background: var\(--rules-card\)/);
   assert.match(css,/\.opening-deal-popup \.dialog \{[^}]*height: min\(94dvh, 860px\)/);
 });
+
+test('Changing the number of players clears old visual counts and assignments in either direction',()=>{
+  for(const [from,to] of [[2,6],[6,2],[3,4],[4,3],[5,6],[6,5]]){
+    const h=harness();h.set('playerCount',from);
+    // Equal final hands cannot divide 48 cards among five; use the legitimate
+    // unequal-hand policy so we can isolate opening allocation behavior.
+    h.refill('final','uneven');
+    const id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
+    act('open');act('count',{group:'all',delta:'1'});
+    act('select',{group:String(from-1)});act('pick',{slot:(from-1)+':0'});
+    act('assign',{card:'S1'});act('flip',{slot:(from-1)+':0'});
+    assert.equal(h.steps()[0].visual.counts.length,from);
+    assert.equal(h.steps()[0].visual.slots[(from-1)+':0'].card,'S1');
+    assert.match(h.html(),/Changing player count resets customized opening card allocations and assignments/);
+    const before=JSON.stringify(h.rules().openingSequence);
+    h.set('playerCount',from);assert.equal(JSON.stringify(h.rules().openingSequence),before);
+    h.set('playerCount',to);
+    assert.equal(h.popup(),'');assert.equal(h.steps()[0].visual,undefined);
+    const result=h.preview().results[0];
+    assert.deepEqual(result.allocation,Array(to).fill(4));
+    assert.equal(result.toTable,4);assert.equal(result.after,52-4*(to+1));
+    assert.ok(result.slots.every(slot=>slot.card==null&&slot.up===(slot.group==='table')));
+    assert.equal(E.validateRules(h.rules()).playable,true);
+    const state=E.makeState(h.rules(),to-1,[],1,()=>.5);
+    assert.equal(E.checkInvariants(state),null);
+    assert.equal(state.players.length,to);
+    assert.ok(state.players.every(player=>player.hand.length===4));
+  }
+});
+test('An older saved visual allocation with no reset metadata is repaired when player count changes',()=>{
+  const storage=new Map(),h=harness(storage),id=h.steps()[0].id;
+  h.act('count',{id,group:'all',delta:'1'});
+  h.act('pick',{id,slot:'table:0'});h.act('assign',{id,card:'D7'});
+  delete h.rules().openingSequence[0].visual.allocationDefault;
+  const saved=h.save('Old opening');assert.equal(saved.ok,true);
+  const fresh=harness(storage);fresh.select(saved.id);
+  assert.equal(fresh.steps()[0].visual.counts.length,2);
+  fresh.set('playerCount',6);
+  assert.equal(fresh.steps()[0].visual,undefined);
+  assert.equal(E.validateRules(fresh.rules()).playable,true);
+  assert.deepEqual(fresh.preview().results[0].allocation,Array(6).fill(4));
+});
+test('Opening reset keeps custom sequence structure, card requirements, replenishment, and other settings',()=>{
+  const h=harness();
+  h.set('winningScore',42);h.refill('when','turn');
+  h.rules().openingSequence=[
+    {id:'custom-first',kind:'deal',to:'all',pattern:'fixed',hand:2,table:2,rules:[{target:'table',condition:'exclude',cards:'jacks',action:'replace',placement:'bottom',timing:'before'}]},
+    {id:'custom-later',kind:'deal',to:'all',pattern:'fixed',hand:2,table:1},
+    {id:'begin',kind:'begin'}
+  ];
+  h.act('count',{id:'custom-first',group:'all',delta:'1'});
+  h.act('pick',{id:'custom-first',slot:'table:0'});h.act('assign',{id:'custom-first',card:'S1'});
+  h.act('count',{id:'custom-later',group:'0',delta:'1'});
+  h.act('pick',{id:'custom-later',slot:'table:0'});h.act('assign',{id:'custom-later',card:'D7'});
+  h.set('playerCount',6);
+  assert.deepEqual(h.steps().map(step=>step.id),['custom-first','custom-later','begin']);
+  assert.equal(h.steps()[0].rules[0].cards,'jacks');
+  assert.equal(h.steps()[0].visual,undefined);assert.equal(h.steps()[1].visual,undefined);
+  assert.deepEqual(h.preview().results[0].allocation,Array(6).fill(2));
+  assert.deepEqual(h.preview().results[1].allocation,Array(6).fill(2));
+  assert.equal(h.rules().winningScore,42);assert.equal(h.rules().replenishment.when,'turn');
+});
+test('Changing player count recalculates automatic stock splits and restores their table default',()=>{
+  const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
+  act('pattern',{value:'tableSplit'});
+  act('count',{group:'table',delta:'1'});
+  assert.equal(h.steps()[0].table,5);
+  h.set('playerCount',4);
+  assert.equal(h.steps()[0].pattern,'tableSplit');
+  assert.equal(h.steps()[0].table,4);
+  assert.deepEqual(h.preview().results[0].allocation,[12,12,12,12]);
+  assert.equal(h.preview().results[0].after,0);
+});
+test('Player-count reset discards concrete chosen-seat lists and explicit custom source cards',()=>{
+  const h=harness();
+  h.rules().openingSequence=[
+    {id:'custom-chosen',kind:'deal',to:'chosen',chosen:[0,1],hand:1,table:0,source:{kind:'cards',cards:['S1','D7']}},
+    {id:'begin',kind:'begin'}
+  ];
+  h.set('playerCount',6);
+  const step=h.steps()[0];assert.equal(step.to,'all');assert.deepEqual(step.chosen,[]);assert.deepEqual(step.source,{kind:'stock'});
+  assert.deepEqual(h.preview().results[0].allocation,Array(6).fill(1));
+});
