@@ -6,9 +6,9 @@ A single-player browser card game based on classic **Cassino**, designed as the 
 
 Once GitHub Pages is enabled, open **https://nickjt2016.github.io/cassino-lab/** on Android, desktop, or another modern browser. This is a hosted browser app: updates to `index.html` will be published at the same URL.
 
-Current release: **v0.13.8**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
+Current release: **v0.13.9**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
 
-## Unreleased v0.13.9 — Forest & Gold card selectors
+## v0.13.9 — Forest & Gold card selectors and compact customization
 
 - Use the same green and gold cells for deck composition, card values, scoring cards, and opening allocations, distinguishing excluded, single-copy and double-copy states with muted and gold count treatments. Keep actual playing-card faces unchanged.
 - Excluded (0×) cells fade further into the forest background; choose all-card quantities directly with 0×, 1×, and 2× buttons. Display total cards and extra duplicate copies instead of distinct cards.
