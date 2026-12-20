@@ -26,9 +26,16 @@ async function run(){
   html=html.replace("  const E = globalThis.CassinoEngine;","  const auditStorage=new Map(); const localStorage={getItem:k=>auditStorage.get(k)||null,setItem:(k,v)=>auditStorage.set(k,String(v)),removeItem:k=>auditStorage.delete(k)}; const E = globalThis.CassinoEngine;");
   html=html.replace(marker, `
    setTimeout(async()=>{
-    const results=[],settle=()=>new Promise(r=>setTimeout(r,260));
+    const results=[],settle=()=>new Promise(r=>setTimeout(r,340));
     const click=selector=>{const node=app.querySelector(selector);if(!node)throw Error('Missing '+selector);node.click();};
     const bounds=(selector='.overlay > .dialog')=>{const r=app.querySelector(selector).getBoundingClientRect();return [r.top,r.bottom,r.height,r.width];};
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const expectTransform=(node,from,to)=>{
+      const frames=node?.getAnimations().map(a=>a.effect.getKeyframes()).filter(k=>k[0]?.transform)||[];
+      if(reduced){if(frames.length)throw Error('Reduced motion should not animate navigation');return;}
+      if(!frames.some(k=>k[0].transform===from&&k.at(-1).transform===to))throw Error('Expected '+from+' → '+to+' but found '+JSON.stringify(frames));
+    };
+    const expectNoGhost=()=>{if(document.body.querySelector('.window-motion-ghost'))throw Error('A stale motion ghost remains');};
     const check=(name,got,expected)=>{if(got.some((n,i)=>Math.abs(n-expected[i])>1))throw Error(name+': '+got+' vs '+expected);results.push(name);};
     // Transparent groups inherit the actual page surface, not black.
     const surface=node=>{for(let el=node;el;el=el.parentElement){
@@ -42,7 +49,10 @@ async function run(){
       }
     };
     try{
-     click('[data-action="setup-new-game"]');await settle();
+     click('[data-action="setup-new-game"]');
+     expectTransform(app.querySelector('.setup-page'),'translateX(100%)','translateX(0%)');
+     if(!reduced)expectTransform(document.body.querySelector('.window-motion-ghost'),'translateX(0%)','translateX(-100%)');
+     await settle();expectNoGhost();results.push('New Game pushes horizontally from the right'); 
      const entry=bounds();
      if(Math.abs(entry[0])>1||Math.abs(entry[2]-innerHeight)>1||Math.abs(entry[3]-innerWidth)>1)throw Error('New Game did not fill the viewport');
      click('[data-action="new-game-customize"]');
@@ -59,7 +69,10 @@ async function run(){
      const input=app.querySelector('#preset-search');input.value='scopa';input.dispatchEvent(new Event('input',{bubbles:true}));await settle();check('Preset search',bounds(),hub);
      click('[data-action="toggle-preset-filter"]');await settle();check('Player filters',bounds(),hub);flat('.preset-filter-options');results.push('Flat preset list and filters');
      click('[data-action="toggle-preset-picker"]');await settle();check('Preset list closed',bounds(),hub);
-     click('[data-action="new-game-back"]');await settle();check('Back to customize',bounds(),hub);
+     click('[data-action="new-game-back"]');
+     expectTransform(app.querySelector('.setup-page'),'translateX(-100%)','translateX(0%)');
+     if(!reduced)expectTransform(document.body.querySelector('.window-motion-ghost'),'translateX(0%)','translateX(100%)');
+     await settle();expectNoGhost();check('Reverse horizontal push returns to Customize',bounds(),hub);
      for(const key of ['players','deck','deal','turn','values','capture','build','score']){
       click('[data-action="new-game-category"][data-value="'+key+'"]');await settle();check(key,bounds(),hub);
       if(['deck','turn','values','capture','build','score'].includes(key)){flat('.rules-group');results.push('Flat '+key+' groups');}
@@ -157,7 +170,9 @@ async function run(){
        results.push('Green card cells distinguish 0, 1 and 2 copies with symbolic jokers');
        click('[data-action="deck-editor-back"]');await settle();
       }
-      if(key==='deal'){flat('.sequence-step');flat('.sequence-refill');click('[data-action="opening-visual-open"]');await settle();const edit=bounds('.opening-deal-popup .dialog');if(edit[0]<0||edit[1]>innerHeight+1||edit[2]<=0)throw Error('Deal card popup escaped viewport');flat('.visual-deal-map');flat('.visual-deal-toolbar');results.push('Deal cards editor is an in-bounds task popup without nested frames');click('[data-action="opening-visual-close"]');await settle();}
+      if(key==='deal'){flat('.sequence-step');flat('.sequence-refill');click('[data-action="opening-visual-open"]');const popupPanel=app.querySelector('.opening-deal-popup .dialog');
+       if(!reduced&&!popupPanel.getAnimations().some(a=>a.effect.getKeyframes()[0]?.transform?.startsWith('translateY(')))throw Error('Deal popup must reveal vertically');
+       await settle();const edit=bounds('.opening-deal-popup .dialog');if(edit[0]<0||edit[1]>innerHeight+1||edit[2]<=0)throw Error('Deal card popup escaped viewport');flat('.visual-deal-map');flat('.visual-deal-toolbar');results.push('Deal cards editor is an in-bounds task popup without nested frames');click('[data-action="opening-visual-close"]');if(!reduced&&!document.body.querySelector('.window-motion-ghost .dialog')?.getAnimations().some(a=>a.effect.getKeyframes().at(-1)?.transform?.startsWith('translateY(')))throw Error('Deal popup must descend when closed');await settle();expectNoGhost();results.push('Deal popup reveals vertically and descends on dismissal');}
       if(key==='values'){click('#rule-customizeCardValues');await settle();flat('.custom-value-editor');click('#rule-customizeCardValues');await settle();results.push('Flat card value editor');}
       if(key==='score'){click('#rule-customizeCardPoints');await settle();flat('.card-point-editor');click('#rule-customizeCardPoints');await settle();results.push('Flat card point editor');}
       click('[data-action="new-game-back"]');await settle();
@@ -177,7 +192,7 @@ async function run(){
      await nativeBack();if(newGameStage!=='choice')throw Error('Back did not return to New Game');
      await nativeBack();if(modal||history.state?.fishingLabBackGuard)throw Error('Back did not release the guard at home');
      results.push('Native history Back follows menu hierarchy and releases the guard at home');
-     click('[data-action="settings"]');await settle();click('[data-action="menu-tab"][data-value="troubleshooting"]');await settle();flat('.cpu-playtest-options');
+     click('[data-action="settings"]');if(!reduced&&!app.querySelector('.overlay .dialog').getAnimations().some(a=>a.effect.getKeyframes()[0]?.transform?.startsWith('translateY(')))throw Error('Settings popup must reveal vertically');await settle();expectNoGhost();click('[data-action="menu-tab"][data-value="troubleshooting"]');await settle();flat('.cpu-playtest-options');
      click('[data-action="menu-tab"][data-value="general"]');await settle();click('[data-action="open-soundboard"]');await settle();flat('.soundboard-category');flat('.soundboard-status');flat('.soundboard-summary');results.push('Flat Settings and Soundboard sections');
      parent.postMessage({kind:'frame-checks',passed:results},'*');
     }catch(error){parent.postMessage({kind:'frame-checks',passed:results,error:String(error.stack||error)},'*');}

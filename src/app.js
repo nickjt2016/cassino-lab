@@ -2081,7 +2081,7 @@
   }
   // Window transitions are independent of card-motion preferences and do not
   // replay when editing a control. A noninteractive copy survives DOM removal,
-  // including screen changes, so the old window can finish its fade.
+  // including screen changes, so the old window can finish its transition.
   function windowMotionEnabled(){
     return !!app.ownerDocument&&!app.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   }
@@ -2106,37 +2106,129 @@
     const clear=()=>{if(windowSizeAnimations.get(panel)===animation)windowSizeAnimations.delete(panel);};
     animation.onfinish=clear;animation.oncancel=clear;
   }
+  const WINDOW_PUSH_MS=240,WINDOW_REVEAL_MS=220,WINDOW_EASING='cubic-bezier(.2,.75,.25,1)';
+  const windowTransitions=new Map();
+  function cancelWindowTransition(channel){
+    windowTransitions.get(channel)?.finish();
+  }
+  function windowTransitionSheet(root){
+    return root?.querySelector(':scope > .dialog, :scope > .themed-choice-sheet')||null;
+  }
+  function windowBackdrop(root){
+    return app.ownerDocument.defaultView?.getComputedStyle?.(root)?.backgroundColor||'transparent';
+  }
+  function windowLiftDistance(root,sheet){
+    if(!root||!sheet)return 0;
+    return Math.max(1,Math.ceil(root.getBoundingClientRect().bottom-sheet.getBoundingClientRect().top)+2);
+  }
   function windowSnapshot(node){
     if(!node||!windowMotionEnabled())return null;
-    const copy=node.cloneNode(true);
-    // Freeze a fading frame at its actual size even mid-resize. Its clone
-    // otherwise reflows immediately to the new natural size.
-    const panel=node.querySelector(':scope > .dialog'),copyPanel=copy.querySelector(':scope > .dialog');
-    if(panel&&copyPanel){
-      const {width,height}=panel.getBoundingClientRect();
-      Object.assign(copyPanel.style,{width:width+'px',height:height+'px',maxWidth:width+'px',maxHeight:height+'px'});
+    const bounds=node.getBoundingClientRect(),copy=node.cloneNode(true);
+    if(!bounds.width||!bounds.height)return null;
+    const sheet=windowTransitionSheet(node),copySheet=windowTransitionSheet(copy);
+    // Freeze the exiting surface in its actual geometry. A fixed clone
+    // outside #app survives live DOM replacement without duplicating focus.
+    if(sheet&&copySheet){
+      const {width,height}=sheet.getBoundingClientRect();
+      Object.assign(copySheet.style,{width:width+'px',height:height+'px',maxWidth:width+'px',maxHeight:height+'px'});
     }
+    const background=windowBackdrop(node),lift=windowLiftDistance(node,sheet);
+    if(node.classList.contains('themed-choice-shade'))copy.classList.add('overlay');
+    Object.assign(copy.style,{position:'fixed',inset:'auto',left:bounds.left+'px',top:bounds.top+'px',
+      width:bounds.width+'px',height:bounds.height+'px',maxWidth:'none',maxHeight:'none',margin:'0',backgroundColor:background});
     const originals=[node,...node.querySelectorAll('*')],clones=[copy,...copy.querySelectorAll('*')];
     const scroll=originals.map((el,i)=>({el:clones[i],top:el.scrollTop,left:el.scrollLeft})).filter(p=>p.top||p.left);
-    copy.classList.remove('window-enter');copy.classList.add('window-fade-ghost');
+    copy.classList.add('window-motion-ghost');
     copy.inert=true;copy.setAttribute('aria-hidden','true');
-    // IDs on the fading copy must not compete with the live dialog.
+    // IDs on the visual copy must never compete with live controls.
     for(const el of [copy,...copy.querySelectorAll('[id]')])el.removeAttribute('id');
-    return {copy,scroll};
+    return {copy,sheet:copySheet,scroll,lift,background};
   }
-  function fadeWindowOut(snapshot){
+  function mountWindowSnapshot(snapshot){
     if(!snapshot)return;
-    const {copy,scroll}=snapshot;
-    app.ownerDocument.body.appendChild(copy);
-    for(const p of scroll){p.el.scrollTop=p.top;p.el.scrollLeft=p.left;}
-    const remove=()=>copy.remove();
-    copy.addEventListener('animationend',event=>{if(event.target===copy)remove();});
-    setTimeout(remove,250);
+    app.ownerDocument.body.appendChild(snapshot.copy);
+    for(const p of snapshot.scroll){p.el.scrollTop=p.top;p.el.scrollLeft=p.left;}
   }
-  function fadeWindowIn(node){
-    if(!node||!windowMotionEnabled())return;
-    node.classList.remove('window-enter');void node.offsetWidth;node.classList.add('window-enter');
-    node.addEventListener('animationend',event=>{if(event.target===node)node.classList.remove('window-enter');},{once:true});
+  function runWindowTransition(channel,snapshot,tracks,duration){
+    cancelWindowTransition(channel);
+    if(!windowMotionEnabled())return;
+    mountWindowSnapshot(snapshot);
+    const animations=[];
+    for(const {node,frames} of tracks){
+      if(!node?.animate)continue;
+      try{animations.push(node.animate(frames,{duration,easing:WINDOW_EASING,fill:'both'}));}catch(_){}
+    }
+    if(!animations.length){snapshot?.copy.remove();return;}
+    let done=false,timer;
+    const entry={finish:()=>{
+      if(done)return;done=true;clearTimeout(timer);
+      for(const animation of animations)animation.cancel();
+      snapshot?.copy.remove();
+      if(windowTransitions.get(channel)===entry)windowTransitions.delete(channel);
+    }};
+    windowTransitions.set(channel,entry);
+    // A timeout also releases snapshots in browsers that cancel a moving node
+    // while an ordinary edit redraws it. The new route never waits on motion.
+    timer=setTimeout(entry.finish,duration+80);
+    Promise.all(animations.map(animation=>animation.finished)).then(entry.finish,()=>{});
+  }
+  function pushWindowPage(channel,snapshot,incoming,direction=1){
+    const dir=direction<0?-1:1,tracks=[];
+    if(snapshot)tracks.push({node:snapshot.copy,frames:[{transform:'translateX(0%)'},{transform:'translateX('+(-dir*100)+'%)'}]});
+    if(incoming)tracks.push({node:incoming,frames:[{transform:'translateX('+(dir*100)+'%)'},{transform:'translateX(0%)'}]});
+    runWindowTransition(channel,snapshot,tracks,WINDOW_PUSH_MS);
+  }
+  function revealWindowPopup(channel,snapshot,incoming){
+    const tracks=[],sheet=windowTransitionSheet(incoming);
+    if(snapshot?.sheet){
+      tracks.push({node:snapshot.sheet,frames:[{transform:'translateY(0px)'},{transform:'translateY('+snapshot.lift+'px)'}]});
+      // If a replacement popup is present, don't double-darken its backdrop.
+      if(incoming)snapshot.copy.style.backgroundColor='transparent';
+      else tracks.push({node:snapshot.copy,frames:[{backgroundColor:snapshot.background},{backgroundColor:'transparent'}]});
+    }
+    if(sheet){
+      const lift=windowLiftDistance(incoming,sheet);
+      tracks.push({node:sheet,frames:[{transform:'translateY('+lift+'px)'},{transform:'translateY(0px)'}]});
+      if(!snapshot)tracks.push({node:incoming,frames:[{backgroundColor:'transparent'},{backgroundColor:windowBackdrop(incoming)}]});
+    }
+    runWindowTransition(channel,snapshot,tracks,WINDOW_REVEAL_MS);
+  }
+  function dealViewDepth(key){
+    if(key?.includes(':deck:'))return 2;
+    if(key?.includes(':hand:'))return 1;
+    return 0;
+  }
+  function pushWindowSheet(channel,snapshot,incoming,direction=1){
+    // The task popup's shell and scrim stay put while its drill-down pages
+    // push inside the sheet. Clip both moving panels to their settled frame.
+    const sheet=windowTransitionSheet(incoming),dir=direction<0?-1:1,tracks=[];
+    if(snapshot?.sheet){
+      snapshot.copy.style.backgroundColor='transparent';
+      tracks.push({node:snapshot.sheet,frames:[
+        {transform:'translateX(0%)',clipPath:'inset(0)'},
+        {transform:'translateX('+(-dir*100)+'%)',clipPath:dir>0?'inset(0 0 0 100%)':'inset(0 100% 0 0)'}
+      ]});
+    }
+    if(sheet)tracks.push({node:sheet,frames:[
+      {transform:'translateX('+(dir*100)+'%)',clipPath:dir>0?'inset(0 100% 0 0)':'inset(0 0 0 100%)'},
+      {transform:'translateX(0%)',clipPath:'inset(0)'}
+    ]});
+    runWindowTransition(channel,snapshot,tracks,WINDOW_PUSH_MS);
+  }
+  function setupPageDepth(key){
+    if(key==='settings:choice')return 1;
+    if(key==='settings:customize')return 2;
+    if(key==='settings:preset'||key.startsWith('settings:category:'))return 3;
+    if(key==='settings:deck-editor')return 4;
+    return 0;
+  }
+  function mainWindowMotion(oldKey,key,oldPage,newPage,oldHome,newHome){
+    // The home and setup destinations are pages, not sheets. A game start
+    // only pushes the setup page away: never transform the live card table.
+    if(oldPage&&newPage)return {kind:'push',direction:setupPageDepth(key)<setupPageDepth(oldKey)?-1:1};
+    if(newPage&&!oldKey&&oldHome)return {kind:'push',direction:1};
+    if(oldPage&&!key)return {kind:'push',direction:newHome?-1:1};
+    return {kind:'reveal',direction:1};
   }
   function mainWindowKey(){
     if(!modal)return '';
@@ -2151,7 +2243,7 @@
     let popup=root.querySelector(':scope > .opening-deal-popup');
     const markup=modal==='settings'&&openingDealPopupId?renderOpeningDealPopup():'';
     if(!markup){
-      if(popup){const snapshot=windowSnapshot(popup);popup.remove();fadeWindowOut(snapshot);}
+      if(popup){cancelWindowTransition('choice');cancelWindowTransition('deal');const snapshot=windowSnapshot(popup);popup.remove();revealWindowPopup('deal',snapshot,null);}
       if(parent?.hasAttribute('data-deal-popup-parent')){
         parent.inert=false;parent.removeAttribute('data-deal-popup-parent');parent.removeAttribute('aria-hidden');if(root.classList.contains('setup-page'))parent.removeAttribute('aria-modal');else parent.setAttribute('aria-modal','true');
       }
@@ -2159,14 +2251,17 @@
     }
     const key=openingDealPopupId+':'+(visualDealView.deck?'deck:'+String(visualDealView.slot||''):visualDealView.group==null?'seating':'hand:'+visualDealView.group);
     if(!popup){
+      cancelWindowTransition('main');cancelWindowTransition('deal');
       root.insertAdjacentHTML('beforeend','<div class="overlay opening-deal-popup" role="presentation"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="opening-deal-popup-title">'+markup+'</section></div>');
-      popup=root.querySelector(':scope > .opening-deal-popup');popup.dataset.popupView=key;fadeWindowIn(popup);
+      popup=root.querySelector(':scope > .opening-deal-popup');popup.dataset.popupView=key;revealWindowPopup('deal',null,popup);
     }else{
-      const change=popup.dataset.popupView!==key,snapshot=change?windowSnapshot(popup):null;
+      const oldView=popup.dataset.popupView,change=oldView!==key;
+      if(change){cancelWindowTransition('choice');cancelWindowTransition('deal');}
+      const snapshot=change?windowSnapshot(popup):null;
       const panel=popup.querySelector('.dialog'),previous=readWindowSize(panel);
       syncDialogContent(panel,markup);popup.dataset.popupView=key;
       animateWindowResize(panel,previous);
-      if(change){fadeWindowOut(snapshot);fadeWindowIn(panel);}
+      if(change)pushWindowSheet('deal',snapshot,popup,dealViewDepth(key)<dealViewDepth(oldView)?-1:1);
     }
     if(parent){parent.inert=true;parent.setAttribute('data-deal-popup-parent','');parent.setAttribute('aria-hidden','true');if(!root.classList.contains('setup-page'))parent.setAttribute('aria-modal','false');}
     syncSetupFocus();
@@ -2177,7 +2272,11 @@
     if(!app.ownerDocument)return renderApp(mode);
     if(themedChoicePanel?.inline)closeThemedChoice(false);
     const old=app.querySelector('.overlay'),oldKey=old?.dataset.windowKey||'',key=mainWindowKey();
-    const changed=!!old&&oldKey!==key,snapshot=changed?windowSnapshot(old):null;
+    const home=app.querySelector('.launch-screen'),oldPage=!!old?.classList.contains('setup-page');
+    const newPage=modal==='settings'&&!!newGameStage,newHome=screen==='home'&&!modal;
+    const changed=oldKey!==key,plan=mainWindowMotion(oldKey,key,oldPage,newPage,!!home,newHome);
+    if(changed){cancelWindowTransition('main');cancelWindowTransition('deal');cancelWindowTransition('choice');}
+    const outgoing=old||(plan.kind==='push'?home:null),snapshot=changed?windowSnapshot(outgoing):null;
     const previous=readWindowSize(old?.querySelector(':scope > .dialog'));
     renderApp(mode);
     const next=app.querySelector('.overlay');
@@ -2185,10 +2284,11 @@
       next.dataset.windowKey=key;
       const panel=next.querySelector(':scope > .dialog');
       animateWindowResize(panel,previous);
-      if(!old)fadeWindowIn(next);
-      else if(changed)fadeWindowIn(panel);
     }
-    fadeWindowOut(snapshot);
+    if(changed){
+      if(plan.kind==='push')pushWindowPage('main',snapshot,next||(newHome?app.querySelector('.launch-screen'):null),plan.direction);
+      else revealWindowPopup('main',snapshot,next);
+    }else if(old&&!old.isConnected)cancelWindowTransition('main');
     syncOpeningDealPopup();
     backNavigation?.sync();
   }
@@ -4806,7 +4906,10 @@
     if(field==='replenishment'){const disclosure=row.querySelector('details');if(disclosure)disclosure.open=true;}
     const control=row.querySelector('.player-count-stepper')||row.querySelector('.themed-select-trigger')||row.querySelector('input:not([type="hidden"]),select:not([hidden])')||row.querySelector('button:not(.rules-info),summary')||row;
     if(control.disabled||control===row)row.tabIndex=-1;
-    row.scrollIntoView?.({block:'center',behavior:'auto'});
+    if(row.getBoundingClientRect&&panel.getBoundingClientRect){
+      const r=row.getBoundingClientRect(),p=panel.getBoundingClientRect();
+      panel.scrollTop+=r.top+r.height/2-p.top-p.height/2;
+    }else row.scrollIntoView?.({block:'center',behavior:'auto'});
     (control.disabled?row:control).focus?.({preventScroll:true});
     variationsScrollTop=panel.scrollTop;
   }
@@ -4943,9 +5046,12 @@
   let themedChoicePanel=null;
   function closeThemedChoice(refocus=true){
     if(!themedChoicePanel)return false;
-    const {overlay,trigger,restoreInert,onCancel,isConfirmation}=themedChoicePanel;themedChoicePanel=null;
+    const {overlay,trigger,restoreInert,onCancel,isConfirmation,inline}=themedChoicePanel;themedChoicePanel=null;
     const wasOpen=overlay.isConnected;
+    let snapshot=null;
+    if(wasOpen&&!inline&&app.ownerDocument){cancelWindowTransition('choice');snapshot=windowSnapshot(overlay);}
     overlay.remove();restoreInert?.();
+    if(snapshot)revealWindowPopup('choice',snapshot,null);
     if(!isConfirmation){trigger?.setAttribute('aria-expanded','false');trigger?.removeAttribute('aria-controls');}
     if(refocus&&isConfirmation)onCancel?.();
     if(refocus&&trigger?.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});
@@ -4955,6 +5061,7 @@
     if(!select||select.disabled||trigger.disabled)return;
     if(themedChoicePanel?.inline&&themedChoicePanel.trigger===trigger&&themedChoicePanel.overlay.isConnected){closeThemedChoice();return;}
     closeThemedChoice(false);
+    if(app.ownerDocument){cancelWindowTransition('main');cancelWindowTransition('deal');cancelWindowTransition('choice');}
     const panel=trigger.closest('.dialog'),doc=trigger.ownerDocument;if(!panel)return;
     const inline=select.dataset.setting==='teamMode';
     const overlay=doc.createElement('div');overlay.className='themed-choice-shade';
@@ -5015,9 +5122,11 @@
     }
     trigger.setAttribute('aria-expanded','true');trigger.setAttribute('aria-controls',list.id);
     const first=list.querySelector('[aria-selected="true"]:not(:disabled)')||enabled()[0]||close;first.focus({preventScroll:true});first.scrollIntoView({block:'nearest'});
+    if(!inline&&app.ownerDocument)revealWindowPopup('choice',null,overlay);
   }
   function showThemedConfirmation(title,message,confirmLabel,onConfirm){
     closeThemedChoice(false);
+    if(app.ownerDocument){cancelWindowTransition('main');cancelWindowTransition('deal');cancelWindowTransition('choice');}
     const panel=app.querySelector('.overlay .dialog');if(!panel)return;
     const doc=panel.ownerDocument,trigger=doc.activeElement,overlay=doc.createElement('div');
     overlay.className='themed-choice-shade';
@@ -5041,16 +5150,19 @@
       if(event.key==='Tab'){event.preventDefault();event.stopPropagation();(doc.activeElement===cancel?accept:cancel).focus();}
     });
     cancel.focus({preventScroll:true});
+    if(app.ownerDocument)revealWindowPopup('choice',null,overlay);
   }
   function showThemedCopy(title,value){
-    closeThemedChoice(false);const panel=app.querySelector('.overlay .dialog');if(!panel)return;
+    closeThemedChoice(false);if(app.ownerDocument){cancelWindowTransition('main');cancelWindowTransition('deal');cancelWindowTransition('choice');}
+    const panel=app.querySelector('.overlay .dialog');if(!panel)return;
     const doc=panel.ownerDocument,trigger=doc.activeElement,overlay=doc.createElement('div');overlay.className='themed-choice-shade';
     const sheet=doc.createElement('div');sheet.className='themed-choice-sheet themed-copy-sheet';
     const header=doc.createElement('div');header.className='themed-choice-heading';const heading=doc.createElement('b');heading.textContent=title;
     const close=doc.createElement('button');close.type='button';close.className='themed-choice-close';close.setAttribute('aria-label','Close');close.textContent='×';close.addEventListener('click',()=>closeThemedChoice());
     const field=doc.createElement('textarea');field.readOnly=true;field.value=value;field.setAttribute('aria-label',title);header.append(heading,close);sheet.append(header,field);overlay.append(sheet);panel.append(overlay);
     themedChoicePanel={overlay,trigger};overlay.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeThemedChoice();}});
-    field.focus();field.select();
+    field.focus({preventScroll:true});field.select();
+    if(app.ownerDocument)revealWindowPopup('choice',null,overlay);
   }
   // Play one original tap for each enabled control activation, including dynamic
   // choice sheets, checkboxes and keyboard-generated clicks. Card selections

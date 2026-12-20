@@ -919,17 +919,12 @@
 .rules-content .new-game-rule-section { min-height: 0; }
 .rules-content .new-game-reset { margin-top: 14px; }
 
-/* Modal windows fade in and out, even across menu/game screen replacement.
-   Ordinary edits retain the mounted panel and do not trigger the transition. */
+/* Page pushes and sheet reveals use the same short motion curve. Only
+   detached inert snapshots can outlive navigation; they never intercept taps. */
 .overlay, .dialog { animation: none; }
-.overlay.window-enter, .dialog.window-enter { animation: window-fade-in .18s ease-out both; }
-.overlay.window-fade-ghost { z-index: 5000; pointer-events: none !important; animation: window-fade-out .18s ease-in both; }
-.window-fade-ghost * { pointer-events: none !important; }
-@keyframes window-fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes window-fade-out { from { opacity: 1; } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .overlay.window-enter, .dialog.window-enter, .overlay.window-fade-ghost { animation: none !important; }
-}
+.overlay, .themed-choice-shade { overflow: hidden; }
+.window-motion-ghost { z-index: 5000 !important; pointer-events: none !important; overflow: hidden; }
+.window-motion-ghost * { pointer-events: none !important; }
 .rules-content .opening-deal-launch { margin: 2px 0 10px; }
 .overlay.opening-deal-popup {
   z-index: 1200; background: #00170080; backdrop-filter: blur(2px);
@@ -971,8 +966,8 @@
 .rules-content .build-bound-combo .rules-select-control{flex:0 0 78px;width:78px;}
 .rules-content .build-bound-combo .rules-select-value{padding:10px 25px 10px 8px;}
 .rules-content .build-bound-combo .rules-select-control::after{right:9px;width:12px;}
-.themed-choice-shade{position:absolute;inset:0;z-index:30;display:grid;place-items:center;padding:14px;background:#17392d80;animation:themed-choice-appear .16s ease both;}
-@keyframes themed-choice-appear{from{opacity:0}to{opacity:1}}
+.themed-choice-shade{position:absolute;inset:0;z-index:30;display:grid;place-items:center;padding:14px;background:#17392d80;overflow:hidden;animation:none;}
+@keyframes themed-inline-reveal{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
 .themed-choice-sheet{width:100%;max-height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #c9c4ae;border-radius:16px;background:#f6f2e6;color:#27392b;box-shadow:0 12px 30px #122a2455;}
 .themed-choice-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid #d7d0bd;color:#205740;font-size:1.05rem;}
 .themed-choice-close{min-width:44px;min-height:44px;border:1px solid #d2cbb8;border-radius:9px;background:#f3eddf;color:#205740;font-size:1.6rem;}
@@ -1583,7 +1578,7 @@
   position: absolute; top: calc(100% + 4px); left: -1px; right: -1px;
   box-sizing: border-box; padding: 3px; border-radius: 8px;
   border: 1px solid var(--menu-gold-border); background: var(--menu-forest);
-  animation: themed-choice-appear .16s ease both;
+  animation: themed-inline-reveal .16s ease both;
 }
 .rules-content .themed-inline-options .themed-choice-option {
   min-height: 44px; padding: 8px; gap: 4px; font-size: .875rem;
