@@ -1412,7 +1412,6 @@
   grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto; align-items: start;
   min-width: 0; min-height: 0; gap: 5px; padding: 0; border: 0;
 }
-.rules-content .player-setup-controls .rules-setting.has-rule-conflict { padding: 6px; }
 .rules-content .player-setup-controls :is(.rules-select-control,.team-cycle-control) {
   width: 100%; min-width: 0; min-height: 46px; box-sizing: border-box;
 }
@@ -1556,9 +1555,27 @@
 .overlay .dialog .soundboard-summary { color: var(--menu-muted); border-top: 1px solid var(--menu-line); }
 
 /* Field-width dropdowns: anchored to Players and Teams, never modal. */
-.rules-content .player-setup-controls .rules-setting.has-rule-conflict {
-  padding: 0; background: transparent; box-shadow: none;
+/* Field-level errors must not change the paired controls' geometry. */
+.overlay .dialog .rules-content .player-setup-controls > .rules-setting.has-rule-conflict {
+  padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
 }
+.rules-content .player-setup-controls { align-items: stretch; row-gap: 5px; }
+.rules-content .player-setup-controls > .rules-setting { grid-template-rows: auto 1fr; align-items: stretch; }
+.rules-content .player-setup-controls .rules-label {
+  display: flex; align-items: center; gap: 5px; min-height: max(18px,1.5em);
+}
+.rules-content .player-setup-controls .rules-label .rule-conflict-icon { margin: 0; }
+.overlay .dialog .rules-content .player-setup-controls .has-rule-conflict .rules-select-control { border-color: var(--menu-error); }
+.overlay .dialog .rules-content .player-setup-controls .rules-label .rule-conflict-icon {
+  background: transparent; color: var(--menu-error); border-color: var(--menu-error);
+}
+@supports (grid-template-rows: subgrid) {
+  .rules-content .player-setup-controls { grid-template-rows: auto auto; }
+  .rules-content .player-setup-controls > .rules-setting { grid-row: 1 / span 2; grid-template-rows: subgrid; }
+}
+.rules-content .player-setup-issues { margin: 7px 0 0; }
+.rules-content .player-setup-issues p { margin: 0; }
+.rules-content .player-setup-issues p + p { margin-top: 4px; }
 .rules-content .player-setup-controls .rules-select-control:has(.themed-inline-options) { z-index: 8; }
 .rules-content .player-setup-controls .rules-select-control:has([aria-expanded="true"])::after { transform: translateY(-50%) rotate(180deg); }
 .rules-content .player-setup-controls .rules-select-control:has(select:disabled)::after { display: none; }

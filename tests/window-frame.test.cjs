@@ -137,3 +137,10 @@ test('Expanded issue list uses available space rather than a fixed height, prese
  assert.match(css,/\.rules-footer > :not\(\.rules-issues\) \{\s*flex: 0 0 auto;/);
  assert.match(css,/\.overlay\.setup-page > \.dialog:has\(> \.rules-footer > \.rules-issues\) > \.dialog-content \{[^}]*flex: 1 1 0; min-height: 0;/);
 });
+
+test('Player conflicts add no padding or panel; details occupy the full row below shared tracks',()=>{
+ assert.match(css,/\.player-setup-controls > \.rules-setting\.has-rule-conflict \{\s*padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;/);
+ assert.match(css,/\.player-setup-controls > \.rules-setting \{ grid-row: 1 \/ span 2; grid-template-rows: subgrid; \}/);
+ assert.match(css,/\.player-setup-controls \.rules-label \{[^}]*align-items: center;[^}]*min-height: max\(18px,1.5em\)/);
+ assert.match(app,/teamModeSetting\(\)\+'<\/div>'\+playerSetupIssueNotes\(\)/);
+});

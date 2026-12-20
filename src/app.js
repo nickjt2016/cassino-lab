@@ -2921,9 +2921,11 @@
     return 'class="'+classes+(disabled?' is-inactive':'')+(rulesFieldIssues.has(key)?' has-rule-conflict':'')+'" data-rule-key="'+key+'"';
   }
   function ruleLabel(key,title){return escapeHtml(title)+(rulesFieldIssues.has(key)?' '+ruleWarningIcon():'');}
+  function isPlayerSetupField(key){return key==='playerCount'||key==='teamMode';}
+  function ruleIssueId(key){return 'rule-issues-'+(isPlayerSetupField(key)?'player-setup':key);}
   function ruleControlAttributes(key,description=''){
     const issues=rulesFieldIssues.get(key);
-    const describedBy=[description,issues?'rule-issues-'+key:''].filter(Boolean).join(' ');
+    const describedBy=[description,issues?ruleIssueId(key):''].filter(Boolean).join(' ');
     return (describedBy?' aria-describedby="'+describedBy+'"':'')+(issues?.some(issue=>issue.severity!=='warning')?' aria-invalid="true"':'');
   }
   function ruleIssueNote(key){
@@ -3042,7 +3044,7 @@
   }
   function teamModeSetting(){
     return '<div '+ruleRowAttributes('teamMode','rules-setting rules-select team-mode-setting')+'><label class="rules-setting-label" for="rule-teamMode-trigger"><span class="rules-label">'+ruleLabel('teamMode','Teams')+'</span></label>'+
-      teamDropdownControl()+ruleIssueNote('teamMode')+'</div>';
+      teamDropdownControl()+'</div>';
   }
   function playerTeamHelp(count){
     return playerTeamOptions(count).map(([mode,label])=>[label,
@@ -3060,7 +3062,11 @@
   function playerCountSetting(){
     const n=draft.playerCount,counts=[2,3,4,5,6],disabled=!!draft.presetBlocker;
     return '<div '+ruleRowAttributes('playerCount','rules-setting rules-select player-count-setting',disabled)+'><label class="rules-setting-label" for="rule-playerCount-trigger"><span class="rules-label">'+ruleLabel('playerCount','Players')+'</span></label>'+
-      ruleSelectControl('<select id="rule-playerCount" data-setting="playerCount" aria-label="Number of players" '+(disabled?'disabled':'')+ruleControlAttributes('playerCount')+'>'+counts.map(v=>'<option value="'+v+'" '+(v===n?'selected':'')+'>'+v+' players</option>').join('')+'</select>',String(n))+ruleIssueNote('playerCount')+'</div>';
+      ruleSelectControl('<select id="rule-playerCount" data-setting="playerCount" aria-label="Number of players" '+(disabled?'disabled':'')+ruleControlAttributes('playerCount')+'>'+counts.map(v=>'<option value="'+v+'" '+(v===n?'selected':'')+'>'+v+' players</option>').join('')+'</select>',String(n))+'</div>';
+  }
+  function playerSetupIssueNotes(){
+    const issues=[...new Set(['playerCount','teamMode'].flatMap(key=>rulesFieldIssues.get(key)||[]).map(issue=>issue.message))];
+    return issues.length?'<div class="rule-conflict-message player-setup-issues" id="rule-issues-player-setup" data-rule-issues="player-setup">'+issues.map(message=>'<p>'+escapeHtml(message)+'</p>').join('')+'</div>':'';
   }
   function playerSetupNotes(){
     if(draft.presetBlocker)return '';
@@ -3100,7 +3106,7 @@
   }
   function playerSetupContent(){
     return '<div class="player-setup-group"><div class="player-setup-controls">'+playerCountSetting()+
-      teamModeSetting()+'</div>'+playerSetupNotes()+
+      teamModeSetting()+'</div>'+playerSetupIssueNotes()+playerSetupNotes()+
       '<div id="player-seating-preview">'+seatingDiagram()+'</div></div><div class="player-difficulty">'+renderDifficulty()+'</div>';
   }
   function handMaximum(){
@@ -4735,16 +4741,20 @@
       else if(!issues.length&&icon)icon.remove();
       const note=row.querySelector('[data-rule-issues="'+key+'"]');
       if(note)note.remove();
-      if(issues.length)row.insertAdjacentHTML('beforeend',ruleIssueNote(key));
+      if(issues.length&&!isPlayerSetupField(key))row.insertAdjacentHTML('beforeend',ruleIssueNote(key));
       for(const control of row.querySelectorAll('[data-setting],[data-action="cycle-team-mode"],[data-action="themed-select"]')){
         if(control.closest('[data-rule-key]')!==row)continue;
         const descriptions=(control.getAttribute('aria-describedby')||'').split(/\s+/).filter(id=>id&&!id.startsWith('rule-issues-'));
-        if(issues.length)descriptions.push('rule-issues-'+key);
+        if(issues.length)descriptions.push(ruleIssueId(key));
         if(descriptions.length)control.setAttribute('aria-describedby',[...new Set(descriptions)].join(' '));
         else control.removeAttribute('aria-describedby');
         if(issues.some(issue=>issue.severity!=='warning'))control.setAttribute('aria-invalid','true');
         else control.removeAttribute('aria-invalid');
       }
+    }
+    for(const group of app.querySelectorAll('.player-setup-group')){
+      group.querySelector('.player-setup-issues')?.remove();
+      group.querySelector('.player-setup-controls')?.insertAdjacentHTML('afterend',playerSetupIssueNotes());
     }
   }
   function selectRulesTab(key,review=false){

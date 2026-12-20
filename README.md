@@ -13,6 +13,7 @@ Current release: **v0.13.8**. Choose from 147 playable preset entries covering 8
 - Use the same green and gold cells for deck composition, card values, scoring cards, and opening allocations, distinguishing excluded, single-copy and double-copy states with muted and gold count treatments. Keep actual playing-card faces unchanged.
 - Excluded (0×) cells fade further into the forest background; choose all-card quantities directly with 0×, 1×, and 2× buttons. Display total cards and extra duplicate copies instead of distinct cards.
 - Players and Teams open custom, field-width dropdowns directly below their controls, without a backdrop or separate dialog. Fixed team arrangements remain disabled.
+- Keep Players and Teams labels and fields aligned even when a conflict applies to one or both; show the shared error explanation once beneath the full row.
 - Expand blocking issues and warnings to their natural height using available menu space. Keep the disclosure and Start Game (on Customize only) visible; longer lists scroll only when necessary. Preserve direct links to the affected settings.
 - Restore the existing jester emblem and star index for the black and red jokers instead of spelling out their names. Keep accessible names and suit-specific joker symbols.
 

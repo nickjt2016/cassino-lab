@@ -35,8 +35,10 @@ function assertFieldWarning(html,key,blocking=true){
   const field=row(html,key);
   assert.match(field,/class="[^"]*has-rule-conflict/,key+' has conflict styling');
   assert.match(field,/class="rule-conflict-icon"[^>]*>!<\/span>/,key+' has visible exclamation');
-  assert.match(field,new RegExp('id="rule-issues-'+key+'"'),key+' has explanation');
-  assert.match(field,new RegExp('aria-describedby="rule-issues-'+key+'"'),key+' control describes explanation');
+  const shared=['playerCount','teamMode'].includes(key),id='rule-issues-'+(shared?'player-setup':key);
+  assert.match(shared?html:field,new RegExp('id="'+id+'"'),key+' has explanation');
+  assert.match(field,new RegExp('aria-describedby="'+id+'"'),key+' control describes explanation');
+  if(shared)assert.doesNotMatch(field,/class="rule-conflict-message"/,key+' issue stays below both fields');
   assert.equal(/aria-invalid="true"/.test(field),blocking,key+' distinguishes blocking conflict from advisory warning');
 }
 function assertTabsWarn(html,keys){
