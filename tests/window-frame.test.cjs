@@ -128,3 +128,12 @@ test('Green selector cells preserve legible ink and distinct copy counts',()=>{
  assert.match(css,/\.card-cell\.is-excluded\{background:var\(--menu-forest\);border-color:var\(--cell-excluded-border\)/);
  assert.match(css,/\.card-cell\[data-count="2"\] \.deck-cell-count\{background:var\(--menu-gold\);color:var\(--menu-dark-ink\)/);
 });
+
+test('Expanded issue list uses available space rather than a fixed height, preserving actions',()=>{
+ const compact=fs.readFileSync(path.join(__dirname,'../src/compact.css'),'utf8');
+ assert.doesNotMatch(compact,/\.rules-issues\{[^}]*max-height:/);
+ assert.match(css,/\.dialog:has\(> \.rules-footer > \.rules-issues\) > \.rules-footer \{[^}]*display: flex;[^}]*min-height: 0; flex: 0 1 auto;/);
+ assert.match(css,/\.rules-footer > \.rules-issues \{[^}]*min-height: 0; max-height: none; overflow-y: auto;/);
+ assert.match(css,/\.rules-footer > :not\(\.rules-issues\) \{\s*flex: 0 0 auto;/);
+ assert.match(css,/\.overlay\.setup-page > \.dialog:has\(> \.rules-footer > \.rules-issues\) > \.dialog-content \{[^}]*flex: 1 1 0; min-height: 0;/);
+});

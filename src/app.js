@@ -3899,7 +3899,7 @@
     // A healthy draft needs no visual status banner. Preserve every actual
     // warning/error, even in submenus without the Start Game action.
     if(!showActions&&!issues.length&&!dealFailure)return '';
-    const detail=issues.length&&rulesIssuesOpen?'<div class="rules-issues" id="rules-issues">'+issues.map(issue=>{
+    const detail=issues.length&&rulesIssuesOpen?'<div class="rules-issues" id="rules-issues" role="region" aria-label="Rule issues" tabindex="0">'+issues.map(issue=>{
       const controls=issueTargets(issue).map(target=>'<button type="button" data-action="rules-jump" data-value="'+target.area+'" data-key="'+target.field+'"'+(target.step?' data-step="'+escapeHtml(target.step)+'"':'')+'>'+escapeHtml(target.area==='preset'?'Choose Preset':ruleFieldName(target.field))+'<small>'+escapeHtml(target.title)+'</small></button>').join('');
       return '<div class="rules-issue"><span class="rule-'+(issue.severity==='warning'?'warning':'error')+'">'+escapeHtml((issue.severity==='unavailable'?'Not available: ':'')+issue.message)+'</span><div class="rules-issue-links">'+controls+'</div></div>';
     }).join('')+(validation.unavailable.length?'<button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button>':'')+'</div>':'';

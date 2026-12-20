@@ -86,6 +86,33 @@ async function run(){
        playerOptions=openDropdown('rule-playerCount');playerOptions.querySelectorAll('[role="option"]')[0].click();await settle();
        if(draft.teamMode!=='freeForAll'||draft.playerCount!==2||!app.querySelector('#rule-teamMode-trigger').disabled)throw Error('Team selection did not reset');
        results.push('Field-width Players and Teams dropdowns and team reset');
+       updateDraftSetting('handSize',26);await settle();
+       const review=()=>{
+        click('[data-action="rules-issues"]');
+        const list=app.querySelector('#rules-issues'),footer=list.closest('.rules-footer'),header=app.querySelector('.rules-header');
+        if(!list||getComputedStyle(list).maxHeight!=='none')throw Error('Issue list still has an artificial height cap');
+        if(footer.getBoundingClientRect().bottom>innerHeight+1||footer.getBoundingClientRect().top<header.getBoundingClientRect().bottom-1)throw Error('Expanded issues overflow the page');
+        const links=[...list.querySelectorAll('[data-action="rules-jump"]')];
+        if(links.length<4)throw Error('Missing affected setting links');
+        if(innerHeight>=720&&list.scrollHeight>list.clientHeight+1)throw Error('Issue review needlessly scrolls on a tall screen');
+        list.scrollTop=list.scrollHeight;
+        const last=links.at(-1).getBoundingClientRect(),lb=list.getBoundingClientRect();
+        if(last.bottom>lb.bottom+1||last.top<lb.top-1)throw Error('Last affected setting cannot be reached');
+        return list;
+       };
+       let issues=review();check('Expanded issue review keeps the frame fixed',bounds(),hub);
+       if(app.querySelector('[data-action="apply-settings"]'))throw Error('Start Game leaked into submenu');
+       click('[data-action="rules-issues"]');if(app.querySelector('#rules-issues'))throw Error('Issues did not collapse');
+       click('[data-action="new-game-back"]');await settle();
+       issues=review();const start=app.querySelector('[data-action="apply-settings"]');
+       if(!start.disabled||start.getBoundingClientRect().bottom>innerHeight+1)throw Error('Start Game is not visibly blocked while reviewing issues');
+       const playerLink=issues.querySelector('[data-action="rules-jump"][data-key="playerCount"]');
+       playerLink.scrollIntoView({block:'nearest'});playerLink.click();await settle();
+       if(app.querySelector('#rules-issues')||rulesSection!=='players'||document.activeElement.id!=='rule-playerCount-trigger')throw Error('Issue link did not close the review and jump to Players');
+       updateDraftSetting('handSize',4);await settle();
+       if(app.querySelector('[data-action="rules-issues"]'))throw Error('Resolved issue remains visible');
+       results.push('Issue review expands to fit all links, scrolls if necessary, and jumps to exact setting');
+
        click('[data-action="difficulty-info"]');await settle();
        const help=app.querySelector('.difficulty-explanations'),heads=[...help.querySelectorAll('b')];
        const lum=rgb=>rgb.match(/[0-9.]+/g).slice(0,3).map(Number).map(n=>n/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);

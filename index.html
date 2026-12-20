@@ -1202,7 +1202,7 @@ html,body,#app{background:#005d0b;color:#fff}
 .rules-status-line.status-blocked{color:#9b342d}
 .rules-status-line.status-warning{color:#865a1f}
 .rules-status-button{font:inherit;color:inherit;background:transparent;border:0;padding:5px 0;text-align:left;min-height:30px}
-.rules-issues{max-height:min(132px,22dvh);overflow-y:auto;border-top:1px solid #dfd4ba}
+.rules-issues{min-height:0;overflow-y:auto;border-top:1px solid #dfd4ba}
 .rules-issue{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #e4d9c1;font-size:11px;line-height:1.4}
 .rules-issue button{flex:none;border:0;background:transparent;color:#19583f;font-size:11px;font-weight:750;padding:5px 0}
 .rules-footer .rule-error,.rules-lab-result .rule-error{color:#98372c}
@@ -3532,6 +3532,34 @@ html,body,#app{background:#005d0b;color:#fff}
   background: var(--menu-gold); color: var(--menu-dark-ink);
 }
 .card-cell-grid .card-cell.is-excluded .card-cell-jester { opacity: .65; }
+
+/* Expanded rule issues get as much room as their explanation and links
+   need. Keep the header, disclosure and Start Game available; only scroll
+   the issue list when there really is not enough viewport height. */
+.dialog:has(> .rules-footer > .rules-issues) > .rules-footer {
+  display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto;
+}
+.dialog:has(> .rules-footer > .rules-issues) > .rules-footer > :not(.rules-issues) {
+  flex: 0 0 auto;
+}
+.dialog:has(> .rules-footer > .rules-issues) > .rules-footer > .rules-issues {
+  flex: 0 1 auto; min-height: 0; max-height: none; overflow-y: auto;
+  overscroll-behavior: contain; scroll-padding-block: 8px;
+  border-color: var(--menu-line);
+}
+.overlay.setup-page > .dialog:has(> .rules-footer > .rules-issues) > .dialog-content {
+  /* The page yields its unused height before the issue list is compressed. */
+  flex: 1 1 0; min-height: 0;
+}
+.overlay.setup-page > .dialog:has(> .rules-footer > .rules-issues) > .rules-footer {
+  flex: 0 1 auto;
+}
+.dialog:has(> .rules-footer > .rules-issues) .rules-issue:last-child {
+  border-bottom: 0;
+}
+.dialog:has(> .rules-footer > .rules-issues) .rules-issue {
+  border-color: var(--menu-line);
+}
 
 </style></head><body><div id="app"></div>
 <script>/* Fishing Lab — dependency-free, deterministic rules engine.
@@ -14384,7 +14412,7 @@ html,body,#app{background:#005d0b;color:#fff}
     // A healthy draft needs no visual status banner. Preserve every actual
     // warning/error, even in submenus without the Start Game action.
     if(!showActions&&!issues.length&&!dealFailure)return '';
-    const detail=issues.length&&rulesIssuesOpen?'<div class="rules-issues" id="rules-issues">'+issues.map(issue=>{
+    const detail=issues.length&&rulesIssuesOpen?'<div class="rules-issues" id="rules-issues" role="region" aria-label="Rule issues" tabindex="0">'+issues.map(issue=>{
       const controls=issueTargets(issue).map(target=>'<button type="button" data-action="rules-jump" data-value="'+target.area+'" data-key="'+target.field+'"'+(target.step?' data-step="'+escapeHtml(target.step)+'"':'')+'>'+escapeHtml(target.area==='preset'?'Choose Preset':ruleFieldName(target.field))+'<small>'+escapeHtml(target.title)+'</small></button>').join('');
       return '<div class="rules-issue"><span class="rule-'+(issue.severity==='warning'?'warning':'error')+'">'+escapeHtml((issue.severity==='unavailable'?'Not available: ':'')+issue.message)+'</span><div class="rules-issue-links">'+controls+'</div></div>';
     }).join('')+(validation.unavailable.length?'<button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button>':'')+'</div>':'';

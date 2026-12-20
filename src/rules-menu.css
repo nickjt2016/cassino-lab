@@ -1586,3 +1586,31 @@
   background: var(--menu-gold); color: var(--menu-dark-ink);
 }
 .card-cell-grid .card-cell.is-excluded .card-cell-jester { opacity: .65; }
+
+/* Expanded rule issues get as much room as their explanation and links
+   need. Keep the header, disclosure and Start Game available; only scroll
+   the issue list when there really is not enough viewport height. */
+.dialog:has(> .rules-footer > .rules-issues) > .rules-footer {
+  display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto;
+}
+.dialog:has(> .rules-footer > .rules-issues) > .rules-footer > :not(.rules-issues) {
+  flex: 0 0 auto;
+}
+.dialog:has(> .rules-footer > .rules-issues) > .rules-footer > .rules-issues {
+  flex: 0 1 auto; min-height: 0; max-height: none; overflow-y: auto;
+  overscroll-behavior: contain; scroll-padding-block: 8px;
+  border-color: var(--menu-line);
+}
+.overlay.setup-page > .dialog:has(> .rules-footer > .rules-issues) > .dialog-content {
+  /* The page yields its unused height before the issue list is compressed. */
+  flex: 1 1 0; min-height: 0;
+}
+.overlay.setup-page > .dialog:has(> .rules-footer > .rules-issues) > .rules-footer {
+  flex: 0 1 auto;
+}
+.dialog:has(> .rules-footer > .rules-issues) .rules-issue:last-child {
+  border-bottom: 0;
+}
+.dialog:has(> .rules-footer > .rules-issues) .rules-issue {
+  border-color: var(--menu-line);
+}
