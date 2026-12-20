@@ -3358,7 +3358,7 @@ html,body,#app{background:#005d0b;color:#fff}
   grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto; align-items: start;
   min-width: 0; min-height: 0; gap: 5px; padding: 0; border: 0;
 }
-.rules-content .player-setup-controls :is(.rules-select-control,.team-cycle-control) {
+.rules-content .player-setup-controls :is(.rules-select-control,.team-cycle-control,.player-count-stepper) {
   width: 100%; min-width: 0; min-height: 46px; box-sizing: border-box;
 }
 .rules-content .player-setup-controls .team-cycle-control { padding: 9px; gap: 4px; font-size: .875rem; }
@@ -3366,9 +3366,9 @@ html,body,#app{background:#005d0b;color:#fff}
 .rules-content .player-control-note {
   display: block; margin: 7px 0 0; font-size: .75rem; line-height: 1.4; color: var(--menu-muted);
 }
-.rules-content .player-setup-group .setup-table-figure { padding: 4px 0; }
+.rules-content .player-setup-group .setup-table-figure { padding: clamp(16px,3dvh,26px) 0; }
 .rules-content .player-setup-group .setup-table-svg { max-width: 280px; }
-.rules-content .player-difficulty { margin-top: 4px; padding-top: 3px; border-top-color: var(--menu-line); }
+.rules-content .player-difficulty { margin-top: 0; padding-top: 3px; border-top-color: var(--menu-line); }
 
 /* Forest & Gold contrast: never inherit cream-era ink on dark surfaces.
    Explicitly pair secondary text and headings with the dark menu panels. */
@@ -3500,7 +3500,7 @@ html,body,#app{background:#005d0b;color:#fff}
 .overlay .dialog .soundboard-status { color: var(--menu-muted); }
 .overlay .dialog .soundboard-summary { color: var(--menu-muted); border-top: 1px solid var(--menu-line); }
 
-/* Field-width dropdowns: anchored to Players and Teams, never modal. */
+/* Field-width Teams dropdown: anchored to its field, never modal. */
 /* Field-level errors must not change the paired controls' geometry. */
 .overlay .dialog .rules-content .player-setup-controls > .rules-setting.has-rule-conflict {
   padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
@@ -3511,7 +3511,7 @@ html,body,#app{background:#005d0b;color:#fff}
   display: flex; align-items: center; gap: 5px; min-height: max(18px,1.5em);
 }
 .rules-content .player-setup-controls .rules-label .rule-conflict-icon { margin: 0; }
-.overlay .dialog .rules-content .player-setup-controls .has-rule-conflict .rules-select-control { border-color: var(--menu-error); }
+.overlay .dialog .rules-content .player-setup-controls .has-rule-conflict :is(.rules-select-control,.player-count-stepper) { border-color: var(--menu-error); }
 .overlay .dialog .rules-content .player-setup-controls .rules-label .rule-conflict-icon {
   background: transparent; color: var(--menu-error); border-color: var(--menu-error);
 }
@@ -3577,6 +3577,23 @@ html,body,#app{background:#005d0b;color:#fff}
 .dialog:has(> .rules-footer > .rules-issues) .rules-issue {
   border-color: var(--menu-line);
 }
+
+
+/* Direct, symmetric player-count stepper; exactly the same field track as Teams. */
+.rules-content .player-count-stepper {
+  display: grid; grid-template-columns: minmax(44px,1fr) minmax(0,1fr) minmax(44px,1fr);
+  align-items: stretch; border: 1px solid var(--menu-gold-border); border-radius: 8px;
+  background: var(--menu-field); color: var(--menu-white);
+}
+.overlay .dialog .rules-content .player-count-stepper > button {
+  display: grid; place-items: center; min-width: 44px; min-height: 44px;
+  padding: 0; border: 0; border-radius: 7px;
+  background: transparent; color: var(--menu-gold-text); font: 600 1.35rem/1 system-ui,sans-serif;
+}
+.overlay .dialog .rules-content .player-count-stepper > button:active:not(:disabled) { background: var(--menu-raised); }
+.overlay .dialog .rules-content .player-count-stepper > button:disabled { background: transparent; color: var(--menu-disabled-ink); opacity: .5; }
+.rules-content .player-count-stepper output { align-self: center; text-align: center; font: 600 1rem/1.4 system-ui,sans-serif; }
+.rules-content .player-count-stepper:focus-visible { outline: 3px solid var(--menu-gold); outline-offset: 2px; }
 
 </style></head><body><div id="app"></div>
 <script>/* Fishing Lab — dependency-free, deterministic rules engine.
@@ -10544,13 +10561,14 @@ html,body,#app{background:#005d0b;color:#fff}
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.9';
+  const APP_VERSION = '0.13.10';
+  let backNavigation=null;
   let availableUpdate = null;
   let updateReloading = false;
   let checkingForUpdate = false;
   // Apply new releases on launch or at the main menu, never during play.
   function applyPendingUpdate() {
-    if (!availableUpdate || updateReloading || screen !== 'home' || modal || busy || dealing) return;
+    if (!availableUpdate || updateReloading || screen !== 'home' || modal || busy || dealing || backNavigation?.isClearing()) return;
     const key = 'cassino-lab-auto-update-' + APP_VERSION + '-to-' + availableUpdate;
     try {
       // Do not retry endlessly if a CDN briefly serves stale HTML after reload.
@@ -12719,6 +12737,7 @@ html,body,#app{background:#005d0b;color:#fff}
     }
     fadeWindowOut(snapshot);
     syncOpeningDealPopup();
+    backNavigation?.sync();
   }
   function renderApp(mode = 'full') {
     if (!app) return;
@@ -13590,9 +13609,11 @@ html,body,#app{background:#005d0b;color:#fff}
     return 'FISHING LAB · '+rules.playerCount+' PLAYERS · VS '+(rules.playerCount===2?'BOT':'BOTS');
   }
   function playerCountSetting(){
-    const n=draft.playerCount,counts=[2,3,4,5,6],disabled=!!draft.presetBlocker;
-    return '<div '+ruleRowAttributes('playerCount','rules-setting rules-select player-count-setting',disabled)+'><label class="rules-setting-label" for="rule-playerCount-trigger"><span class="rules-label">'+ruleLabel('playerCount','Players')+'</span></label>'+
-      ruleSelectControl('<select id="rule-playerCount" data-setting="playerCount" aria-label="Number of players" '+(disabled?'disabled':'')+ruleControlAttributes('playerCount')+'>'+counts.map(v=>'<option value="'+v+'" '+(v===n?'selected':'')+'>'+v+' players</option>').join('')+'</select>',String(n))+'</div>';
+    const n=draft.playerCount,disabled=!!draft.presetBlocker,issue=ruleControlAttributes('playerCount');
+    const step=(delta,label,symbol,limit)=>'<button type="button" id="player-count-'+(delta<0?'minus':'plus')+'" data-action="player-count-step" data-delta="'+delta+'" aria-label="'+label+'"'+issue+(disabled||limit?' disabled':'')+'>'+symbol+'</button>';
+    return '<div '+ruleRowAttributes('playerCount','rules-setting player-count-setting',disabled)+'><div class="rules-setting-label" id="player-count-label"><span class="rules-label">'+ruleLabel('playerCount','Players')+'</span></div>'+
+      '<div id="rule-playerCount" class="player-count-stepper" role="group" tabindex="-1" aria-labelledby="player-count-label"'+issue+'>'+
+      step(-1,'Decrease number of players','−',n<=2)+'<output id="player-count-output" aria-live="polite" aria-label="Number of players">'+n+'</output>'+step(1,'Increase number of players','+',n>=6)+'</div></div>';
   }
   function playerSetupIssueNotes(){
     const issues=[...new Set(['playerCount','teamMode'].flatMap(key=>rulesFieldIssues.get(key)||[]).map(issue=>issue.message))];
@@ -13622,6 +13643,8 @@ html,body,#app{background:#005d0b;color:#fff}
     const fillFor=s=>free?(s.human?colors[0]:n===2?colors[1]:'#777b73'):colors[s.team];
     const labels=seats.map(s=>(s.human?'You':'Bot '+s.seat)+(free?'':', team '+(s.team+1)));
     const cx=160,cy=110,inner=60,outer=100,halfAngle=22*Math.PI/180,labelRadius=(inner+outer)/2;
+    // Center the visible seat shapes, including odd layouts, between nearby controls.
+    const centerOffset=n%2?-(outer*(1-Math.cos(Math.max(0,Math.PI/n-halfAngle))))/2:0;
     const groups=seats.map(s=>{
       const angle=Math.PI/2+2*Math.PI*s.seat/n;
       const xPos=(cx+labelRadius*Math.cos(angle)).toFixed(2),yPos=(cy+labelRadius*Math.sin(angle)).toFixed(2);
@@ -13632,7 +13655,7 @@ html,body,#app{background:#005d0b;color:#fff}
     }).join('');
     return '<div class="setup-table-figure"><svg viewBox="0 0 320 220" class="setup-table-svg" role="img" aria-labelledby="setup-table-title setup-table-desc">'+
       '<title id="setup-table-title">'+escapeHtml(playerSetupSummary(rules))+' seating</title><desc id="setup-table-desc">You sit at the south seat. '+escapeHtml(labels.join('; '))+'.</desc>'+
-      groups+'</svg></div>';
+      '<g class="setup-seat-layout" transform="translate(0 '+centerOffset.toFixed(3)+')">'+groups+'</g></svg></div>';
   }
   function playerSetupContent(){
     return '<div class="player-setup-group"><div class="player-setup-controls">'+playerCountSetting()+
@@ -14664,7 +14687,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if (pendingBot !== null) { clearTimeout(pendingBot); pendingBot = null; }
     busy = false; dealing = false;
     modal = ''; screen = 'home'; exitReturnModal = ''; toast = '';
-    persist(); resetSelection(); sound('tap'); render();
+    persist(); resetSelection(); render();
     applyPendingUpdate();
   }
   function resetSelection() { pickedCard = null; pickedHand.clear(); pickedPile=null; pickedTable.clear(); hintIterator = null; hintAction=null;extraMoves=[]; }
@@ -15075,6 +15098,13 @@ html,body,#app{background:#005d0b;color:#fff}
     draft.cardValueOverrides={...(draft.cardValueOverrides||E.initialCardValues(draft)),[key]:vals};
     commitDraftEdit();
   }
+  function stepPlayerCount(delta){
+    if(!draft||draft.presetBlocker||![-1,1].includes(delta))return false;
+    const next=draft.playerCount+delta;
+    if(next<2||next>6)return false;
+    updateDraftSetting('playerCount',next);
+    return true;
+  }
   function cycleTeamMode(){
     if(!draft||draft.presetBlocker)return;
     const modes=E.teamModesFor(draft.playerCount);
@@ -15272,7 +15302,7 @@ html,body,#app{background:#005d0b;color:#fff}
       const note=row.querySelector('[data-rule-issues="'+key+'"]');
       if(note)note.remove();
       if(issues.length&&!isPlayerSetupField(key))row.insertAdjacentHTML('beforeend',ruleIssueNote(key));
-      for(const control of row.querySelectorAll('[data-setting],[data-action="cycle-team-mode"],[data-action="themed-select"]')){
+      for(const control of row.querySelectorAll('[data-setting],[data-action="cycle-team-mode"],[data-action="themed-select"],.player-count-stepper,[data-action="player-count-step"]')){
         if(control.closest('[data-rule-key]')!==row)continue;
         const descriptions=(control.getAttribute('aria-describedby')||'').split(/\s+/).filter(id=>id&&!id.startsWith('rule-issues-'));
         if(issues.length)descriptions.push(ruleIssueId(key));
@@ -15321,7 +15351,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if(!row)return;
     for(let node=row;node&&node!==panel;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;
     if(field==='replenishment'){const disclosure=row.querySelector('details');if(disclosure)disclosure.open=true;}
-    const control=row.querySelector('.themed-select-trigger')||row.querySelector('input:not([type="hidden"]),select:not([hidden])')||row.querySelector('button:not(.rules-info),summary')||row;
+    const control=row.querySelector('.player-count-stepper')||row.querySelector('.themed-select-trigger')||row.querySelector('input:not([type="hidden"]),select:not([hidden])')||row.querySelector('button:not(.rules-info),summary')||row;
     if(control.disabled||control===row)row.tabIndex=-1;
     row.scrollIntoView?.({block:'center',behavior:'auto'});
     (control.disabled?row:control).focus?.({preventScroll:true});
@@ -15362,6 +15392,7 @@ html,body,#app{background:#005d0b;color:#fff}
     const target = ev.target;
     if (!(target instanceof HTMLElement) || !target.dataset.setting || target.disabled || modal !== 'settings') return;
     const prop = target.dataset.setting;
+    if(target.type==='range')sound('tap');
     if(prop==='preset')return selectVariation(target.value);
     if(prop==='presetSearch')return;
     if(prop==='presetCountFilter'){
@@ -15434,11 +15465,11 @@ html,body,#app{background:#005d0b;color:#fff}
   app.addEventListener('focusin',ev=>{
     if(themedChoicePanel?.inline&&!themedChoicePanel.overlay.contains(ev.target)&&ev.target!==themedChoicePanel.trigger)closeThemedChoice(false);
     if(app.ownerDocument)syncSetupFocus();
-    if(modal==='settings'&&ev.target?.dataset?.setting==='presetSearch'&&!presetPickerOpen){presetPickerOpen=true;render('overlay');}
+    if(modal==='settings'&&ev.target?.dataset?.setting==='presetSearch'&&!presetPickerOpen){sound('tap');presetPickerOpen=true;render('overlay');}
   });
   app.addEventListener('keydown',ev=>{
     const target=ev.target;
-    if(target?.matches?.('.themed-select-trigger')&&['ArrowDown','ArrowUp','Home','End'].includes(ev.key)){ev.preventDefault();openThemedChoice(target);return;}
+    if(target?.matches?.('.themed-select-trigger')&&['ArrowDown','ArrowUp','Home','End'].includes(ev.key)){ev.preventDefault();if(!target.disabled)sound('tap');openThemedChoice(target);return;}
     if(modal==='settings'&&target?.dataset?.setting==='presetSearch'){
       const options=visiblePresetEntries();
       if(['ArrowDown','ArrowUp'].includes(ev.key)){
@@ -15447,11 +15478,11 @@ html,body,#app{background:#005d0b;color:#fff}
         presetPickerOpen=true;render('overlay');
         app.querySelector('#preset-option-'+presetFocusIndex)?.scrollIntoView?.({block:'nearest'});return;
       }
-      if(ev.key==='Enter'&&presetPickerOpen){ev.preventDefault();if(options[presetFocusIndex])selectVariation(options[presetFocusIndex].id);return;}
+      if(ev.key==='Enter'&&presetPickerOpen){ev.preventDefault();if(options[presetFocusIndex]){sound('tap');selectVariation(options[presetFocusIndex].id);}return;}
       if(ev.key==='Tab'&&presetPickerOpen){closePresetPicker();render('overlay');}
     }
     if(modal==='settings'&&ev.key==='Enter'){
-      if(target?.dataset?.setting==='variantName'){ev.preventDefault();variantNameText=target.value;completeVariantEditor();}
+      if(target?.dataset?.setting==='variantName'){ev.preventDefault();variantNameText=target.value;sound('tap');completeVariantEditor();}
       else if(target?.dataset?.setting==='handSizeText'){ev.preventDefault();finishHandSizeText(target);target.blur();}
       else if(target?.dataset?.setting==='buildBoundText'){ev.preventDefault();finishBuildBound(target);target.blur();}
     }
@@ -15472,7 +15503,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if(themedChoicePanel?.inline&&themedChoicePanel.trigger===trigger&&themedChoicePanel.overlay.isConnected){closeThemedChoice();return;}
     closeThemedChoice(false);
     const panel=trigger.closest('.dialog'),doc=trigger.ownerDocument;if(!panel)return;
-    const inline=['playerCount','teamMode'].includes(select.dataset.setting);
+    const inline=select.dataset.setting==='teamMode';
     const overlay=doc.createElement('div');overlay.className='themed-choice-shade';
     const sheet=doc.createElement('div');sheet.className='themed-choice-sheet';sheet.setAttribute('role','group');
     const header=doc.createElement('div');header.className='themed-choice-heading';
@@ -15568,6 +15599,22 @@ html,body,#app{background:#005d0b;color:#fff}
     themedChoicePanel={overlay,trigger};overlay.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeThemedChoice();}});
     field.focus();field.select();
   }
+  // Play one original tap for each enabled control activation, including dynamic
+  // choice sheets, checkboxes and keyboard-generated clicks. Card selections
+  // keep their validated gameplay tap; audition playback remains unadulterated.
+  function playControlClick(event){
+    const target=event.target;
+    let control=target?.closest?.('button,[role="button"],summary,input[type="checkbox"],input[type="radio"]');
+    if(!control){
+      const label=target?.closest?.('label[for]');
+      const select=label?.ownerDocument.getElementById(label.htmlFor);
+      if(select?.tagName==='SELECT'&&select.hidden)control=select.closest('.rules-select-control')?.querySelector('.themed-select-trigger');
+    }
+    if(!control||control.disabled||control.closest('[inert],[aria-disabled="true"]'))return;
+    if(['hand','table','inspect-build','captured-pile','soundboard-play'].includes(control.dataset.action))return;
+    sound('tap');
+  }
+  app.addEventListener('click',playControlClick,true);
   app.addEventListener('click', event => {
     if(themedChoicePanel?.inline&&!themedChoicePanel.trigger.closest('.rules-select-control').contains(event.target))closeThemedChoice(false);
     if(modal==='settings'&&(presetPickerOpen||presetFilterOpen)&&!event.target.closest('.preset-picker')){
@@ -15613,8 +15660,8 @@ html,body,#app{background:#005d0b;color:#fff}
     }
     if (action === 'cancel-exit') { cancelExit(); return; }
     if (action === 'confirm-exit') { exitGameToMenu(); return; }
-    if (action === 'resume-game') { screen='game'; modal=''; sound('tap'); if(game.turn!==0 && game.phase==='playing') botTurn(); else {if(game.phase!=='playing')modal='round';render();} return; }
-    if (action === 'setup-new-game') { sound('tap'); return openSettings('newgame','choice'); }
+    if (action === 'resume-game') { screen='game'; modal=''; if(game.turn!==0 && game.phase==='playing') botTurn(); else {if(game.phase!=='playing')modal='round';render();} return; }
+    if (action === 'setup-new-game') { return openSettings('newgame','choice'); }
     if(modal==='settings'&&newGameStage){
       if(action==='new-game-previous')return startPreviousRules();
       if(action==='new-game-customize')return navigateNewGame('customize');
@@ -15653,6 +15700,14 @@ html,body,#app{background:#005d0b;color:#fff}
         if(!result.ok){variantMessage=result.reason;variantMessageError=true;}
         render('overlay');
       });
+    }
+    if(action==='player-count-step'&&modal==='settings'){
+      if(node.disabled||!stepPlayerCount(Number(node.dataset.delta)))return;
+      if(event.detail===0){
+        const next=app.querySelector('#'+node.id);
+        (next?.disabled?app.querySelector('#rule-playerCount'):next)?.focus({preventScroll:true});
+      }
+      return;
     }
     if(action==='cycle-team-mode'&&modal==='settings'){
       if(node.disabled)return;
@@ -15695,7 +15750,7 @@ html,body,#app{background:#005d0b;color:#fff}
       else showThemedCopy('Copy report',report);return;
     }
     if (action === 'setup-difficulty' && modal === 'settings') { draft.difficulty=node.dataset.value; render('overlay'); return; }
-    if (action === 'menu') { modal = 'menu'; sound('tap'); render('overlay'); return; }
+    if (action === 'menu') { modal = 'menu'; render('overlay'); return; }
     if (action === 'settings' && screen === 'home') {menuSection='general';modal='menu';render('overlay');return;}
     if (action === 'history'||action==='rules') { modal = action; render('overlay'); return; }
     if (action === 'toggle-sound') { prefs.sound = !prefs.sound; savePrefs(); if (prefs.sound) sound('tap'); render('overlay'); return; }
@@ -15717,7 +15772,7 @@ html,body,#app{background:#005d0b;color:#fff}
       cancelComputerSearch();savePrefs();render('overlay');return;
     }
     if (action === 'toggle-undo') { prefs.undo = !prefs.undo; savePrefs(); render('overlay'); return; }
-    if (action === 'close') { modal = ''; render('overlay'); applyPendingUpdate(); if(screen==='game'&&!busy&&game.phase==='playing'&&game.turn!==0){toast='';botTurn();} return; }
+    if (action === 'close') return closeCurrentModal();
     if (action === 'new-match') return startNewMatch(game.rules, true);
     if (action === 'next-hand') return nextHand();
     if (action === 'undo') return undo();
@@ -15778,33 +15833,85 @@ html,body,#app{background:#005d0b;color:#fff}
     if (action === 'build') return play(buildOptions[Number(node.dataset.index)]);
     if (action === 'hint') return suggestMove();
   });
+  function closeCurrentModal(){
+    modal='';render('overlay');applyPendingUpdate();
+    if(screen==='game'&&!busy&&game.phase==='playing'&&game.turn!==0){toast='';botTurn();}
+  }
+  function navigateScreenBack(){
+    if(closeThemedChoice())return true;
+    if(modal==='settings'){
+      if(openingDealPopupId){
+        if(visualDealView.deck){visualDealView.deck=false;visualDealView.slot=null;render('overlay');}
+        else if(visualDealView.group!=null){visualDealView.group=null;visualDealView.slot=null;render('overlay');}
+        else closeOpeningDealPopup();
+        return true;
+      }
+      if(deckEditorCounts){closeDeckCustomizer();return true;}
+      if(presetFilterOpen){presetFilterOpen=false;render('overlay');return true;}
+      if(presetPickerOpen){closePresetPicker();render('overlay');return true;}
+      if(valuePickerOpen||pointPickerOpen){valuePickerOpen=false;pointPickerOpen=false;render('overlay');return true;}
+      if(variantEditorMode&&(!newGameStage||newGameStage==='preset')){clearVariantEditor();render('overlay');return true;}
+      if(newGameStage){backNewGame();return true;}
+    }
+    if(modal==='soundboard'){closeSoundboard();return true;}
+    if(modal==='exit-confirm'){cancelExit();return true;}
+    if(modal){closeCurrentModal();return true;}
+    if(screen==='game'){showExitConfirm();return true;}
+    return false;
+  }
+  function performScreenBack(){
+    const handled=navigateScreenBack();
+    if(handled)sound('tap');
+    return handled;
+  }
+  // Keep exactly one same-document history entry while the player is away
+  // from the main menu. Hardware Back / Android gestures reach that entry
+  // instead of leaving the app; re-arm only if there is more UI to go back.
+  function createBackNavigation(history,isInside,dispatchBack){
+    const marker='fishingLabBackGuard';
+    let armed=false,clearing=false;
+    const marked=state=>state?.[marker]===true;
+    try{armed=marked(history.state);}catch(_){}
+    function sync(){
+      if(clearing)return;
+      try{
+        const state=history.state;
+        if(isInside()){
+          if(!marked(state))history.pushState({...((state&&typeof state==='object')?state:{}),[marker]:true},'');
+          armed=true;
+        }else if(marked(state)){
+          clearing=true;history.back();
+        }else armed=false;
+      }catch(_){armed=false;clearing=false;}
+    }
+    function onPopState(event){
+      if(clearing){clearing=false;armed=marked(event.state);sync();return;}
+      if(marked(event.state)){armed=true;sync();return;}
+      const wasArmed=armed;armed=false;
+      if(wasArmed&&isInside())dispatchBack();
+      sync();
+    }
+    return {sync,onPopState,isClearing:()=>clearing};
+  }
   document.addEventListener('keydown', ev => {
-    if(ev.key==='Escape'&&closeThemedChoice()){ev.preventDefault();return;}
+    if(ev.defaultPrevented)return;
+    if(['Escape','BrowserBack','GoBack'].includes(ev.key)&&performScreenBack()){ev.preventDefault();return;}
     if(app.ownerDocument)trapSetupTab(ev);
     if(ev.defaultPrevented)return;
-    if(ev.key==='Escape'&&modal==='settings'&&(presetPickerOpen||presetFilterOpen)){
-      ev.preventDefault();closePresetPicker();render('overlay');return;
-    }
     if(modal==='menu'&&ev.target?.matches?.('[role="tab"][data-action="menu-tab"]')){
       const keys=['general','troubleshooting'],index=keys.indexOf(ev.target.dataset.value);
       const next=ev.key==='Home'?0:ev.key==='End'?1:['ArrowRight','ArrowLeft'].includes(ev.key)?1-index:null;
-      if(next!==null){ev.preventDefault();selectMenuTab(keys[next]);return;}
+      if(next!==null){ev.preventDefault();sound('tap');selectMenuTab(keys[next]);return;}
     }
     if(modal==='settings'&&ev.target?.matches?.('[role="tab"][data-action="rules-tab"]')){
       const keys=RULE_TABS.map(([key])=>key),index=keys.indexOf(ev.target.dataset.value);
       const next=ev.key==='Home'?0:ev.key==='End'?keys.length-1:ev.key==='ArrowRight'?(index+1)%keys.length:ev.key==='ArrowLeft'?(index+keys.length-1)%keys.length:null;
-      if(next!==null){ev.preventDefault();selectRulesTab(keys[next]);return;}
+      if(next!==null){ev.preventDefault();sound('tap');selectRulesTab(keys[next]);return;}
     }
-    if (ev.key === 'Escape' && modal) {
-      if(modal==='settings'&&openingDealPopupId){ev.preventDefault();return closeOpeningDealPopup();}
-      if(modal==='settings'&&deckEditorCounts){ev.preventDefault();return closeDeckCustomizer();}
-      if(modal==='settings'&&newGameStage){ev.preventDefault();return backNewGame();}
-      if(modal==='soundboard')return closeSoundboard();
-      if (modal === 'exit-confirm') { cancelExit(); return; }
-      modal = ''; render('overlay'); applyPendingUpdate(); if(screen==='game'&&!busy&&game.phase==='playing'&&game.turn!==0){toast='';botTurn();} return;
-    }
-    else if (ev.key.toLowerCase() === 'u' && !modal && prefs.undo && checkpoint) undo();
+    if (ev.key.toLowerCase() === 'u' && !modal && prefs.undo && checkpoint) undo();
   });
+  backNavigation=createBackNavigation(window.history,()=>screen!=='home'||!!modal,performScreenBack);
+  window.addEventListener('popstate',event=>{backNavigation.onPopState(event);applyPendingUpdate();});
   window.addEventListener('resize',()=>{if(modal==='settings'){rememberVariationsScroll();restoreVariationsScroll();}if(screen==='game'){layoutBuilds(app.querySelector('.table-builds')?.scrollTop||0);layoutHumanHand();}});
   render(); // The main menu is the entry point; the computer does not move until Resume/Start.
   if (/^https?:/.test(location.protocol)) {

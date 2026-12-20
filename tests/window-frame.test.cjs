@@ -144,3 +144,12 @@ test('Player conflicts add no padding or panel; details occupy the full row belo
  assert.match(css,/\.player-setup-controls \.rules-label \{[^}]*align-items: center;[^}]*min-height: max\(18px,1.5em\)/);
  assert.match(app,/teamModeSetting\(\)\+'<\/div>'\+playerSetupIssueNotes\(\)/);
 });
+
+
+test('Players use a gold stepper with two touch-sized buttons and equal seating spacing',()=>{
+ assert.match(app,/id="rule-playerCount" class="player-count-stepper"/);
+ assert.match(css,/\.player-count-stepper \{[\s\S]*?grid-template-columns: minmax\(44px,1fr\) minmax\(0,1fr\) minmax\(44px,1fr\)/);
+ assert.match(css,/\.player-count-stepper > button \{[\s\S]*?min-width: 44px; min-height: 44px/);
+ assert.match(css,/\.player-setup-group \.setup-table-figure \{ padding: clamp\(16px,3dvh,26px\) 0; \}/);
+ assert.match(css,/\.player-difficulty \{ margin-top: 0;/);
+});

@@ -8,6 +8,13 @@ Once GitHub Pages is enabled, open **https://nickjt2016.github.io/cassino-lab/**
 
 Current release: **v0.13.9**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
 
+## Unreleased v0.13.10 — Back navigation and click feedback
+
+- Android Back and browser Back follow the in-app hierarchy, closing dropdowns and nested editors first. Active games use the existing exit confirmation; the main menu permits normal browser Back.
+- Play the existing click sound once for enabled controls, including menu buttons, dropdown choices, card-cell selectors and toggles. Preserve the sound preference, game Foley and clean soundboard auditions.
+- Use a bounded minus/number/plus stepper for 2–6 players alongside the field-width Teams dropdown. Increase and equalize vertical spacing above and below the centered seating diagram.
+- Keep the current fade transitions until another transition style is selected.
+
 ## v0.13.9 — Forest & Gold card selectors and compact customization
 
 - Use the same green and gold cells for deck composition, card values, scoring cards, and opening allocations, distinguishing excluded, single-copy and double-copy states with muted and gold count treatments. Keep actual playing-card faces unchanged.

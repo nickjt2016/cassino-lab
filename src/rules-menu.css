@@ -1412,7 +1412,7 @@
   grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto; align-items: start;
   min-width: 0; min-height: 0; gap: 5px; padding: 0; border: 0;
 }
-.rules-content .player-setup-controls :is(.rules-select-control,.team-cycle-control) {
+.rules-content .player-setup-controls :is(.rules-select-control,.team-cycle-control,.player-count-stepper) {
   width: 100%; min-width: 0; min-height: 46px; box-sizing: border-box;
 }
 .rules-content .player-setup-controls .team-cycle-control { padding: 9px; gap: 4px; font-size: .875rem; }
@@ -1420,9 +1420,9 @@
 .rules-content .player-control-note {
   display: block; margin: 7px 0 0; font-size: .75rem; line-height: 1.4; color: var(--menu-muted);
 }
-.rules-content .player-setup-group .setup-table-figure { padding: 4px 0; }
+.rules-content .player-setup-group .setup-table-figure { padding: clamp(16px,3dvh,26px) 0; }
 .rules-content .player-setup-group .setup-table-svg { max-width: 280px; }
-.rules-content .player-difficulty { margin-top: 4px; padding-top: 3px; border-top-color: var(--menu-line); }
+.rules-content .player-difficulty { margin-top: 0; padding-top: 3px; border-top-color: var(--menu-line); }
 
 /* Forest & Gold contrast: never inherit cream-era ink on dark surfaces.
    Explicitly pair secondary text and headings with the dark menu panels. */
@@ -1554,7 +1554,7 @@
 .overlay .dialog .soundboard-status { color: var(--menu-muted); }
 .overlay .dialog .soundboard-summary { color: var(--menu-muted); border-top: 1px solid var(--menu-line); }
 
-/* Field-width dropdowns: anchored to Players and Teams, never modal. */
+/* Field-width Teams dropdown: anchored to its field, never modal. */
 /* Field-level errors must not change the paired controls' geometry. */
 .overlay .dialog .rules-content .player-setup-controls > .rules-setting.has-rule-conflict {
   padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
@@ -1565,7 +1565,7 @@
   display: flex; align-items: center; gap: 5px; min-height: max(18px,1.5em);
 }
 .rules-content .player-setup-controls .rules-label .rule-conflict-icon { margin: 0; }
-.overlay .dialog .rules-content .player-setup-controls .has-rule-conflict .rules-select-control { border-color: var(--menu-error); }
+.overlay .dialog .rules-content .player-setup-controls .has-rule-conflict :is(.rules-select-control,.player-count-stepper) { border-color: var(--menu-error); }
 .overlay .dialog .rules-content .player-setup-controls .rules-label .rule-conflict-icon {
   background: transparent; color: var(--menu-error); border-color: var(--menu-error);
 }
@@ -1631,3 +1631,20 @@
 .dialog:has(> .rules-footer > .rules-issues) .rules-issue {
   border-color: var(--menu-line);
 }
+
+
+/* Direct, symmetric player-count stepper; exactly the same field track as Teams. */
+.rules-content .player-count-stepper {
+  display: grid; grid-template-columns: minmax(44px,1fr) minmax(0,1fr) minmax(44px,1fr);
+  align-items: stretch; border: 1px solid var(--menu-gold-border); border-radius: 8px;
+  background: var(--menu-field); color: var(--menu-white);
+}
+.overlay .dialog .rules-content .player-count-stepper > button {
+  display: grid; place-items: center; min-width: 44px; min-height: 44px;
+  padding: 0; border: 0; border-radius: 7px;
+  background: transparent; color: var(--menu-gold-text); font: 600 1.35rem/1 system-ui,sans-serif;
+}
+.overlay .dialog .rules-content .player-count-stepper > button:active:not(:disabled) { background: var(--menu-raised); }
+.overlay .dialog .rules-content .player-count-stepper > button:disabled { background: transparent; color: var(--menu-disabled-ink); opacity: .5; }
+.rules-content .player-count-stepper output { align-self: center; text-align: center; font: 600 1rem/1.4 system-ui,sans-serif; }
+.rules-content .player-count-stepper:focus-visible { outline: 3px solid var(--menu-gold); outline-offset: 2px; }
