@@ -14384,8 +14384,11 @@ html,body,#app{background:#005d0b;color:#fff}
         gold.before(card.art);
         after.layer.appendChild(ghost);
         const frame=(point,scale)=>({transform:'translate3d('+(point.x-after.origin.left-24)+'px,'+(point.y-after.origin.top-34)+'px,0) rotate('+point.angle+'deg) scale('+scale+')'});
-        const frames=[frame(pack,pack.width/52),frame(card,card.width/46)];
-        const timing={duration:245,delay:Math.min(index++,8)*30,easing:'cubic-bezier(.25,.65,.3,1)',fill:'backwards'};
+        // The gold back is symmetric. Pick the closest half-turn at the deck.
+        const target={...pack,angle:Math.round(card.angle/180)*180};
+        const frames=[frame(target,pack.width/52),frame(card,card.width/46)];
+        const timing={duration:adding?245:230,delay:Math.min(index++,8)*(adding?30:22),
+          easing:adding?'cubic-bezier(.25,.65,.3,1)':'cubic-bezier(.34,.08,.62,.82)',fill:'backwards'};
         const blend=110;
         const flight=ghost.animate(adding?frames:frames.reverse(),timing);
         gold.animate([{opacity:1},{opacity:0}],{
