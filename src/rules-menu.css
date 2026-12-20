@@ -975,6 +975,7 @@
    opening assignments. Actual playing-card faces retain the paper artwork. */
 :root {
   --cell-red-ink: #ffb3a6;
+  --cell-burgundy: #761d22;
   --cell-excluded-ink: #98a699;
   --cell-excluded-red: #c89992;
   --cell-excluded-border: #5f684e;
@@ -985,7 +986,7 @@
   min-width:0;min-height:56px;display:flex;align-items:center;justify-content:center;gap:3px;position:relative;padding:6px 4px;
   border:1px solid var(--menu-gold-border);border-radius:7px;background:var(--menu-field);color:var(--menu-white);box-shadow:none;opacity:1;
 }
-:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell.red-card{color:var(--cell-red-ink);}
+:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell.red-card{color:var(--cell-red-ink)!important;}
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell .deck-cell-face{font:700 clamp(16px,4.6vw,22px)/1.15 Georgia,serif;white-space:nowrap;}
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell-joker.card-cell-wide {
   display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;min-height:56px;padding:6px 9px;
@@ -998,8 +999,30 @@
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell.is-excluded.red-card{color:var(--cell-excluded-red)!important;}
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell.is-excluded .deck-cell-count{color:var(--cell-excluded-ink);background:transparent;border:1px solid var(--cell-excluded-border);}
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell:is(.selected,.is-current){border-color:var(--menu-gold);background:var(--menu-raised);box-shadow:inset 0 0 0 1px var(--menu-gold);}
-:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell[data-count="2"]{border-color:var(--menu-gold);}
-:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell[data-count="2"] .deck-cell-count{background:var(--menu-gold);color:var(--menu-dark-ink);}
+/* Deck composition: the face and two copy indicators share a center line. */
+.deck-customizer-content .deck-count-grid .deck-count-cell.card-cell[data-count] {
+  flex-direction:column; gap:6px; padding:6px 3px; border-style:solid;
+}
+.deck-customizer-content .deck-count-grid .deck-count-cell.card-cell .deck-cell-face {
+  font-size:clamp(19px,5.5vw,24px);
+}
+.deck-customizer-content .deck-count-grid .card-cell.card-cell-wide[data-count] {
+  display:flex;
+}
+.deck-customizer-content .deck-count-grid .card-cell.card-cell-wide .deck-cell-face {
+  position:absolute; top:6px; left:9px; font-size:17px;
+}
+.deck-customizer-content .deck-count-grid .card-cell-jester .joker-emblem { width:32px; }
+.quantity-dots { display:flex; gap:5px; color:var(--menu-gold); }
+.quantity-dots i { box-sizing:border-box; width:7px; height:7px; border-radius:50%; border:1.5px solid currentColor; }
+[data-count="0"] .quantity-dots { color:var(--cell-excluded-ink); }
+[data-count="1"] .quantity-dots i:first-child,
+[data-count="2"] .quantity-dots i { background:currentColor; }
+.deck-customizer-content .deck-count-grid .card-cell[data-count="2"] {
+  background:var(--menu-gold); border-color:var(--menu-gold); color:var(--menu-dark-ink);
+}
+.deck-customizer-content .deck-count-grid .card-cell.red-card[data-count="2"] { color:var(--cell-burgundy)!important; }
+[data-count="2"] .quantity-dots { color:inherit; }
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell:disabled:not(.is-excluded){background:var(--menu-field);color:var(--menu-muted)!important;border-color:var(--cell-excluded-border);}
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell:disabled.red-card:not(.is-excluded){color:var(--cell-excluded-red)!important;}
 .card-cell-grid .card-cell-wide{grid-column:span 2;}

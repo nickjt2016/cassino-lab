@@ -121,12 +121,14 @@ test('Structural menu sections share one borderless surface and preserve actual 
 test('Green selector cells preserve legible ink and distinct copy counts',()=>{
  const token=name=>[...css.matchAll(new RegExp('--'+name+': *(#[0-9a-f]{6});','gi'))].at(-1)[1];
  const luminance=hex=>hex.slice(1).match(/../g).map(n=>parseInt(n,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);
- for(const [fg,bg] of [['menu-white','menu-field'],['cell-red-ink','menu-field'],['cell-red-ink','menu-raised'],['cell-excluded-ink','menu-forest'],['cell-excluded-red','menu-forest'],['menu-white','cell-count-background'],['menu-dark-ink','menu-gold']]){
+ for(const [fg,bg] of [['menu-white','menu-field'],['cell-burgundy','menu-gold'],['cell-red-ink','menu-field'],['cell-red-ink','menu-raised'],['cell-excluded-ink','menu-forest'],['cell-excluded-red','menu-forest'],['menu-white','cell-count-background'],['menu-dark-ink','menu-gold']]){
   const [b,a]=[luminance(token(fg)),luminance(token(bg))].sort((x,y)=>x-y);
   assert.ok((a+.05)/(b+.05)>=4.5,fg+' on '+bg);
  }
  assert.match(css,/\.card-cell\.is-excluded\{background:var\(--menu-forest\);border-color:var\(--cell-excluded-border\)/);
- assert.match(css,/\.card-cell\[data-count="2"\] \.deck-cell-count\{background:var\(--menu-gold\);color:var\(--menu-dark-ink\)/);
+ assert.match(css,/\.card-cell\[data-count="2"\] \{\s*background:var\(--menu-gold\)/);
+ assert.match(css,/\.card-cell\.red-card\[data-count="2"\] \{ color:var\(--cell-burgundy\)!important/);
+ assert.match(css,/\[data-count="2"\] \.quantity-dots \{ color:inherit/);
 });
 
 test('Expanded issue list uses available space rather than a fixed height, preserving actions',()=>{

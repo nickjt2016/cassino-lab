@@ -3278,7 +3278,7 @@
   }
   function deckCountCell(card,wide=false){
     const count=deckEditorCounts[card.id]||0,label=E.cardName(card);
-    return '<button type="button" class="deck-count-cell '+cardCellClasses(card,wide)+(count===0?' is-excluded':'')+'" data-action="deck-count" data-id="'+card.id+'" data-count="'+count+'" aria-label="'+escapeHtml(label)+': '+count+' '+(count===1?'copy':'copies')+'. Tap for '+((count+1)%3)+'" aria-pressed="'+(count>0)+'">'+cardCellContent(card,count+'×')+'</button>';
+    return '<button type="button" class="deck-count-cell '+cardCellClasses(card,wide)+(count===0?' is-excluded':'')+'" data-action="deck-count" data-id="'+card.id+'" data-count="'+count+'" aria-label="'+escapeHtml(label)+': '+count+' '+(count===1?'copy':'copies')+'. Tap for '+((count+1)%3)+'" aria-pressed="'+(count>0)+'">'+cardCellContent(card)+'<span class="quantity-dots" aria-hidden="true"><i></i><i></i></span></button>';
   }
   function renderDeckCustomizer(){
     const cards=E.allCards(draft);
