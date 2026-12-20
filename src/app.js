@@ -3624,17 +3624,19 @@
   }
   function dealFan(group,seat,color,slots,deck){
     const table=seat===null,n=slots.length,angle=table?0:360*seat/draft.playerCount;
-    const reverse=angle>90&&angle<270,rows=table?Math.ceil(n/4):1;
-    const width=table?160:174,height=table?Math.max(60,rows*56):angle%180?174:88;
+    const reverse=angle>90&&angle<270,radius=166;
+    const width=table?160:174,height=table?60:angle%180?Math.min(174,Math.ceil(68+Math.min(122,24*Math.max(0,n-1))*Math.abs(Math.sin(angle*Math.PI/180)))):88;
     const cards=slots.map((slot,i)=>{
       const card=deck.get(slot.card),suit=card&&(suitGlyph[card.jokerSuit||card.suit]||'');
       const rank=card?(card.suit==='X'?'★':rankLabel(card.rank)):'?';
       const ink=!slot.up?'white':card&&isRed(card)?'#b42d29':'#14382c';
       const edge=reverse?10:-10;
       const corner='<text x="-10" y="-11" font-size="'+(rank==='10'?11:14)+'">'+rank+'</text><text x="-10" y="1" font-size="13">'+(suit||'')+'</text>';
-      const x=table?(i%4-(Math.min(4,n-4*Math.floor(i/4))-1)/2)*39:(i-(n-1)/2)*Math.min(24,122/Math.max(1,n-1));
-      const y=table?(Math.floor(i/4)-(rows-1)/2)*56:x*x/340-4;
-      const tilt=table?0:x*.36;
+      const offset=(i-(n-1)/2)*Math.min(table?39:24,122/Math.max(1,n-1));
+      const arc=table?0:offset/radius;
+      const x=table?offset:radius*Math.sin(arc);
+      const y=table?0:radius*(Math.cos(arc)-1)+4;
+      const tilt=-arc*180/Math.PI;
       const covered=n>5&&i!==(reverse?0:n-1)&&!table;
       return '<g data-deal-slot="'+slot.key+'" data-angle="'+(angle+tilt)+'" transform="translate('+x+' '+y+') rotate('+tilt+')" color="'+ink+'" fill="'+ink+'">'+
         '<rect x="-18" y="-25" width="36" height="50" rx="3" fill="'+(slot.up?'#fff9ed':color)+'" stroke="#14382c" stroke-width="2"/><rect x="-18" y="-25" width="36" height="50" rx="3" fill="none" stroke="white" stroke-width=".8"/>'+
@@ -3649,7 +3651,7 @@
     if(!pack||!windowMotionEnabled()||!pack.animate)return null;
     const read=node=>{
       const r=node.getBoundingClientRect();
-      return {node,x:r.left+r.width/2,y:r.top+r.height/2,width:r.width,angle:Number(node.dataset.angle)||0};
+      return {node,x:r.left+r.width/2,y:r.top+r.height/2,width:node.hasAttribute('data-deal-slot')?36*Math.hypot(node.getScreenCTM().a,node.getScreenCTM().b):r.width,angle:Number(node.dataset.angle)||0};
     };
     return {pack:read(pack),slots:new Map(Array.from(root.querySelectorAll('[data-deal-slot]'),node=>[node.dataset.dealSlot,read(node)]))};
   }
@@ -3667,11 +3669,17 @@
         ghost.innerHTML='<svg viewBox="0 0 48 68" aria-hidden="true"><rect x="1" y="1" width="46" height="66" rx="4" fill="#f5c461" stroke="#fff9ed"/><g transform="translate(24 34) scale(1.35)">'+dealFish+'</g></svg>';
         app.ownerDocument.body.appendChild(ghost);
         const frame=(point,scale)=>({transform:'translate3d('+(point.x-24)+'px,'+(point.y-34)+'px,0) rotate('+point.angle+'deg) scale('+scale+')'});
-        const frames=[frame(pack,pack.width/52),frame(card,Math.min(1,card.width/52))];
+        const frames=[frame(pack,pack.width/52),frame(card,card.width/46)];
         const timing={duration:245,delay:Math.min(index++,8)*30,easing:'cubic-bezier(.25,.65,.3,1)',fill:'backwards'};
+        // Blend into the actual slot during the final approach, including face-up cards.
+        const blend=110;
         const flight=ghost.animate(adding?frames:frames.reverse(),timing);
-        const reveal=adding?card.node.animate([{opacity:0},{opacity:0}],timing):null;
-        const clean=()=>{ghost.remove();reveal?.cancel();};
+        if(adding){
+          const fade={duration:blend,delay:timing.delay+timing.duration-blend,fill:'backwards'};
+          ghost.animate([{opacity:1},{opacity:0}],fade);
+          card.node.animate([{opacity:0},{opacity:1}],fade);
+        }
+        const clean=()=>ghost.remove();
         flight.onfinish=flight.oncancel=clean;
       }
     }
@@ -3836,11 +3844,13 @@
     if(node.disabled||draft.presetBlocker)return;
     const step=materializeOpening()?.find(s=>s.id===id);if(!step)return;
     if(action==='reset'){
+      const before=dealSnapshot();
       const baseline=openingSteps(presetDefaults(false).baseline).find(s=>s.kind==='deal'&&s.id===id);
       const defaults=baseline||{...newOpeningStep('deal'),id};
       for(const field of [...DEAL_ALLOCATION_FIELDS,'source','visual']){
         if(defaults[field]===undefined)delete step[field];else step[field]=cloneVariantRules(defaults[field]);
       }
+      commitVisualCount(before);return;
     }else if(action==='remove-slot'){
       if(!step.visual?.slots||!Object.hasOwn(step.visual.slots,slotKey))return;
       delete step.visual.slots[slotKey];
@@ -4645,6 +4655,7 @@
   }
   function resetDefaults(category='all'){
     if(!draft)return;
+    const previousLayout=category==='players'?playerMotionSnapshot():null;
     const all=category==='all'||category==='preset';
     if(!all&&!RULE_TAB_FIELDS[category]||!all&&draft.presetBlocker)return;
     const {baseline,saved,baseEntry}=presetDefaults(all||category==='players');
@@ -4668,6 +4679,7 @@
     deckEditorCounts=null;rulesIssuesOpen=false;labResult=null;dealFailure='';valuePickerOpen=false;pointPickerOpen=false;
     valueCardKey='S1';pointCardKey='S1';matchLengthChoices={deals:draft.matchDeals||1,rounds:draft.dealsPerPlayer||1};nonBiddingDeal=draft.dealMode==='bid'?'batch':draft.dealMode;
     render('overlay');
+    finishPlayerMotion(previousLayout);
   }
   function commitDraftEdit(inPlace=false){
     dealFailure='';
@@ -4790,16 +4802,43 @@
     }
     frame(start);
   }
+  function playerMotionSnapshot(){
+    const layout=app.querySelector('#player-seating-preview .setup-seat-layout');
+    if(!layout||!windowMotionEnabled())return null;
+    const issue=app.querySelector('.player-setup-issues');
+    const snapshot={layout:layout.cloneNode(true),count:draft.playerCount,
+      issue:issue?.cloneNode(true),height:issue?.getBoundingClientRect().height||0};
+    layout.seatMotion=null;
+    return snapshot;
+  }
+  function finishPlayerMotion(before){
+    if(!before)return;
+    animatePlayerSeats(before.layout,before.count,draft.playerCount);
+    const controls=app.querySelector('.player-setup-controls');
+    if(!controls)return;
+    const next=app.querySelector('.player-setup-issues');
+    const note=next||before.issue;
+    if(!note||!note.animate)return;
+    note.issueMotion?.cancel();
+    if(!next){
+      note.removeAttribute('id');
+      note.setAttribute('aria-hidden','true');
+      controls.after(note);
+    }
+    const height=next?note.scrollHeight:0;
+    if(height===before.height){if(!next)note.remove();return;}
+    const frame=h=>({height:h+'px',marginTop:h?'7px':'0px',overflow:'hidden'});
+    const motion=note.issueMotion=note.animate([frame(before.height),frame(height)],{duration:210,easing:'ease-in-out'});
+    motion.onfinish=()=>{if(!next&&note.issueMotion===motion)note.remove();};
+  }
   function stepPlayerCount(delta){
     if(!draft||draft.presetBlocker||![-1,1].includes(delta))return false;
     const next=draft.playerCount+delta;
     if(next<2||next>6)return false;
     // Settings reconciles the SVG in place. Preserve the visible geometry before it changes.
-    const current=app.querySelector('#player-seating-preview .setup-seat-layout');
-    const previous=current?.cloneNode(true);
-    if(current)current.seatMotion=null;
+    const previous=playerMotionSnapshot();
     updateDraftSetting('playerCount',next);
-    if(previous)animatePlayerSeats(previous,next-delta,next);
+    finishPlayerMotion(previous);
     return true;
   }
   function cycleTeamMode(){
