@@ -226,6 +226,7 @@ test('Deal editor animates actual slot changes in both directions, including gro
   h.app.querySelector=selector=>selector.includes('.visual-deal-editor')?editor:null;
   const change=(group,delta)=>act('count',{group,delta:String(delta)});
   change('all',1);assert.equal(flights.length,7);
+  for(const card of live)assert.equal((card.innerHTML.match(/<rect /g)||[]).length,1);
   change('all',-1);assert.equal(flights.length,14);
   for(const f of flights.slice(0,7))assert.match(f.frames[0].transform,/translate3d\(0px,0px/);
   for(const f of flights.slice(7))assert.match(f.frames[1].transform,/translate3d\(0px,0px/);

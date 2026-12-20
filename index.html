@@ -10673,7 +10673,7 @@ body > .deal-flight { position:fixed; top:0; left:0; z-index:2147483646; pointer
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.13';
+  const APP_VERSION = '0.13.14';
   let backNavigation=null;
   let availableUpdate = null;
   let updateReloading = false;
@@ -14324,7 +14324,7 @@ body > .deal-flight { position:fixed; top:0; left:0; z-index:2147483646; pointer
         ghost.removeAttribute('data-action');ghost.removeAttribute('id');
         ghost.inert=true;ghost.setAttribute('aria-hidden','true');
         ghost.className='deal-flight';
-        ghost.querySelector('text')?.remove();
+        ghost.innerHTML='<svg viewBox="0 0 48 68" aria-hidden="true"><rect x="1" y="1" width="46" height="66" rx="4" fill="#f5c461" stroke="#fff9ed"/><g transform="translate(24 34) scale(1.35)">'+dealFish+'</g></svg>';
         app.ownerDocument.body.appendChild(ghost);
         const frame=(point,scale)=>({transform:'translate3d('+(point.x-24)+'px,'+(point.y-34)+'px,0) rotate('+point.angle+'deg) scale('+scale+')'});
         const frames=[frame(pack,pack.width/52),frame(card,Math.min(1,card.width/52))];
