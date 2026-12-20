@@ -1887,7 +1887,8 @@
     const value=keepValue?current.value:null,wasOpen=current.tagName==='DETAILS'?current.open:null;
     for(const attr of [...current.attributes])if(!next.hasAttribute(attr.name))current.removeAttribute(attr.name);
     for(const attr of [...next.attributes])if(current.getAttribute(attr.name)!==attr.value)current.setAttribute(attr.name,attr.value);
-    syncDialogChildren(current,next);
+    // In-flight cards belong to the animation and survive rapid count changes.
+    if(!current.classList.contains('deal-flight-layer'))syncDialogChildren(current,next);
     if(current.tagName==='INPUT'){
       if(['checkbox','radio'].includes(current.type)){if(current.checked!==next.checked)current.checked=next.checked;}
       else if(current.value!==(keepValue?value:next.value))current.value=keepValue?value:next.value;
@@ -3647,13 +3648,15 @@
   // Measure the actual rendered slots, including rotated fans and split deals.
   function dealSnapshot(){
     const root=app.querySelector('.opening-deal-popup .visual-deal-editor');
-    const pack=root?.querySelector('.deal-pack');
-    if(!pack||!windowMotionEnabled()||!pack.animate)return null;
+    const pack=root?.querySelector('.deal-pack svg > rect:last-of-type');
+    const layer=root?.querySelector('.deal-flight-layer');
+    if(!pack||!layer||!windowMotionEnabled()||!layer.animate)return null;
+    const origin=layer.getBoundingClientRect();
     const read=node=>{
       const r=node.getBoundingClientRect();
       return {node,x:r.left+r.width/2,y:r.top+r.height/2,width:node.hasAttribute('data-deal-slot')?36*Math.hypot(node.getScreenCTM().a,node.getScreenCTM().b):r.width,angle:Number(node.dataset.angle)||0};
     };
-    return {pack:read(pack),slots:new Map(Array.from(root.querySelectorAll('[data-deal-slot]'),node=>[node.dataset.dealSlot,read(node)]))};
+    return {layer,origin,pack:read(pack),slots:new Map(Array.from(root.querySelectorAll('[data-deal-slot]'),node=>[node.dataset.dealSlot,read(node)]))};
   }
   function animateDealChange(before,after){
     if(!before||!after)return;
@@ -3661,14 +3664,13 @@
     function send(from,to,adding){
       for(const [key,card] of from.slots){
         if(to.slots.has(key))continue;
-        const pack=adding?before.pack:after.pack;
-        const ghost=pack.node.cloneNode(true);
-        ghost.removeAttribute('data-action');ghost.removeAttribute('id');
+        const pack=after.pack;
+        const ghost=app.ownerDocument.createElement('div');
         ghost.inert=true;ghost.setAttribute('aria-hidden','true');
         ghost.className='deal-flight';
         ghost.innerHTML='<svg viewBox="0 0 48 68" aria-hidden="true"><rect x="1" y="1" width="46" height="66" rx="4" fill="#f5c461" stroke="#fff9ed"/><g transform="translate(24 34) scale(1.35)">'+dealFish+'</g></svg>';
-        app.ownerDocument.body.appendChild(ghost);
-        const frame=(point,scale)=>({transform:'translate3d('+(point.x-24)+'px,'+(point.y-34)+'px,0) rotate('+point.angle+'deg) scale('+scale+')'});
+        after.layer.appendChild(ghost);
+        const frame=(point,scale)=>({transform:'translate3d('+(point.x-after.origin.left-24)+'px,'+(point.y-after.origin.top-34)+'px,0) rotate('+point.angle+'deg) scale('+scale+')'});
         const frames=[frame(pack,pack.width/52),frame(card,card.width/46)];
         const timing={duration:245,delay:Math.min(index++,8)*30,easing:'cubic-bezier(.25,.65,.3,1)',fill:'backwards'};
         // Blend into the actual slot during the final approach, including face-up cards.
@@ -3705,7 +3707,7 @@
       visualDealButton(step,'count','+','data-group="'+group+'" data-delta="1" aria-label="Add one card to '+escapeHtml(label)+'"',visualCountDisabled(step,model,group,1))+'</div></div>';
     const controls=model.order.map((seat,i)=>{const [row,column,span=1]=positions[seat];return control(String(i),model.counts[i],visualGroupLabel(String(i),model),row,column,span,seat);}).join('');
     const all=model.counts.concat(model.table),canAdd=model.left>=all.length,canRemove=all.some(v=>v>0);
-    return '<div class="visual-deal-toolbar">'+dealStock(step,model)+'<div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="all" data-delta="-1" aria-label="Remove one card from every nonempty destination"',!canRemove)+visualDealButton(step,'count','+','data-group="all" data-delta="1" aria-label="Add one card to every destination"',!canAdd)+'</div>'+visualDealButton(step,'reset','Reset to default','',false,'deal-reset')+'</div>'+
+    return '<div class="deal-flight-layer" aria-hidden="true"></div><div class="visual-deal-toolbar">'+dealStock(step,model)+'<div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="all" data-delta="-1" aria-label="Remove one card from every nonempty destination"',!canRemove)+visualDealButton(step,'count','+','data-group="all" data-delta="1" aria-label="Add one card to every destination"',!canAdd)+'</div>'+visualDealButton(step,'reset','Reset to default','',false,'deal-reset')+'</div>'+
       '<div class="visual-deal-map" data-player-count="'+n+'">'+controls+control('table',model.table,'Table',2,2,2)+'</div>'+
       (model.conditional?'<p class="sequence-help">Stock count is provisional until earlier corrections resolve.</p>':'');
   }
