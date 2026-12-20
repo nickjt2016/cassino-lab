@@ -2022,7 +2022,7 @@ html,body,#app{background:#005d0b;color:#fff}
 .dialog:has(.rules-content) :is(button, input, select, summary):focus-visible,
 .dialog:has(.deck-customizer-content) :is(button, input, select, summary):focus-visible {
   outline: 3px solid var(--rules-focus);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 .rules-content :is(.rules-setting-label, .rules-select-control, .rules-setting input,
   .rules-setting select, .sequence-field, .sequence-step, .sequence-refill,
@@ -2047,9 +2047,9 @@ html,body,#app{background:#005d0b;color:#fff}
   border-radius: 9px;
   background: var(--rules-card);
 }
-.rules-content .preset-search-control:focus-within {
+.rules-content .preset-search-control:has(:focus-visible) {
   outline: 3px solid var(--rules-focus);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 .rules-content .preset-search-control input {
   min-height: 48px;
@@ -2345,9 +2345,9 @@ html,body,#app{background:#005d0b;color:#fff}
 }
 .rules-content .rules-select-control > select option:disabled { color: #747469; }
 .rules-content .rules-select-control > select:focus-visible { outline: none; }
-.rules-content .rules-select-control:focus-within {
+.rules-content .rules-select-control:has(> :focus-visible) {
   outline: 3px solid var(--rules-focus);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 .rules-content .rules-select-control:has(select:disabled) {
   background: #eae7dc;
@@ -2390,7 +2390,7 @@ html,body,#app{background:#005d0b;color:#fff}
 }
 .rules-content .rules-switch .var-toggle input:focus-visible + i {
   outline: 3px solid var(--rules-focus);
-  outline-offset: 3px;
+  outline-offset: -3px;
 }
 .rules-content .rules-number { grid-template-columns: minmax(0, 1fr) 44px 76px; }
 .rules-content .rules-number input,
@@ -2615,7 +2615,7 @@ html,body,#app{background:#005d0b;color:#fff}
 .rules-content .build-bound-combo { border-color: var(--rules-border); border-radius: 8px; background: var(--rules-control); }
 .rules-content .build-bound-combo :is(input, select) { min-height: 44px; font-size: 1rem; }
 .rules-content .build-bound-combo select { flex-basis: 46px; width: 46px; font-size: .875rem; }
-.rules-content .build-bound-combo:focus-within { outline: 3px solid var(--rules-focus); outline-offset: 2px; }
+.rules-content .build-bound-combo:has(:focus-visible) { outline: 3px solid var(--rules-focus); outline-offset: -3px; }
 .rules-content .build-bound-combo :is(input, select):focus-visible { outline: none; }
 .deck-customizer-content .deck-customizer-toolbar { align-items: stretch; gap: 12px; margin: 0 0 14px; }
 .deck-customizer-content .deck-customizer-toolbar p { font-size: .875rem; line-height: 1.5; color: var(--rules-muted); }
@@ -3027,7 +3027,7 @@ html,body,#app{background:#005d0b;color:#fff}
 .launch-screen .launch-actions .launch-primary { background: var(--menu-gold); border: 1px solid var(--menu-gold); }
 .launch-screen .launch-actions .launch-outlined { background: transparent; border: 1px solid var(--menu-gold-border); color: #f8f4e6; }
 .launch-screen .launch-actions .launch-settings { color: #f8f4e6; }
-.launch-screen .launch-actions button:focus-visible { outline: 3px solid var(--menu-gold-text); outline-offset: 3px; }
+.launch-screen .launch-actions button:focus-visible { outline: 3px solid var(--menu-gold-text); outline-offset: -3px; }
 .overlay, .overlay.opening-deal-popup { background: #122a2499; backdrop-filter: none; }
 .overlay .dialog { background: var(--menu-cream); border: 1px solid var(--menu-gold-border); border-radius: 18px; box-shadow: none; }
 .overlay .dialog-head { border-bottom: 1px solid #e2dac7; }
@@ -3346,7 +3346,7 @@ html,body,#app{background:#005d0b;color:#fff}
 .overlay .dialog .rules-content .preset-search-control input::placeholder { color: var(--menu-muted); }
 .overlay .dialog .rules-content .new-game-reset:disabled { color: var(--menu-disabled-ink); }
 .overlay .dialog .rules-content .preset-option[aria-selected="true"]:hover { background: var(--menu-gold); color: var(--menu-dark-ink); }
-.overlay .dialog .new-game-menu-row:not(:disabled):focus-visible { outline: 3px solid var(--menu-gold-text); outline-offset: 2px; }
+.overlay .dialog .new-game-menu-row:not(:disabled):focus-visible { outline: 3px solid var(--menu-gold-text); outline-offset: -3px; }
 
 .overlay .dialog .capture-order-list li { background: var(--menu-field); border-color: var(--menu-gold-border); }
 .overlay .dialog .capture-order-list li > b { color: var(--menu-white); }
@@ -3605,7 +3605,7 @@ html,body,#app{background:#005d0b;color:#fff}
 .overlay .dialog .rules-content .player-count-stepper > button:active:not(:disabled) { background: var(--menu-raised); }
 .overlay .dialog .rules-content .player-count-stepper > button:disabled { background: transparent; color: var(--menu-disabled-ink); opacity: .5; }
 .rules-content .player-count-stepper output { align-self: center; text-align: center; font: 600 1rem/1.4 system-ui,sans-serif; }
-.rules-content .player-count-stepper:focus-visible { outline: 3px solid var(--menu-gold); outline-offset: 2px; }
+.rules-content .player-count-stepper:focus-visible { outline: 3px solid var(--menu-gold); outline-offset: -3px; }
 
 /* Match the live dropdown and shade when an inert exit copy leaves the dialog. */
 .overlay.window-motion-ghost:is(.themed-choice-shade,.themed-inline-options) { backdrop-filter: none; }
@@ -3626,6 +3626,24 @@ html,body,#app{background:#005d0b;color:#fff}
 .rules-help-content .difficulty-explanations .difficulty-footnote { margin-top: 10px; color: var(--menu-muted); }
 .rules-help-content .difficulty-explanations b { color: var(--menu-white); font-size: 1rem; }
 .rules-help-content .difficulty-explanations .current b, .rules-help-content .rule-option-help b { color: var(--menu-gold-text); }
+
+/* Composite fields draw keyboard focus once, flush with the field edge. */
+.overlay .dialog .rules-content :is(.rules-select-control,.preset-search-control,.build-bound-combo) > :is(button,input,select):focus-visible {
+  outline: none;
+}
+.overlay .dialog .rules-content :is(.rules-select-control,.preset-search-control,.build-bound-combo):focus-within:not(:has(:focus-visible)),
+.overlay .dialog .rules-content .hand-size-number:focus:not(:focus-visible) { outline:none; }
+.overlay .dialog :is(button,input,select,summary):focus-visible,
+.overlay .dialog .rules-content .hand-size-number:focus-visible { outline-offset:-3px; }
+.deck-customizer-content .deck-count-grid .deck-count-cell.card-cell[data-count="2"] {
+  border: 3px double var(--menu-gold);
+  background-clip: padding-box;
+  padding-block: 4px;
+}
+.overlay .dialog .deck-customizer-content .deck-count-grid .deck-count-cell.card-cell[data-count="2"]:focus-visible {
+  outline: 3px solid var(--menu-dark-ink);
+  outline-offset: -5px;
+}
 
 </style></head><body><div id="app"></div>
 <script>/* Fishing Lab — dependency-free, deterministic rules engine.
@@ -10592,7 +10610,7 @@ html,body,#app{background:#005d0b;color:#fff}
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.10';
+  const APP_VERSION = '0.13.11';
   let backNavigation=null;
   let availableUpdate = null;
   let updateReloading = false;
@@ -13780,8 +13798,6 @@ html,body,#app{background:#005d0b;color:#fff}
     const fillFor=s=>free?(s.human?colors[0]:n===2?colors[1]:'#777b73'):colors[s.team];
     const labels=seats.map(s=>(s.human?'You':'Bot '+s.seat)+(free?'':', team '+(s.team+1)));
     const cx=160,cy=110,inner=60,outer=100,halfAngle=22*Math.PI/180,labelRadius=(inner+outer)/2;
-    // Center the visible seat shapes, including odd layouts, between nearby controls.
-    const centerOffset=n%2?-(outer*(1-Math.cos(Math.max(0,Math.PI/n-halfAngle))))/2:0;
     const groups=seats.map(s=>{
       const angle=Math.PI/2+2*Math.PI*s.seat/n;
       const xPos=(cx+labelRadius*Math.cos(angle)).toFixed(2),yPos=(cy+labelRadius*Math.sin(angle)).toFixed(2);
@@ -13792,7 +13808,7 @@ html,body,#app{background:#005d0b;color:#fff}
     }).join('');
     return '<div class="setup-table-figure"><svg viewBox="0 0 320 220" class="setup-table-svg" role="img" aria-labelledby="setup-table-title setup-table-desc">'+
       '<title id="setup-table-title">'+escapeHtml(playerSetupSummary(rules))+' seating</title><desc id="setup-table-desc">You sit at the south seat. '+escapeHtml(labels.join('; '))+'.</desc>'+
-      '<g class="setup-seat-layout" transform="translate(0 '+centerOffset.toFixed(3)+')">'+groups+'</g></svg></div>';
+      '<g class="setup-seat-layout" transform="translate(0 0)">'+groups+'</g></svg></div>';
   }
   function playerSetupContent(){
     return '<div class="player-setup-group"><div class="player-setup-controls">'+playerCountSetting()+
@@ -15251,11 +15267,56 @@ html,body,#app{background:#005d0b;color:#fff}
     draft.cardValueOverrides={...(draft.cardValueOverrides||E.initialCardValues(draft)),[key]:vals};
     commitDraftEdit();
   }
+  function animatePlayerSeats(previous,from,to){
+    const layout=app.querySelector('#player-seating-preview .setup-seat-layout');
+    if(!layout||!previous||layout===previous||!windowMotionEnabled())return;
+    const adding=to>from, start=performance.now();
+    const bots=Array.from(layout.querySelectorAll('.setup-seat:not(.human-seat)'),seat=>{
+      const id=Number(seat.dataset.seat),old=previous.querySelector('[data-seat="'+id+'"]');
+      const angle=Math.PI/2+2*Math.PI*id/to;
+      const initial=old?Number(old.dataset.angle??(Math.PI/2+2*Math.PI*id/from)):angle;
+      const path=seat.querySelector('path'),label=seat.querySelector('text');
+      if(old&&old.getAttribute('data-team')===seat.getAttribute('data-team')&&path.animate){
+        const color=old.querySelector('path').getAttribute('fill');
+        if(color!==path.getAttribute('fill'))path.animate([{fill:color,stroke:color},{fill:path.getAttribute('fill'),stroke:path.getAttribute('stroke')}],{duration:220});
+      }
+      return {seat,path,label,angle,initial,enter:!old};
+    });
+    const leaving=!adding&&previous.querySelector('[data-seat="'+to+'"]')?.cloneNode(true);
+    if(leaving){
+      leaving.setAttribute('aria-hidden','true');
+      leaving.removeAttribute('data-seat');
+      layout.append(leaving);
+    }
+    function frame(now){
+      if(!layout.isConnected)return;
+      const t=Math.max(0,Math.min(1,(now-start)/220));
+      const progress=adding?1-(1-t)**3*(1+3*t):t*t*(3-2*t);
+      for(const {seat,path,label,angle,initial,enter} of bots){
+        const a=initial+(angle-initial)*progress;
+        seat.dataset.angle=a;
+        const p=enter?Math.max(0,(t-.26)/.74):1;
+        const opacity=p*p*(3-2*p);
+        seat.style.opacity=opacity;
+        path.setAttribute('d',polarSeatPath(160,110,60,100,a,22*Math.PI/180*(.65+.35*opacity)));
+        label.setAttribute('x',(160+80*Math.cos(a)).toFixed(2));
+        label.setAttribute('y',(110+80*Math.sin(a)).toFixed(2));
+      }
+      if(leaving){
+        leaving.style.opacity=Math.max(0,1-t/.45);
+        if(t>=.45)leaving.remove();
+      }
+      if(t<1)requestAnimationFrame(frame);
+    }
+    frame(start);
+  }
   function stepPlayerCount(delta){
     if(!draft||draft.presetBlocker||![-1,1].includes(delta))return false;
     const next=draft.playerCount+delta;
     if(next<2||next>6)return false;
+    const previous=app.querySelector("#player-seating-preview .setup-seat-layout");
     updateDraftSetting('playerCount',next);
+    if(previous)animatePlayerSeats(previous,next-delta,next);
     return true;
   }
   function cycleTeamMode(){

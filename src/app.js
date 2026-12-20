@@ -13,7 +13,7 @@
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.10';
+  const APP_VERSION = '0.13.11';
   let backNavigation=null;
   let availableUpdate = null;
   let updateReloading = false;
@@ -3201,8 +3201,6 @@
     const fillFor=s=>free?(s.human?colors[0]:n===2?colors[1]:'#777b73'):colors[s.team];
     const labels=seats.map(s=>(s.human?'You':'Bot '+s.seat)+(free?'':', team '+(s.team+1)));
     const cx=160,cy=110,inner=60,outer=100,halfAngle=22*Math.PI/180,labelRadius=(inner+outer)/2;
-    // Center the visible seat shapes, including odd layouts, between nearby controls.
-    const centerOffset=n%2?-(outer*(1-Math.cos(Math.max(0,Math.PI/n-halfAngle))))/2:0;
     const groups=seats.map(s=>{
       const angle=Math.PI/2+2*Math.PI*s.seat/n;
       const xPos=(cx+labelRadius*Math.cos(angle)).toFixed(2),yPos=(cy+labelRadius*Math.sin(angle)).toFixed(2);
@@ -3213,7 +3211,7 @@
     }).join('');
     return '<div class="setup-table-figure"><svg viewBox="0 0 320 220" class="setup-table-svg" role="img" aria-labelledby="setup-table-title setup-table-desc">'+
       '<title id="setup-table-title">'+escapeHtml(playerSetupSummary(rules))+' seating</title><desc id="setup-table-desc">You sit at the south seat. '+escapeHtml(labels.join('; '))+'.</desc>'+
-      '<g class="setup-seat-layout" transform="translate(0 '+centerOffset.toFixed(3)+')">'+groups+'</g></svg></div>';
+      '<g class="setup-seat-layout" transform="translate(0 0)">'+groups+'</g></svg></div>';
   }
   function playerSetupContent(){
     return '<div class="player-setup-group"><div class="player-setup-controls">'+playerCountSetting()+
@@ -4672,11 +4670,56 @@
     draft.cardValueOverrides={...(draft.cardValueOverrides||E.initialCardValues(draft)),[key]:vals};
     commitDraftEdit();
   }
+  function animatePlayerSeats(previous,from,to){
+    const layout=app.querySelector('#player-seating-preview .setup-seat-layout');
+    if(!layout||!previous||layout===previous||!windowMotionEnabled())return;
+    const adding=to>from, start=performance.now();
+    const bots=Array.from(layout.querySelectorAll('.setup-seat:not(.human-seat)'),seat=>{
+      const id=Number(seat.dataset.seat),old=previous.querySelector('[data-seat="'+id+'"]');
+      const angle=Math.PI/2+2*Math.PI*id/to;
+      const initial=old?Number(old.dataset.angle??(Math.PI/2+2*Math.PI*id/from)):angle;
+      const path=seat.querySelector('path'),label=seat.querySelector('text');
+      if(old&&old.getAttribute('data-team')===seat.getAttribute('data-team')&&path.animate){
+        const color=old.querySelector('path').getAttribute('fill');
+        if(color!==path.getAttribute('fill'))path.animate([{fill:color,stroke:color},{fill:path.getAttribute('fill'),stroke:path.getAttribute('stroke')}],{duration:220});
+      }
+      return {seat,path,label,angle,initial,enter:!old};
+    });
+    const leaving=!adding&&previous.querySelector('[data-seat="'+to+'"]')?.cloneNode(true);
+    if(leaving){
+      leaving.setAttribute('aria-hidden','true');
+      leaving.removeAttribute('data-seat');
+      layout.append(leaving);
+    }
+    function frame(now){
+      if(!layout.isConnected)return;
+      const t=Math.max(0,Math.min(1,(now-start)/220));
+      const progress=adding?1-(1-t)**3*(1+3*t):t*t*(3-2*t);
+      for(const {seat,path,label,angle,initial,enter} of bots){
+        const a=initial+(angle-initial)*progress;
+        seat.dataset.angle=a;
+        const p=enter?Math.max(0,(t-.26)/.74):1;
+        const opacity=p*p*(3-2*p);
+        seat.style.opacity=opacity;
+        path.setAttribute('d',polarSeatPath(160,110,60,100,a,22*Math.PI/180*(.65+.35*opacity)));
+        label.setAttribute('x',(160+80*Math.cos(a)).toFixed(2));
+        label.setAttribute('y',(110+80*Math.sin(a)).toFixed(2));
+      }
+      if(leaving){
+        leaving.style.opacity=Math.max(0,1-t/.45);
+        if(t>=.45)leaving.remove();
+      }
+      if(t<1)requestAnimationFrame(frame);
+    }
+    frame(start);
+  }
   function stepPlayerCount(delta){
     if(!draft||draft.presetBlocker||![-1,1].includes(delta))return false;
     const next=draft.playerCount+delta;
     if(next<2||next>6)return false;
+    const previous=app.querySelector("#player-seating-preview .setup-seat-layout");
     updateDraftSetting('playerCount',next);
+    if(previous)animatePlayerSeats(previous,next-delta,next);
     return true;
   }
   function cycleTeamMode(){

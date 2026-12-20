@@ -76,7 +76,7 @@
 .dialog:has(.rules-content) :is(button, input, select, summary):focus-visible,
 .dialog:has(.deck-customizer-content) :is(button, input, select, summary):focus-visible {
   outline: 3px solid var(--rules-focus);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 .rules-content :is(.rules-setting-label, .rules-select-control, .rules-setting input,
   .rules-setting select, .sequence-field, .sequence-step, .sequence-refill,
@@ -101,9 +101,9 @@
   border-radius: 9px;
   background: var(--rules-card);
 }
-.rules-content .preset-search-control:focus-within {
+.rules-content .preset-search-control:has(:focus-visible) {
   outline: 3px solid var(--rules-focus);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 .rules-content .preset-search-control input {
   min-height: 48px;
@@ -399,9 +399,9 @@
 }
 .rules-content .rules-select-control > select option:disabled { color: #747469; }
 .rules-content .rules-select-control > select:focus-visible { outline: none; }
-.rules-content .rules-select-control:focus-within {
+.rules-content .rules-select-control:has(> :focus-visible) {
   outline: 3px solid var(--rules-focus);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 .rules-content .rules-select-control:has(select:disabled) {
   background: #eae7dc;
@@ -444,7 +444,7 @@
 }
 .rules-content .rules-switch .var-toggle input:focus-visible + i {
   outline: 3px solid var(--rules-focus);
-  outline-offset: 3px;
+  outline-offset: -3px;
 }
 .rules-content .rules-number { grid-template-columns: minmax(0, 1fr) 44px 76px; }
 .rules-content .rules-number input,
@@ -669,7 +669,7 @@
 .rules-content .build-bound-combo { border-color: var(--rules-border); border-radius: 8px; background: var(--rules-control); }
 .rules-content .build-bound-combo :is(input, select) { min-height: 44px; font-size: 1rem; }
 .rules-content .build-bound-combo select { flex-basis: 46px; width: 46px; font-size: .875rem; }
-.rules-content .build-bound-combo:focus-within { outline: 3px solid var(--rules-focus); outline-offset: 2px; }
+.rules-content .build-bound-combo:has(:focus-visible) { outline: 3px solid var(--rules-focus); outline-offset: -3px; }
 .rules-content .build-bound-combo :is(input, select):focus-visible { outline: none; }
 .deck-customizer-content .deck-customizer-toolbar { align-items: stretch; gap: 12px; margin: 0 0 14px; }
 .deck-customizer-content .deck-customizer-toolbar p { font-size: .875rem; line-height: 1.5; color: var(--rules-muted); }
@@ -1081,7 +1081,7 @@
 .launch-screen .launch-actions .launch-primary { background: var(--menu-gold); border: 1px solid var(--menu-gold); }
 .launch-screen .launch-actions .launch-outlined { background: transparent; border: 1px solid var(--menu-gold-border); color: #f8f4e6; }
 .launch-screen .launch-actions .launch-settings { color: #f8f4e6; }
-.launch-screen .launch-actions button:focus-visible { outline: 3px solid var(--menu-gold-text); outline-offset: 3px; }
+.launch-screen .launch-actions button:focus-visible { outline: 3px solid var(--menu-gold-text); outline-offset: -3px; }
 .overlay, .overlay.opening-deal-popup { background: #122a2499; backdrop-filter: none; }
 .overlay .dialog { background: var(--menu-cream); border: 1px solid var(--menu-gold-border); border-radius: 18px; box-shadow: none; }
 .overlay .dialog-head { border-bottom: 1px solid #e2dac7; }
@@ -1400,7 +1400,7 @@
 .overlay .dialog .rules-content .preset-search-control input::placeholder { color: var(--menu-muted); }
 .overlay .dialog .rules-content .new-game-reset:disabled { color: var(--menu-disabled-ink); }
 .overlay .dialog .rules-content .preset-option[aria-selected="true"]:hover { background: var(--menu-gold); color: var(--menu-dark-ink); }
-.overlay .dialog .new-game-menu-row:not(:disabled):focus-visible { outline: 3px solid var(--menu-gold-text); outline-offset: 2px; }
+.overlay .dialog .new-game-menu-row:not(:disabled):focus-visible { outline: 3px solid var(--menu-gold-text); outline-offset: -3px; }
 
 .overlay .dialog .capture-order-list li { background: var(--menu-field); border-color: var(--menu-gold-border); }
 .overlay .dialog .capture-order-list li > b { color: var(--menu-white); }
@@ -1659,7 +1659,7 @@
 .overlay .dialog .rules-content .player-count-stepper > button:active:not(:disabled) { background: var(--menu-raised); }
 .overlay .dialog .rules-content .player-count-stepper > button:disabled { background: transparent; color: var(--menu-disabled-ink); opacity: .5; }
 .rules-content .player-count-stepper output { align-self: center; text-align: center; font: 600 1rem/1.4 system-ui,sans-serif; }
-.rules-content .player-count-stepper:focus-visible { outline: 3px solid var(--menu-gold); outline-offset: 2px; }
+.rules-content .player-count-stepper:focus-visible { outline: 3px solid var(--menu-gold); outline-offset: -3px; }
 
 /* Match the live dropdown and shade when an inert exit copy leaves the dialog. */
 .overlay.window-motion-ghost:is(.themed-choice-shade,.themed-inline-options) { backdrop-filter: none; }
@@ -1680,3 +1680,21 @@
 .rules-help-content .difficulty-explanations .difficulty-footnote { margin-top: 10px; color: var(--menu-muted); }
 .rules-help-content .difficulty-explanations b { color: var(--menu-white); font-size: 1rem; }
 .rules-help-content .difficulty-explanations .current b, .rules-help-content .rule-option-help b { color: var(--menu-gold-text); }
+
+/* Composite fields draw keyboard focus once, flush with the field edge. */
+.overlay .dialog .rules-content :is(.rules-select-control,.preset-search-control,.build-bound-combo) > :is(button,input,select):focus-visible {
+  outline: none;
+}
+.overlay .dialog .rules-content :is(.rules-select-control,.preset-search-control,.build-bound-combo):focus-within:not(:has(:focus-visible)),
+.overlay .dialog .rules-content .hand-size-number:focus:not(:focus-visible) { outline:none; }
+.overlay .dialog :is(button,input,select,summary):focus-visible,
+.overlay .dialog .rules-content .hand-size-number:focus-visible { outline-offset:-3px; }
+.deck-customizer-content .deck-count-grid .deck-count-cell.card-cell[data-count="2"] {
+  border: 3px double var(--menu-gold);
+  background-clip: padding-box;
+  padding-block: 4px;
+}
+.overlay .dialog .deck-customizer-content .deck-count-grid .deck-count-cell.card-cell[data-count="2"]:focus-visible {
+  outline: 3px solid var(--menu-dark-ink);
+  outline-offset: -5px;
+}

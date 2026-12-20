@@ -182,12 +182,41 @@ test('Player stepper is bounded, changes by exactly one, resets teams and disabl
  for(let n=4;n>=2;n--){assert.equal(h.step(-1),true);assert.equal(h.rules().playerCount,n);}
  assert.match(button('minus'),/ disabled/);
 });
-test('Visible seating artwork is vertically centered even in odd layouts',()=>{
+test('The human seat stays fixed as bots enter and leave',()=>{
  const h=harness();h.open('newgame');
- for(let n=2;n<=6;n++){
-  h.set('playerCount',n);const graphic=h.diagram();
-  const offset=Number(graphic.match(/class="setup-seat-layout" transform="translate\(0 (-?[\d.]+)\)"/)[1]);
-  const top=110-100*Math.cos(n%2?Math.max(0,Math.PI/n-22*Math.PI/180):0)+offset,bottom=210+offset;
-  assert.ok(Math.abs(top-(220-bottom))<.002,n+' seats');
+ for(const n of [2,3,4,5,6,5,4,3,2]){
+  h.set('playerCount',n);
+  const graphic=h.diagram();
+  assert.match(graphic,/class="setup-seat-layout" transform="translate\(0 0\)"/);
+  assert.match(graphic,/human-seat"[^>]*data-seat-x="160.00" data-seat-y="190.00"/);
+ }
+});
+test('Seat motion follows the arc, honors reduced motion and removes departing bots',()=>{
+ const code=app.slice(app.indexOf('  function animatePlayerSeats('),app.indexOf('  function stepPlayerCount('));
+ const path=app.slice(app.indexOf('  function polarSeatPath('),app.indexOf('  function seatingDiagram('));
+ const layout=n=>{
+  const seats=Array.from({length:n-1},(_,i)=>({
+   dataset:{seat:String(i+1)},style:{},getAttribute:()=>null,
+   querySelector:()=>({setAttribute(){},getAttribute:()=>null}),
+   cloneNode:()=>({style:{},setAttribute(){},removeAttribute(){},remove(){this.removed=true;}})
+  }));
+  return {isConnected:true,seats,querySelectorAll:()=>seats,querySelector:s=>seats[Number(s.split('"')[1])-1],append(node){this.exiting=node;}};
+ };
+ for(const [from,to] of [[2,3],[5,6],[6,5],[3,2]]){
+  let frame,enabled=false;
+  const next=layout(to),old=layout(from);
+  const run=new Function('app','performance','requestAnimationFrame','windowMotionEnabled',path+code+'return animatePlayerSeats;')(
+    {querySelector:()=>next},{now:()=>0},fn=>frame=fn,()=>enabled);
+  run(old,from,to);assert.equal(frame,undefined);
+  enabled=true;run(old,from,to);
+  const first=next.seats[0],initial=first.dataset.angle;
+  if(to>from)assert.equal(next.seats.at(-1).style.opacity,0);
+  frame(110);
+  const middle=first.dataset.angle;
+  frame(220);
+  assert.ok((middle-initial)*(first.dataset.angle-middle)>0);
+  assert.equal(first.dataset.angle,Math.PI/2+2*Math.PI/to);
+  if(to<from)assert.ok(next.exiting.removed);
+  else assert.equal(next.seats.at(-1).style.opacity,1);
  }
 });
