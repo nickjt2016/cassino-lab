@@ -1725,3 +1725,15 @@
 .overlay .dialog .rules-content :is(.rule-conflict-message,.variant-error,.visual-orphaned,.rule-error),
 .overlay .dialog .rules-footer .rule-error { color: var(--menu-error); }
 .overlay .dialog .rules-footer .rule-warning { color: var(--menu-warning); }
+
+/* Keep the seating diagram anchored when validation changes at five players. */
+.rules-content .player-setup-group { display: flex; flex-direction: column; }
+.rules-content .player-setup-group > .player-setup-issues,
+.rules-content .player-setup-group > .player-control-note { order: 1; margin: 0 0 10px; }
+.rules-content .player-setup-group > .seat-motion-option { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .rules-content .player-setup-group > .seat-motion-option {
+    display: block; align-self: center; margin-bottom: 8px; min-height: 44px;
+    background: transparent; color: var(--menu-gold); border: 0;
+  }
+}

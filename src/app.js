@@ -3216,7 +3216,8 @@
   function playerSetupContent(){
     return '<div class="player-setup-group"><div class="player-setup-controls">'+playerCountSetting()+
       teamModeSetting()+'</div>'+playerSetupIssueNotes()+playerSetupNotes()+
-      '<div id="player-seating-preview">'+seatingDiagram()+'</div></div><div class="player-difficulty">'+renderDifficulty()+'</div>';
+      '<div id="player-seating-preview">'+seatingDiagram()+'</div>'+
+      '<button type="button" class="seat-motion-option" data-action="seat-motion" aria-pressed="'+!!app.seatMotionOptIn+'">Seat animations '+(app.seatMotionOptIn?'on':'off')+'</button></div><div class="player-difficulty">'+renderDifficulty()+'</div>';
   }
   function handMaximum(){
     const players=[2,3,4,5,6].includes(draft.playerCount)?draft.playerCount:2;
@@ -4672,8 +4673,11 @@
   }
   function animatePlayerSeats(previous,from,to){
     const layout=app.querySelector('#player-seating-preview .setup-seat-layout');
-    if(!layout||!previous||layout===previous||!windowMotionEnabled())return;
-    const adding=to>from, start=performance.now();
+    if(!layout||!previous||layout===previous||(!app.seatMotionOptIn&&!windowMotionEnabled()))return;
+    const adding=to>from;
+    // Start on the first paint opportunity. A slow settings rebuild or a
+    // dropped frame should never consume the entire transition.
+    let last=null,elapsed=0;
     layout.seatMotion=frame;
     const bots=Array.from(layout.querySelectorAll('.setup-seat:not(.human-seat)'),seat=>{
       const id=Number(seat.dataset.seat),old=previous.querySelector('[data-seat="'+id+'"]');
@@ -4694,7 +4698,9 @@
     }
     function frame(now){
       if(!layout.isConnected||layout.seatMotion!==frame)return;
-      const t=Math.max(0,Math.min(1,(now-start)/220));
+      if(last!==null)elapsed+=Math.min(50,Math.max(0,now-last));
+      last=now;
+      const t=Math.min(1,elapsed/220);
       const progress=adding?1-(1-t)**3*(1+3*t):t*t*(3-2*t);
       for(const {seat,path,label,angle,initial,enter} of bots){
         const a=initial+(angle-initial)*progress;
@@ -4713,7 +4719,7 @@
       if(t<1)requestAnimationFrame(frame);
       else layout.seatMotion=null;
     }
-    frame(start);
+    frame(null);
   }
   function stepPlayerCount(delta){
     if(!draft||draft.presetBlocker||![-1,1].includes(delta))return false;
@@ -5362,6 +5368,12 @@
         if(!result.ok){variantMessage=result.reason;variantMessageError=true;}
         render('overlay');
       });
+    }
+    if(action==='seat-motion'&&modal==='settings'){
+      app.seatMotionOptIn=!app.seatMotionOptIn;
+      node.setAttribute('aria-pressed',String(app.seatMotionOptIn));
+      node.textContent='Seat animations '+(app.seatMotionOptIn?'on':'off');
+      return;
     }
     if(action==='player-count-step'&&modal==='settings'){
       if(node.disabled||!stepPlayerCount(Number(node.dataset.delta)))return;

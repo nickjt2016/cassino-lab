@@ -205,15 +205,21 @@ test('Seat motion follows the arc, honors reduced motion and removes departing b
  for(const [from,to] of [[2,3],[5,6],[6,5],[3,2]]){
   let frame,enabled=false;
   const next=layout(to),old=layout(from);
+  const root={querySelector:()=>next};
   const run=new Function('app','performance','requestAnimationFrame','windowMotionEnabled',path+code+'return animatePlayerSeats;')(
-    {querySelector:()=>next},{now:()=>0},fn=>frame=fn,()=>enabled);
+    root,{now:()=>0},fn=>frame=fn,()=>enabled);
   run(old,from,to);assert.equal(frame,undefined);
-  enabled=true;run(old,from,to);
+  if(to>from)enabled=true;else root.seatMotionOptIn=true;
+  run(old,from,to);
   const first=next.seats[0],initial=first.dataset.angle;
   if(to>from)assert.equal(next.seats.at(-1).style.opacity,0);
-  frame(110);
+  frame(400);
+  assert.equal(first.dataset.angle,initial);
+  frame(650);
+  frame(680);
+  frame(710);
   const middle=first.dataset.angle;
-  frame(220);
+  for(const now of [740,770,800,820])frame(now);
   assert.ok((middle-initial)*(first.dataset.angle-middle)>0);
   assert.equal(first.dataset.angle,Math.PI/2+2*Math.PI/to);
   if(to<from)assert.ok(next.exiting.removed);
