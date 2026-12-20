@@ -14,6 +14,9 @@ Current release: **v0.13.9**. Choose from 147 playable preset entries covering 8
 - Play the existing click sound once for enabled controls, including menu buttons, dropdown choices, card-cell selectors and toggles. Preserve the sound preference, game Foley and clean soundboard auditions.
 - Use a bounded minus/number/plus stepper for 2–6 players alongside the field-width Teams dropdown. Increase and equalize vertical spacing above and below the centered seating diagram.
 - Push full-screen menus horizontally (right-to-left entering a submenu; left-to-right returning). Open task popups from the bottom and slide them back down when dismissed. Within the deal popup, push between seating, hand and card-picker views without moving the outer frame. Keep inline dropdowns anchored, frame resizing smooth and reduced-motion preferences respected.
+- Place Rules Lab after Scoring and center the gold Reset to default action across customization menus.
+- Fade option pickers and scrollable help dialogs in and out. Keep the underlying settings in place and return focus when help closes.
+- Center the three deck quantity actions across the grid and remove the repeated tapping instructions.
 
 ## v0.13.9 — Forest & Gold card selectors and compact customization
 

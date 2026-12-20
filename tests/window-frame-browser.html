@@ -61,7 +61,7 @@ async function run(){
      if(hubPanel.querySelector('.icon-close'))throw Error('Full-screen navigation should only have Back');
      const content=hubPanel.querySelector('.customize-hub');
      if(innerWidth>=350&&innerHeight>=720&&content.scrollHeight>content.clientHeight+1)throw Error('Compact Customize requires scrolling at a typical phone size');
-     if([...content.querySelectorAll('.customize-category-row,.new-game-utilities button')].some(row=>row.getBoundingClientRect().height<43.5))throw Error('Touch target shorter than 44px');
+     if([...content.querySelectorAll('.customize-category-row,.new-game-reset')].some(row=>row.getBoundingClientRect().height<43.5))throw Error('Touch target shorter than 44px');
      results.push('Compact hub and comfortable touch targets');
 
      click('[data-action="new-game-category"][data-value="preset"]');await settle();check('Preset closed',bounds(),hub);
@@ -140,7 +140,9 @@ async function run(){
        if(app.querySelector('[data-action="rules-issues"]'))throw Error('Resolved issue remains visible');
        results.push('Issue review expands to fit all links, scrolls if necessary, and jumps to exact setting');
 
+       const previousHeight=app.querySelector('.rules-content').scrollHeight;
        click('[data-action="difficulty-info"]');await settle();
+       if(previousHeight!==app.querySelector('.rules-content').scrollHeight||!app.querySelector('#rules-help-popup[role="dialog"]'))throw Error('Help moved the menu');
        const help=app.querySelector('.difficulty-explanations'),heads=[...help.querySelectorAll('b')];
        const lum=rgb=>rgb.match(/[0-9.]+/g).slice(0,3).map(Number).map(n=>n/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);
        const contrast=(fg,bg)=>{const x=lum(fg),y=lum(bg);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
@@ -150,10 +152,26 @@ async function run(){
         if(ratio<4.5)throw Error('Difficulty text contrast '+ratio.toFixed(2)+': '+el.textContent.slice(0,40));
        }
        results.push('Difficulty labels and help text meet 4.5:1 contrast');
-       click('[data-action="difficulty-info"]');await settle();
+       click('.rules-help-shade');await settle();expectNoGhost();
+       if(document.activeElement.dataset.action!=='difficulty-info')throw Error('Help focus was not restored');
       }
       if(key==='deck'){
+       for(const selector of ['#rule-deckPreset-trigger','[data-action="info-setting"][data-key="deckPreset"]']){
+        click(selector);
+        const fades=(el,end)=>el?.getAnimations().some(a=>Number(a.effect.getKeyframes().at(-1).opacity)===end);
+        if(!reduced&&!fades(app.querySelector('.themed-choice-shade'),1))throw Error('Missing entry fade');
+        await settle();click('.themed-choice-shade');
+        if(!reduced&&!fades(document.querySelector('.window-motion-ghost.themed-choice-shade'),0))throw Error('Missing dismissal fade');
+        await settle();expectNoGhost();
+       }
        click('[data-action="customize-deck"]');await settle();check('Deck editor',bounds(),hub);
+       const toolbar=app.querySelector('.deck-customizer-toolbar');
+       if(toolbar.querySelector('p')||Math.abs(toolbar.clientWidth-toolbar.querySelector('.deck-bulk-options').offsetWidth)>1)throw Error('Bulk counts must fill one row');
+       for(const button of toolbar.querySelectorAll('button')){
+        const range=document.createRange();range.selectNodeContents(button);
+        const r=range.getBoundingClientRect(),box=button.getBoundingClientRect();
+        if(Math.abs(r.left+r.right-box.left-box.right)>2)throw Error('Uncentered quantity');
+       }
        for(const [n,total,copies] of [[0,0,0],[1,58,0],[2,116,58],[1,58,0]]){
         click('[data-action="deck-count-all"][data-value="'+n+'"]');const summary=app.querySelector('.deck-customizer-footer').textContent;
         if(!summary.includes(total+' cards')||!summary.includes(copies+' copies')||app.querySelector('[data-action="deck-count-all"][data-value="'+n+'"]').getAttribute('aria-pressed')!=='true')throw Error('Incorrect bulk count or copy summary: '+summary);

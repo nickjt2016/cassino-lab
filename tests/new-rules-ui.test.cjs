@@ -10,7 +10,7 @@ function setupUI(){
     let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},rememberVariationsScroll=()=>{},escapeHtml=String,isRed=c=>c.suit==='H'||c.suit==='D'||c.jokerColor==='red';
     ${section('  function jokerEmblem()', '  function renderCard(')}${markup}${state}
     return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,effective:effectiveDraftRules,rules:()=>draft,
-      point:updateCardPoints,pointCard:key=>pointCardKey=key,openDeck:openDeckCustomizer,closeDeck:closeDeckCustomizer,cycleCard:cycleDeckCard,cycleAll:cycleAllDeckCards,openPickers:()=>{pointPickerOpen=true;valuePickerOpen=true;},info:key=>detailSetting=key};`)(E);
+      point:updateCardPoints,pointCard:key=>pointCardKey=key,openDeck:openDeckCustomizer,closeDeck:closeDeckCustomizer,cycleCard:cycleDeckCard,cycleAll:cycleAllDeckCards,openPickers:()=>{pointPickerOpen=true;valuePickerOpen=true;},info:ruleExplanation};`)(E);
 }
 test('Complete new profiles are selectable with their actual scoring and capture options',()=>{
   const h=setupUI();h.open('newgame');
@@ -37,7 +37,7 @@ test('Card points and sequence controls preserve custom edits across profile swi
   h.set('customizeCardPoints',true);assert.equal(E.cardPoints(card('D10'),h.effective()),-4);
   const before=JSON.stringify(h.effective());h.choose('escoba');h.choose('custom');
   assert.equal(JSON.stringify(h.effective()),before);
-  h.info('sequenceMax');assert.match(h.html(),/Maximum cards per sequence/);assert.match(h.html(),/five for the first three/);
+  assert.match(h.html(),/Maximum cards per sequence/);assert.match(h.info('sequenceMax'),/five for the first three/);
 });
 test('Custom complementary captures and special powers stay reviewable through the editor',()=>{
   const h=setupUI();h.open('newgame');h.set('builds',false);h.set('captureRule','total');h.set('captureTotal',17);

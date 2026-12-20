@@ -2863,7 +2863,7 @@ html,body,#app{background:#005d0b;color:#fff}
 .rules-content .new-game-preset-row { background: var(--rules-green-soft); border-color: #a8b299; margin-bottom: 4px; }
 .dialog:has(.new-game-content) .new-game-back { background: transparent; color: var(--rules-green); border: 0; font: inherit; font-weight: 650; padding: 4px 0; min-height: 32px; cursor: pointer; }
 .rules-content .new-game-rule-section { min-height: 0; }
-.rules-content .new-game-reset { margin-top: 14px; }
+
 
 /* Page pushes and sheet reveals use the same short motion curve. Only
    detached inert snapshots can outlive navigation; they never intercept taps. */
@@ -2888,14 +2888,6 @@ html,body,#app{background:#005d0b;color:#fff}
 .opening-deal-popup .rules-header, .opening-deal-popup .rules-footer { flex-shrink: 0; }
 .opening-deal-popup .dialog-actions .action-btn { width: 100%; }
 
-/* Category reset actions are reachable even above a long rules list. */
-.rules-content .new-game-reset {
-  display: block; min-height: 44px; width: 100%; padding: 10px 12px;
-  margin: 0 0 12px; border: 1px solid var(--rules-border); border-radius: 9px;
-  background: var(--rules-control); color: var(--rules-green); text-align: center;
-  font-size: .875rem; font-weight: 650;
-}
-.rules-content .new-game-menu + .new-game-reset { margin: 14px 0 0; }
 .dialog:has(.rules-content) .rules-issue { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
 .dialog:has(.rules-content) .rules-issue-links { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; width: 100%; }
 .dialog:has(.rules-content) .rules-issue-links button { display: flex; flex-direction: column; align-items: flex-start; text-align: left; flex: 1 1 125px; min-width: 0; overflow-wrap: anywhere; }
@@ -2913,7 +2905,7 @@ html,body,#app{background:#005d0b;color:#fff}
 .rules-content .build-bound-combo .rules-select-value{padding:10px 25px 10px 8px;}
 .rules-content .build-bound-combo .rules-select-control::after{right:9px;width:12px;}
 .themed-choice-shade{position:absolute;inset:0;z-index:30;display:grid;place-items:center;padding:14px;background:#17392d80;overflow:hidden;animation:none;}
-@keyframes themed-inline-reveal{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
+
 .themed-choice-sheet{width:100%;max-height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #c9c4ae;border-radius:16px;background:#f6f2e6;color:#27392b;box-shadow:0 12px 30px #122a2455;}
 .themed-choice-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid #d7d0bd;color:#205740;font-size:1.05rem;}
 .themed-choice-close{min-width:44px;min-height:44px;border:1px solid #d2cbb8;border-radius:9px;background:#f3eddf;color:#205740;font-size:1.6rem;}
@@ -3091,17 +3083,6 @@ html,body,#app{background:#005d0b;color:#fff}
 }
 .customize-hub .customize-category-row .new-game-chevron { grid-column: 3; text-align: center; }
 .customize-hub .customize-category-row:last-child { border-bottom: 0; }
-.customize-hub .new-game-utilities {
-  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-  gap: 0 10px; padding-inline: 4px; margin-top: 3px;
-}
-.rules-content.customize-hub .new-game-utilities .rules-reset {
-  display: inline-flex; width: auto; align-items: center; justify-content: center;
-  min-height: 44px; margin: 0; padding: 7px 2px;
-  border: 0; border-radius: 5px; background: transparent; color: var(--rules-green);
-  box-shadow: none; font: 650 .8125rem/1.35 system-ui,sans-serif;
-}
-.rules-content.customize-hub .new-game-utilities .rules-reset:hover { background: var(--rules-green-soft); }
 .dialog:has(> .customize-hub) > .rules-footer {
   background: var(--rules-paper); border-top: 1px solid var(--rules-divider);
 }
@@ -3240,7 +3221,18 @@ html,body,#app{background:#005d0b;color:#fff}
 .overlay .dialog .customize-hub .customize-category-summary { color: var(--menu-muted); }
 .overlay .dialog .customize-hub .new-game-chevron { color: var(--menu-gold-text); }
 .overlay .dialog .customize-hub .new-game-preset-row .new-game-chevron { color: var(--menu-dark-ink); }
-.overlay .dialog .customize-hub .new-game-utilities .rules-reset { color: var(--menu-gold-text); }
+/* Shared, quiet reset action with a full touch target. */
+.overlay .dialog .rules-content .new-game-reset {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; width: fit-content; margin: 0 auto 8px; padding: 6px 12px;
+  border: 0; background: transparent; color: var(--menu-gold-text); box-shadow: none;
+  font: 650 .875rem/1.35 system-ui,sans-serif;
+}
+.overlay .dialog .rules-content .new-game-reset span { font-size: 1.2rem; }
+.overlay .dialog .rules-content .new-game-reset:hover:not(:disabled) { text-decoration: underline; }
+.overlay .dialog .rules-content.customize-hub { display: flex; flex-direction: column; }
+.overlay .dialog .customize-hub .customize-category-list { flex: none; }
+.overlay .dialog .rules-content.customize-hub .new-game-reset { flex: none; margin: auto auto 0; }
 .overlay .dialog > :is(.rules-footer,.deck-customizer-footer) { background: var(--menu-forest); border-color: var(--menu-line); }
 .overlay .dialog .rules-status-line { color: var(--menu-muted); }
 .overlay .dialog :is(.status-blocked,.rule-error,.rule-conflict-message) { color: var(--menu-error); }
@@ -3520,25 +3512,26 @@ html,body,#app{background:#005d0b;color:#fff}
 .rules-content .player-setup-controls .rules-select-control:has(.themed-inline-options) { z-index: 8; }
 .rules-content .player-setup-controls .rules-select-control:has([aria-expanded="true"])::after { transform: translateY(-50%) rotate(180deg); }
 .rules-content .player-setup-controls .rules-select-control:has(select:disabled)::after { display: none; }
+.themed-inline-options.window-motion-ghost,
 .rules-content .player-setup-controls .themed-inline-options {
   position: absolute; top: calc(100% + 4px); left: -1px; right: -1px;
   box-sizing: border-box; padding: 3px; border-radius: 8px;
   border: 1px solid var(--menu-gold-border); background: var(--menu-forest);
-  animation: themed-inline-reveal .16s ease both;
+
 }
-.rules-content .themed-inline-options .themed-choice-option {
+.themed-inline-options .themed-choice-option {
   min-height: 44px; padding: 8px; gap: 4px; font-size: .875rem;
 }
-.rules-content .themed-inline-options .themed-choice-option span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.themed-inline-options .themed-choice-option span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .rules-content .player-setup-controls .rules-select-value { padding-right: 30px; }
 .rules-content .player-setup-controls .rules-select-control:has(select:disabled) .rules-select-value { padding-right: 12px; }
 @media(prefers-reduced-motion:reduce){.rules-content .player-setup-controls .themed-inline-options{animation:none;}}
 /* Compact direct bulk quantities; excluded cards recede without losing their labels. */
-.deck-customizer-content .deck-customizer-toolbar { display: grid; gap: 6px; }
+.deck-customizer-content .deck-customizer-toolbar { display: block; width: 100%; }
 .deck-customizer-content .deck-bulk-options { display: grid; grid-template-columns: 1fr repeat(3,minmax(44px,1fr)); align-items: center; gap: 6px; color: var(--menu-white); }
 .deck-customizer-content .deck-bulk-options > span { font-weight: 600; }
 .overlay .dialog .deck-customizer-content .deck-bulk-options .deck-bulk-button {
-  display: grid; place-items: center; min-height: 44px; min-width: 0; padding: 6px; font-weight: 650; text-align: center;
+  display: flex; justify-content: center; align-items: center; min-height: 44px; min-width: 0; padding: 6px; font-weight: 650; text-align: center;
 }
 .overlay .dialog .deck-customizer-content .deck-bulk-options .deck-bulk-button[aria-pressed="true"] {
   background: var(--menu-gold); color: var(--menu-dark-ink);
@@ -3589,6 +3582,26 @@ html,body,#app{background:#005d0b;color:#fff}
 .overlay .dialog .rules-content .player-count-stepper > button:disabled { background: transparent; color: var(--menu-disabled-ink); opacity: .5; }
 .rules-content .player-count-stepper output { align-self: center; text-align: center; font: 600 1rem/1.4 system-ui,sans-serif; }
 .rules-content .player-count-stepper:focus-visible { outline: 3px solid var(--menu-gold); outline-offset: 2px; }
+
+/* Match the live dropdown and shade when an inert exit copy leaves the dialog. */
+.overlay.window-motion-ghost:is(.themed-choice-shade,.themed-inline-options) { backdrop-filter: none; }
+.overlay.window-motion-ghost.themed-choice-shade { display: grid; place-items: center; padding: 14px; }
+.overlay.window-motion-ghost.themed-inline-options { display: block; overflow: hidden; }
+.rules-help-shade { grid-template-rows: minmax(0,1fr); grid-template-columns: minmax(0,1fr); }
+.rules-help-sheet { max-width: 520px; max-height: min(100%, 80dvh); }
+.rules-help-sheet .themed-choice-heading { flex: none; overflow-wrap: anywhere; }
+.rules-help-sheet .rules-help-content {
+  min-height: 0; padding: 14px 16px; overflow: auto; overscroll-behavior: contain;
+  overflow-wrap: anywhere; color: var(--menu-white); text-align: left;
+}
+.rules-help-content .difficulty-explanations { border-radius: 0; background: transparent; border: 0; margin: 0; padding: 0; }
+.rules-help-content .difficulty-explanations > div { border-color: var(--menu-line); padding: 10px 0; }
+.rules-help-content .difficulty-explanations > div:first-child { padding-top: 0; }
+.rules-help-content :is(.difficulty-explanations,.rule-option-help) p { color: var(--menu-white); font: 400 .9375rem/1.5 system-ui,sans-serif; margin: 0; }
+.rules-help-content .rule-option-help p + p { border-color: var(--menu-line); padding-top: 10px; }
+.rules-help-content .difficulty-explanations .difficulty-footnote { margin-top: 10px; color: var(--menu-muted); }
+.rules-help-content .difficulty-explanations b { color: var(--menu-white); font-size: 1rem; }
+.rules-help-content .difficulty-explanations .current b, .rules-help-content .rule-option-help b { color: var(--menu-gold-text); }
 
 </style></head><body><div id="app"></div>
 <script>/* Fishing Lab — dependency-free, deterministic rules engine.
@@ -10551,7 +10564,6 @@ html,body,#app{background:#005d0b;color:#fff}
   let captureOrderDraft = null;
   let toast = '', modal = '', busy = false, pendingBot = null;
   let draft = null, draftPreset = 'classic';
-  let detailSetting = '';
   let variationsScrollTop = 0;
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
@@ -12675,7 +12687,7 @@ html,body,#app{background:#005d0b;color:#fff}
       Object.assign(copySheet.style,{width:width+'px',height:height+'px',maxWidth:width+'px',maxHeight:height+'px'});
     }
     const background=windowBackdrop(node),lift=windowLiftDistance(node,sheet);
-    if(node.classList.contains('themed-choice-shade'))copy.classList.add('overlay');
+    if(node.classList.contains('themed-choice-shade')||node.classList.contains('themed-inline-options'))copy.classList.add('overlay');
     Object.assign(copy.style,{position:'fixed',inset:'auto',left:bounds.left+'px',top:bounds.top+'px',
       width:bounds.width+'px',height:bounds.height+'px',maxWidth:'none',maxHeight:'none',margin:'0',backgroundColor:background});
     const originals=[node,...node.querySelectorAll('*')],clones=[copy,...copy.querySelectorAll('*')];
@@ -12684,7 +12696,7 @@ html,body,#app{background:#005d0b;color:#fff}
     copy.inert=true;copy.setAttribute('aria-hidden','true');
     // IDs on the visual copy must never compete with live controls.
     for(const el of [copy,...copy.querySelectorAll('[id]')])el.removeAttribute('id');
-    return {copy,sheet:copySheet,scroll,lift,background};
+    return {copy,sheet:copySheet,scroll,lift,background,opacity:Number(app.ownerDocument.defaultView?.getComputedStyle?.(node)?.opacity??1)};
   }
   function mountWindowSnapshot(snapshot){
     if(!snapshot)return;
@@ -12719,6 +12731,11 @@ html,body,#app{background:#005d0b;color:#fff}
     if(snapshot)tracks.push({node:snapshot.copy,frames:[{transform:'translateX(0%)'},{transform:'translateX('+(-dir*100)+'%)'}]});
     if(incoming)tracks.push({node:incoming,frames:[{transform:'translateX('+(dir*100)+'%)'},{transform:'translateX(0%)'}]});
     runWindowTransition(channel,snapshot,tracks,WINDOW_PUSH_MS);
+  }
+  function fadeChoice(incoming,snapshot=null){
+    const node=incoming||snapshot.copy;
+    const frames=incoming?[{opacity:0},{opacity:1}]:[{opacity:snapshot.opacity},{opacity:0}];
+    runWindowTransition('choice',snapshot,[{node,frames}],170);
   }
   function revealWindowPopup(channel,snapshot,incoming){
     const tracks=[],sheet=windowTransitionSheet(incoming);
@@ -12812,7 +12829,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if(!app)return;
     // The lightweight unit harnesses have no DOM; the real browser does.
     if(!app.ownerDocument)return renderApp(mode);
-    if(themedChoicePanel?.inline)closeThemedChoice(false);
+    if(themedChoicePanel?.inline||themedChoicePanel?.help)closeThemedChoice(false);
     const old=app.querySelector('.overlay'),oldKey=old?.dataset.windowKey||'',key=mainWindowKey();
     const home=app.querySelector('.launch-screen'),oldPage=!!old?.classList.contains('setup-page');
     const newPage=modal==='settings'&&!!newGameStage,newHome=screen==='home'&&!modal;
@@ -12976,7 +12993,7 @@ html,body,#app{background:#005d0b;color:#fff}
     multiHandCapture:['Multiple hand cards','Select more than one hand card for a capture. The configured capture rules determine how their values combine.'],
     tableOnlyBuild:['Table-only building','Combine table cards into a build without spending a hand card. Complete any required hand play and capture obligations before ending your turn.'],
   };
-  let rulesSection='',rulesIssuesOpen=false,labResult=null,difficultyInfoOpen=false,dealFailure='';
+  let rulesSection='',rulesIssuesOpen=false,labResult=null,dealFailure='';
   let newGameStage='',resetPresetId='classic',customResetPresetId='classic';
   const NEW_GAME_CATEGORIES=[
     ['preset','Choose Preset'],['players','Players'],['deck','Deck'],['deal','Opening'],
@@ -13576,14 +13593,15 @@ html,body,#app{background:#005d0b;color:#fff}
     const issues=rulesFieldIssues.get(key);
     return issues?'<div class="rule-conflict-message" id="rule-issues-'+key+'" data-rule-issues="'+key+'">'+issues.map(issue=>'<p>'+escapeHtml(issue.message)+'</p>').join('')+'</div>':'';
   }
-  function ruleInfo(key,title){
-    return '<button type="button" class="var-info rules-info" data-action="info-setting" data-key="'+key+'" aria-label="Explain '+escapeHtml(title)+'" aria-expanded="'+(detailSetting===key)+'"'+(detailSetting===key?' aria-controls="rule-help-'+key+'"':'')+'>ⓘ</button>';
+  const ruleHelpOptions=new Map();
+  function ruleInfo(key,title,options=[]){
+    ruleHelpOptions.set(key,options);
+    return '<button type="button" class="var-info rules-info" data-action="info-setting" data-key="'+key+'" data-title="'+escapeHtml(title)+'" aria-label="Explain '+escapeHtml(title)+'" aria-haspopup="dialog" aria-expanded="false">ⓘ</button>';
   }
-  function ruleExplanation(key,options=[],rules=draft){
-    if(detailSetting!==key)return '';
+  function ruleExplanation(key,options=ruleHelpOptions.get(key)||[],rules=draft){
     // A single available arrangement is fixed, not an inactive gameplay rule.
     const inactive=key!=='teamMode'&&E.ruleActivity(rules).disabled[key];
-    return '<div class="inline-setting-info rule-option-help" id="rule-help-'+key+'">'+(inactive?'<p class="inactive-rule-note"><b>Inactive:</b> this setting has no effect under the current configuration. Your preference is retained.</p>':'')+helpFor(key,options,rules).map(([label,description])=>'<p><b>'+escapeHtml(label)+'</b> — '+escapeHtml(description)+'</p>').join('')+'</div>';
+    return '<div class="rule-option-help" id="rule-help-'+key+'">'+(inactive?'<p class="inactive-rule-note"><b>Inactive:</b> this setting has no effect under the current configuration. Your preference is retained.</p>':'')+helpFor(key,options,rules).map(([label,description])=>'<p><b>'+escapeHtml(label)+'</b> — '+escapeHtml(description)+'</p>').join('')+'</div>';
   }
   function ruleSwitch(key,title,disabled=false,hint=''){
     disabled=disabled||!!draft.presetBlocker||!!E.ruleActivity(draft).disabled[key];
@@ -13591,7 +13609,7 @@ html,body,#app{background:#005d0b;color:#fff}
     return '<div '+ruleRowAttributes(key,'rules-setting rules-switch',disabled)+'><label class="rules-setting-label" for="rule-'+key+'"><span class="rules-label">'+ruleLabel(key,title)+'</span>'+
       (hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</label>'+ruleInfo(key,title)+
       '<label class="var-toggle"><input type="checkbox" id="rule-'+key+'" data-setting="'+key+'" '+(checked?'checked ':'')+(disabled?'disabled ':'')+'aria-label="'+escapeHtml(title)+'"'+ruleControlAttributes(key)+'><i aria-hidden="true"></i></label>'+
-      ruleIssueNote(key)+ruleExplanation(key)+'</div>';
+      ruleIssueNote(key)+'</div>';
   }
   function ruleValue(key){
     if(key==='deckPreset')return selectedDeckPreset();
@@ -13615,10 +13633,10 @@ html,body,#app{background:#005d0b;color:#fff}
     const selected=choices.find(option=>String(Array.isArray(option)?option[0]:option)===String(value))??choices[0];
     const selectedLabel=Array.isArray(selected)?selected[1]:selected;
     return '<div '+ruleRowAttributes(key,'rules-setting rules-select',disabled)+'><label class="rules-setting-label" for="rule-'+key+'"><span class="rules-label">'+ruleLabel(key,title)+'</span>'+
-      (hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</label>'+ruleInfo(key,title)+
+      (hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</label>'+ruleInfo(key,title,options)+
       ruleSelectControl('<select id="rule-'+key+'" data-setting="'+key+'" aria-label="'+escapeHtml(title)+'" '+(disabled?'disabled':'')+ruleControlAttributes(key)+'>'+
       choices.map(option=>{const pair=Array.isArray(option)?option:[option,option];const blocked=key==='forcedCapture'&&!activity.forcedOptions.includes(pair[0]);return '<option value="'+escapeHtml(pair[0]===null?'none':pair[0])+'" '+(String(value)===String(pair[0])?'selected':'')+(blocked?' disabled':'')+'>'+escapeHtml(pair[1])+'</option>';}).join('')+
-      '</select>',selectedLabel)+ruleIssueNote(key)+ruleExplanation(key,options)+'</div>';
+      '</select>',selectedLabel)+ruleIssueNote(key)+'</div>';
   }
   function ruleSelectControl(control,label){
     const disabled=/^<select[^>]*\sdisabled(?:\s|>)/.test(control),name=control.match(/aria-label="([^"]*)"/)?.[1]||'Choose an option';
@@ -13635,7 +13653,7 @@ html,body,#app{background:#005d0b;color:#fff}
   function ruleNumber(key,title,min,max,disabled=false,hint=''){
     disabled=disabled||!!draft.presetBlocker||!!E.ruleActivity(draft).disabled[key];
     return '<div '+ruleRowAttributes(key,'rules-setting rules-number',disabled)+'><label class="rules-setting-label" for="rule-'+key+'"><span class="rules-label">'+ruleLabel(key,title)+'</span>'+(hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</label>'+ruleInfo(key,title)+
-      '<input type="number" inputmode="numeric" id="rule-'+key+'" data-setting="'+key+'" min="'+min+'" max="'+max+'" step="1" value="'+ruleValue(key)+'" '+(disabled?'disabled':'')+' aria-label="'+escapeHtml(title)+'"'+ruleControlAttributes(key)+'>'+ruleIssueNote(key)+ruleExplanation(key)+'</div>';
+      '<input type="number" inputmode="numeric" id="rule-'+key+'" data-setting="'+key+'" min="'+min+'" max="'+max+'" step="1" value="'+ruleValue(key)+'" '+(disabled?'disabled':'')+' aria-label="'+escapeHtml(title)+'"'+ruleControlAttributes(key)+'>'+ruleIssueNote(key)+'</div>';
   }
   function effectiveDraftRules(){return E.activeRules(draft);}
   function faceLabel(){return !draft.royal?'Rank matching':draft.faceValues==='tunisian'?'J=9 · Q=8 · K=10':draft.faceValues==='zwicker'?'J=2/12 · Q=3/13 · K=4/14':draft.faceValues==='extended'?'J=12 · Q=13 · K=14':draft.faceValues==='italian'?'J=8 · Q=9 · K=10':'J=11 · Q=12 · K=13';}
@@ -13769,7 +13787,7 @@ html,body,#app{background:#005d0b;color:#fff}
       '<input id="hand-size-output" class="hand-size-number" type="number" inputmode="numeric" data-setting="handSizeText" min="1" max="'+Math.max(1,maximum)+'" step="1" value="'+(maximum?n:'')+'" '+(disabled?'disabled':'')+' aria-label="Type cards per hand"'+ruleControlAttributes('handSize')+'>'+
       '<div class="hand-slider-control"><input id="rule-handSize" type="range" data-setting="handSize" min="1" max="'+Math.max(1,maximum)+'" step="1" value="'+n+'" '+(disabled?'disabled':'')+' aria-label="Cards per hand"'+ruleControlAttributes('handSize')+'>'+
       '<div class="hand-size-ticks" aria-hidden="true">'+ticks+'</div><div class="hand-size-bounds"><span>1</span><span>'+maximum+'</span></div></div>'+
-      ruleIssueNote('handSize')+ruleExplanation('handSize')+'</div>';
+      ruleIssueNote('handSize')+'</div>';
   }
   const rankOrder=Array.from({length:13},(_,i)=>i+1),suitOrder=['S','H','C','D'];
   const suitGlyph={S:'♠',H:'♥',C:'♣',D:'♦'};
@@ -13822,7 +13840,7 @@ html,body,#app{background:#005d0b;color:#fff}
     const counts=cards.map(card=>deckEditorCounts[card.id]||0),[total,copies]=deckCountSummary(counts);
     const uniform=counts.every(n=>n===counts[0])?counts[0]:null;
     return '<div class="dialog-head deck-customizer-head"><div><button type="button" class="new-game-back" data-action="deck-editor-back">‹ Back</button><h2 id="deck-customizer-title">Customize deck</h2></div>'+(newGameStage?'':'<button type="button" data-action="deck-editor-back" class="icon-close" aria-label="Close deck customization">×</button>')+'</div>'+
-      '<div class="dialog-content deck-customizer-content"><div class="deck-customizer-toolbar"><div class="deck-bulk-options" role="group" aria-label="Set all card quantities"><span>All cards</span>'+[0,1,2].map(n=>'<button type="button" class="deck-bulk-button" data-action="deck-count-all" data-value="'+n+'" aria-label="Set all cards to '+n+' '+(n===1?'copy':'copies')+'" aria-pressed="'+(uniform===n)+'">'+n+'×</button>').join('')+'</div><p>Tap: 0× → 1× → 2×</p></div>'+
+      '<div class="dialog-content deck-customizer-content"><div class="deck-customizer-toolbar"><div class="deck-bulk-options" role="group" aria-label="Set all card quantities"><span>All cards</span>'+[0,1,2].map(n=>'<button type="button" class="deck-bulk-button" data-action="deck-count-all" data-value="'+n+'" aria-label="Set all cards to '+n+' '+(n===1?'copy':'copies')+'" aria-pressed="'+(uniform===n)+'">'+n+'×</button>').join('')+'</div></div>'+
       '<div class="deck-count-grid card-cell-grid" role="group" aria-label="Copies of each card">'+cardCellGrid(cards,deckCountCell)+'</div></div>'+
       '<div class="deck-customizer-footer"><p role="status" aria-live="polite"><b>'+total+'</b><span>'+copies+'</span></p></div>';
   }
@@ -13850,7 +13868,7 @@ html,body,#app{background:#005d0b;color:#fff}
       '<div class="card-value-equation"><div><label for="value-card-picker">Card</label><button type="button" id="value-card-picker" class="value-picker-button" data-action="toggle-value-picker" aria-label="Choose card. Current card: '+escapeHtml(card?E.cardName(card):'none')+'" aria-expanded="'+valuePickerOpen+'"'+(valuePickerOpen?' aria-controls="value-card-options"':'')+' '+(disabled?'disabled':'')+'>'+(card?escapeHtml(E.cardName(card)):'—')+' <span aria-hidden="true">▾</span></button></div><span class="equation-symbol">=</span>'+
       '<div><label for="value-primary">Primary</label>'+ruleSelectControl('<select id="value-primary" data-setting="primaryValue" aria-label="Primary card value" '+(disabled?'disabled':'')+'>'+option('rank','Rank only',first)+numbers.map(n=>option(n,String(n),first)).join('')+'</select>',first==='rank'?'Rank only':first)+'</div><span class="equation-symbol">,</span>'+
       '<div><label for="value-secondary">Secondary</label>'+ruleSelectControl('<select id="value-secondary" data-setting="secondaryValue" aria-label="Secondary card value" '+(disabled||first==='rank'?'disabled':'')+'>'+option('none','None',second)+numbers.map(n=>option(n,String(n),second,n===first)).join('')+'</select>',second==='none'?'None':second)+'</div></div>'+
-      ruleIssueNote('cardValueOverrides')+ruleExplanation('customValues')+renderValuePicker(card)+'</div>';
+      ruleIssueNote('cardValueOverrides')+renderValuePicker(card)+'</div>';
   }
   function renderPointEditor(){
     if(!draft.customizeCardPoints)return '';
@@ -14000,9 +14018,12 @@ html,body,#app{background:#005d0b;color:#fff}
   }
   function renderDifficulty(){
     const levels=E.DIFFICULTY_INFO;
-    return '<div class="difficulty-heading"><h3>DIFFICULTY</h3><button type="button" class="var-info" data-action="difficulty-info" aria-label="Explain all bot difficulty levels" aria-expanded="'+difficultyInfoOpen+'"'+(difficultyInfoOpen?' aria-controls="difficulty-explanations"':'')+'>ⓘ</button></div>'+
-      '<div class="pill-row diff-row">'+levels.map(([key,title])=>'<button type="button" class="pill-choice '+(draft.difficulty===key?'selected':'')+'" data-action="setup-difficulty" data-value="'+key+'" aria-pressed="'+(draft.difficulty===key)+'">'+title+'</button>').join('')+'</div>'+
-      (difficultyInfoOpen?'<div class="difficulty-explanations" id="difficulty-explanations">'+levels.map(([key,title,desc])=>'<div class="'+(key===draft.difficulty?'current':'')+'"><b>'+title+'</b><p>'+escapeHtml(desc)+'</p></div>').join('')+'<p class="difficulty-footnote">Bot uses its hand and public information, not the actual hidden human hand or future stock order. '+(E.captureFamilyEnabled?.(draft)?'For this family, Hard and Expert currently use tactical move scoring. Multi-turn search is available in the ordinary capture and building families.':'Search may stop early to keep the app responsive.')+'</p></div>':'');
+    return '<div class="difficulty-heading"><h3>DIFFICULTY</h3><button type="button" class="var-info" data-action="difficulty-info" aria-label="Explain all bot difficulty levels" aria-haspopup="dialog" aria-expanded="false">ⓘ</button></div>'+
+      '<div class="pill-row diff-row">'+levels.map(([key,title])=>'<button type="button" class="pill-choice '+(draft.difficulty===key?'selected':'')+'" data-action="setup-difficulty" data-value="'+key+'" aria-pressed="'+(draft.difficulty===key)+'">'+title+'</button>').join('')+'</div>';
+  }
+  function difficultyExplanation(){
+    const levels=E.DIFFICULTY_INFO;
+    return '<div class="difficulty-explanations" id="difficulty-explanations">'+levels.map(([key,title,desc])=>'<div class="'+(key===draft.difficulty?'current':'')+'"><b>'+title+'</b><p>'+escapeHtml(desc)+'</p></div>').join('')+'<p class="difficulty-footnote">Bot uses its hand and public information, not the actual hidden human hand or future stock order. '+(E.captureFamilyEnabled?.(draft)?'For this family, Hard and Expert currently use tactical move scoring. Multi-turn search is available in the ordinary capture and building families.':'Search may stop early to keep the app responsive.')+'</p></div>';
   }
   function activeRulesTab(){return RULE_TABS.some(([key])=>key===rulesSection)?rulesSection:'players';}
   function renderRuleTabs(){
@@ -14584,9 +14605,12 @@ html,body,#app{background:#005d0b;color:#fff}
     const accessible=key==='players'?'Players: '+draft.playerCount+(difficulty?', '+difficulty+' difficulty':''):key==='deck'?'Deck: '+summary:'';
     return prefix+(accessible?' aria-label="'+escapeHtml(accessible)+'"':'')+'><b>'+escapeHtml(label)+'</b>'+(summary?'<span class="customize-category-summary">'+escapeHtml(summary)+'</span>':'')+chevron+'</button>';
   }
+  function resetAction(scope,disabled=false){
+    return '<button type="button" class="new-game-reset" data-action="reset-defaults" data-value="'+scope+'"'+(disabled?' disabled':'')+'><span aria-hidden="true">↺</span> Reset to default</button>';
+  }
   function renderCustomizeHub(){
-    return '<div class="new-game-menu customize-category-list">'+NEW_GAME_CATEGORIES.map(([key,label])=>customizeHubRow(key,label)).join('')+'</div>'+
-      '<div class="new-game-utilities"><button type="button" class="rules-reset new-game-reset" data-action="reset-defaults" data-value="all">Reset to default</button><button type="button" class="rules-reset new-game-lab" data-action="new-game-lab">Rules Lab</button></div>';
+    return '<div class="new-game-menu customize-category-list">'+NEW_GAME_CATEGORIES.map(([key,label])=>customizeHubRow(key,label)).join('')+
+      '<button type="button" class="new-game-menu-row customize-category-row" data-action="new-game-lab"><b>Rules Lab</b><span aria-hidden="true" class="new-game-chevron">›</span></button></div>'+resetAction('all');
   }
   function renderNewGameMenu(){
     const stage=newGameStage,choice=stage==='choice',category=stage==='category';
@@ -14605,13 +14629,13 @@ html,body,#app{background:#005d0b;color:#fff}
       content=renderAllRules();
     }
     if(!choice&&stage!=='customize'&&!(category&&rulesSection==='lab')){
-      const reset='<button type="button" class="rules-reset new-game-reset" data-action="reset-defaults" data-value="'+(stage==='preset'?'preset':rulesSection)+'" '+(category&&draft.presetBlocker?'disabled':'')+'>Reset to default</button>';
-      content=reset+content;
+      content=resetAction(stage==='preset'?'preset':rulesSection,category&&draft.presetBlocker)+content;
     }
     return '<div class="dialog-head rules-header"><div>'+back+'<h2 id="setup-dialog-title" tabindex="-1">'+escapeHtml(title)+'</h2></div></div>'+
       '<div class="dialog-content variations-content unified-setup rules-content new-game-content'+(stage==='customize'?' customize-hub':choice?' new-game-choice':'')+'" data-setup-frame="fixed">'+content+'</div>'+(choice?'':rulesFooter(stage==='customize'));
   }
   function renderSettings(){
+    ruleHelpOptions.clear();
     if(!draft)draft=E.normalizeRules(game.rules);
     if(deckEditorCounts)return renderDeckCustomizer();
     refreshRulesValidation();
@@ -15015,7 +15039,7 @@ html,body,#app{background:#005d0b;color:#fff}
     newGameStage=stage;
     deckEditorCounts=null;dealFailure='';
     closePresetPicker();presetFilters=[];openingEditorId=null;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};
-    variationsScrollTop = 0; detailSetting = ''; settingsOrigin = origin; rulesSection=''; rulesIssuesOpen=false; labResult=null; difficultyInfoOpen=false; valueCardKey='S1';pointCardKey='S1';valuePickerOpen=false;pointPickerOpen=false;deckChecklistScroll=0;
+    variationsScrollTop = 0; settingsOrigin = origin; rulesSection=''; rulesIssuesOpen=false; labResult=null; valueCardKey='S1';pointCardKey='S1';valuePickerOpen=false;pointPickerOpen=false;deckChecklistScroll=0;
     savedVariantSource=null;clearVariantEditor();
     const difficulty = game.rules.difficulty || 'thoughtful';
     // The persisted match is the last game actually started. Browsing or
@@ -15050,7 +15074,7 @@ html,body,#app{background:#005d0b;color:#fff}
   }
   function navigateNewGame(stage,key=''){
     if(modal!=='settings'||!newGameStage)return;
-    closePresetPicker();detailSetting='';rulesIssuesOpen=false;openingDealPopupId=null;valuePickerOpen=false;pointPickerOpen=false;
+    closePresetPicker();rulesIssuesOpen=false;openingDealPopupId=null;valuePickerOpen=false;pointPickerOpen=false;
     if(stage==='category')rulesSection=key;
     newGameStage=stage;render('overlay');
     const area=app.querySelector('.variations-content');if(area)area.scrollTop=0;
@@ -15113,7 +15137,7 @@ html,body,#app{background:#005d0b;color:#fff}
       draft=E.normalizeRules(draft);markCustomDraft();
     }
     openingEditorId=null;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};
-    deckEditorCounts=null;rulesIssuesOpen=false;labResult=null;dealFailure='';detailSetting='';valuePickerOpen=false;pointPickerOpen=false;
+    deckEditorCounts=null;rulesIssuesOpen=false;labResult=null;dealFailure='';valuePickerOpen=false;pointPickerOpen=false;
     valueCardKey='S1';pointCardKey='S1';matchLengthChoices={deals:draft.matchDeals||1,rounds:draft.dealsPerPlayer||1};nonBiddingDeal=draft.dealMode==='bid'?'batch':draft.dealMode;
     render('overlay');
   }
@@ -15420,7 +15444,7 @@ html,body,#app{background:#005d0b;color:#fff}
     const area=app.querySelector('.variations-content'),tabbed=app.querySelector('.rules-tabbed');
     const oldTop=area?.scrollTop||0,anchor=area&&tabbed?oldTop+tabbed.getBoundingClientRect().top-area.getBoundingClientRect().top:0;
     if(area)rulesTabScroll.set(previous,Math.max(0,oldTop-anchor));
-    rulesSection=key;detailSetting='';
+    rulesSection=key;
     if(review)rulesIssuesOpen=false;
     render('overlay');
     const nextArea=app.querySelector('.variations-content');
@@ -15433,7 +15457,7 @@ html,body,#app{background:#005d0b;color:#fff}
   function jumpToRule(area,field,step=''){
     if(area==='preset'){
       if(newGameStage)navigateNewGame('preset');
-      else {rulesIssuesOpen=false;detailSetting='';render('overlay');}
+      else {rulesIssuesOpen=false;render('overlay');}
     }else{
       if(step)openingEditorId=step;
       selectRulesTab(area,true);
@@ -15538,10 +15562,6 @@ html,body,#app{background:#005d0b;color:#fff}
       for(const tick of app.querySelectorAll('[data-player-tick]'))tick.classList.toggle('active',Number(tick.dataset.playerTick)===n);
       const control=app.querySelector('#rule-teamMode')?.closest('.rules-select-control');
       if(control)control.outerHTML=teamDropdownControl(preview);
-      if(detailSetting==='teamMode'){
-        const help=app.querySelector('.team-mode-setting .rule-option-help');
-        if(help)help.outerHTML=ruleExplanation('teamMode',playerTeamOptions(n),preview);
-      }
       const diagram=app.querySelector('#player-seating-preview');if(diagram)diagram.innerHTML=seatingDiagram(preview);
       const summary=app.querySelector('#rules-area-players .rules-page-heading small');if(summary)summary.textContent=playerSetupSummary(preview);
       const eyebrow=app.querySelector('.rules-header .rules-eyebrow');if(eyebrow)eyebrow.textContent=playerHeader(preview);
@@ -15588,12 +15608,16 @@ html,body,#app{background:#005d0b;color:#fff}
   let themedChoicePanel=null;
   function closeThemedChoice(refocus=true){
     if(!themedChoicePanel)return false;
-    const {overlay,trigger,restoreInert,onCancel,isConfirmation,inline}=themedChoicePanel;themedChoicePanel=null;
+    const {overlay,trigger,restoreInert,onCancel,isConfirmation,fade}=themedChoicePanel;themedChoicePanel=null;
     const wasOpen=overlay.isConnected;
     let snapshot=null;
-    if(wasOpen&&!inline&&app.ownerDocument){cancelWindowTransition('choice');snapshot=windowSnapshot(overlay);}
+    if(wasOpen&&app.ownerDocument){
+      if(fade)snapshot=windowSnapshot(overlay);
+      cancelWindowTransition('choice');
+      if(!fade)snapshot=windowSnapshot(overlay);
+    }
     overlay.remove();restoreInert?.();
-    if(snapshot)revealWindowPopup('choice',snapshot,null);
+    if(snapshot){if(fade)fadeChoice(null,snapshot);else revealWindowPopup('choice',snapshot,null);}
     if(!isConfirmation){trigger?.setAttribute('aria-expanded','false');trigger?.removeAttribute('aria-controls');}
     if(refocus&&isConfirmation)onCancel?.();
     if(refocus&&trigger?.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});
@@ -15647,7 +15671,7 @@ html,body,#app{background:#005d0b;color:#fff}
       const visibleBottom=()=>Math.min(scroller?.getBoundingClientRect().bottom??doc.defaultView.innerHeight,doc.defaultView.innerHeight);
       if(visibleBottom()-anchor.getBoundingClientRect().bottom<110)anchor.scrollIntoView({block:'center'});
       list.style.maxHeight=Math.max(48,Math.min(264,visibleBottom()-anchor.getBoundingClientRect().bottom-6))+'px';
-      anchor.append(list);themedChoicePanel={overlay:list,trigger,inline:true};
+      anchor.append(list);themedChoicePanel={overlay:list,trigger,inline:true,fade:true};
       list.addEventListener('keydown',event=>{
         if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeThemedChoice();return;}
         if(event.key==='Tab'){closeThemedChoice();return;}
@@ -15660,11 +15684,38 @@ html,body,#app{background:#005d0b;color:#fff}
         }
       });
     }else{
-      sheet.append(list);overlay.append(sheet);panel.append(overlay);themedChoicePanel={overlay,trigger};
+      sheet.append(list);overlay.append(sheet);panel.append(overlay);themedChoicePanel={overlay,trigger,fade:true};
     }
     trigger.setAttribute('aria-expanded','true');trigger.setAttribute('aria-controls',list.id);
     const first=list.querySelector('[aria-selected="true"]:not(:disabled)')||enabled()[0]||close;first.focus({preventScroll:true});first.scrollIntoView({block:'nearest'});
-    if(!inline&&app.ownerDocument)revealWindowPopup('choice',null,overlay);
+    if(app.ownerDocument)fadeChoice(inline?list:overlay);
+  }
+  function showRuleHelp(trigger){
+    closeThemedChoice(false);
+    const panel=trigger.closest('.dialog'),doc=trigger.ownerDocument;
+    if(!panel)return;
+    cancelWindowTransition('main');cancelWindowTransition('deal');
+    const difficulty=trigger.dataset.action==='difficulty-info';
+    const overlay=doc.createElement('div');
+    overlay.className='themed-choice-shade rules-help-shade';
+    overlay.innerHTML='<section class="themed-choice-sheet rules-help-sheet" id="rules-help-popup" role="dialog" aria-modal="true" aria-labelledby="rules-help-title">'+
+      '<div class="themed-choice-heading"><b id="rules-help-title">'+escapeHtml(difficulty?'Difficulty':trigger.dataset.title)+'</b><button type="button" class="themed-choice-close" aria-label="Close help">×</button></div>'+
+      '<div class="rules-help-content" tabindex="0">'+(difficulty?difficultyExplanation():ruleExplanation(trigger.dataset.key))+'</div></section>';
+    const siblings=[...panel.children].map(node=>[node,node.inert]);
+    siblings.forEach(([node])=>{node.inert=true;});
+    panel.append(overlay);
+    themedChoicePanel={overlay,trigger,help:true,fade:true,restoreInert:()=>siblings.forEach(([node,value])=>{node.inert=value;})};
+    trigger.setAttribute('aria-expanded','true');trigger.setAttribute('aria-controls','rules-help-popup');
+    const close=overlay.querySelector('button'),body=overlay.querySelector('.rules-help-content');
+    overlay.addEventListener('click',event=>{
+      event.stopPropagation();
+      if(event.target===overlay||event.target===close)closeThemedChoice();
+    });
+    overlay.addEventListener('keydown',event=>{
+      if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeThemedChoice();}
+      if(event.key==='Tab'){event.preventDefault();event.stopPropagation();(doc.activeElement===close?body:close).focus({preventScroll:true});}
+    });
+    close.focus({preventScroll:true});fadeChoice(overlay);
   }
   function showThemedConfirmation(title,message,confirmLabel,onConfirm){
     closeThemedChoice(false);
@@ -15822,8 +15873,7 @@ html,body,#app{background:#005d0b;color:#fff}
       if(event.detail===0)app.querySelector('#rule-teamMode')?.focus({preventScroll:true});
       return;
     }
-    if (action === 'info-setting' && modal === 'settings') { detailSetting=detailSetting===node.dataset.key?'':node.dataset.key; render('overlay'); return; }
-    if(action==='difficulty-info'&&modal==='settings'){difficultyInfoOpen=!difficultyInfoOpen;render('overlay');return;}
+    if(modal==='settings'&&(action==='info-setting'||action==='difficulty-info'))return showRuleHelp(node);
     if(modal==='settings'&&(action==='deck-all'||action==='deck-none'))return updateDeckCards(action==='deck-all'?E.allCards(draft).map(c=>c.id):[]);
     if(modal==='settings'&&action==='toggle-value-picker'){if(draft.customizeCardValues&&E.makeDeck(draft).length){valuePickerOpen=!valuePickerOpen;render('overlay');}return;}
     if(modal==='settings'&&action==='value-card'){if(draft.customizeCardValues&&E.makeDeck(draft).some(c=>E.cardKey(c)===node.dataset.value)){valueCardKey=node.dataset.value;valuePickerOpen=false;render('overlay');}return;}
@@ -15844,7 +15894,7 @@ html,body,#app{background:#005d0b;color:#fff}
       if(draftPreset==='custom')customDraft=cloneVariantRules(draft);
       savedVariantSource=null;clearVariantEditor();
       closePresetPicker();openingEditorId=null;visualDealView={id:null,group:null,deck:false,slot:null};
-      draft=rulesForPresetEntry('classic',{difficulty:draft.difficulty});draftPreset='classic';resetPresetId='classic';draft.presetEntryId='classic';rulesIssuesOpen=false;labResult=null;detailSetting='';valuePickerOpen=false;valueCardKey='S1';deckChecklistScroll=0;render('overlay');return;
+      draft=rulesForPresetEntry('classic',{difficulty:draft.difficulty});draftPreset='classic';resetPresetId='classic';draft.presetEntryId='classic';rulesIssuesOpen=false;labResult=null;valuePickerOpen=false;valueCardKey='S1';deckChecklistScroll=0;render('overlay');return;
     }
     if (action === 'run-rules-lab' && modal === 'settings'){
       if(!E.validateRules(effectiveDraftRules()).playable)return;

@@ -36,12 +36,12 @@ test('Signed and color arithmetic complete seeded deals with conserved cards',()
 test('Scoring help shows only the active system, before sweep controls',()=>{
  const markup=app.slice(app.indexOf('  const SETTING_INFO = {'),app.indexOf('  function renderMenu()'));
  const state=app.slice(app.indexOf('  function openSettings('),app.indexOf("  app.addEventListener('change'"));
- const h=new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,set:updateDraftSetting,html:renderSettings,info:k=>{detailSetting=k;},effective:effectiveDraftRules};")(E);
- h.open('newgame');h.info('scoreMode');let html=h.html();
+ const h=new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,set:updateDraftSetting,html:renderSettings,info:ruleExplanation,effective:effectiveDraftRules};")(E);
+ h.open('newgame');let html=h.html();
  assert.ok(html.indexOf('data-setting="scoreMode"')<html.indexOf('data-setting="sweepPoints"'));
- assert.match(html,/<p><b>Most cards<\/b> — 3 points<\/p>/);assert.doesNotMatch(html,/<p><b>Primiera<\/b>/);
- h.set('scoreMode','scopa');assert.match(h.html(),/<p><b>Primiera<\/b>/);assert.doesNotMatch(h.html(),/<p><b>Most spades<\/b>/);
- h.set('scoreMode','spade');assert.match(h.html(),/<p><b>Each spade<\/b> — 1 point<\/p>/);
+ assert.match(h.info('scoreMode'),/<p><b>Most cards<\/b> — 3 points<\/p>/);assert.doesNotMatch(h.info('scoreMode'),/<p><b>Primiera<\/b>/);
+ h.set('scoreMode','scopa');assert.match(h.info('scoreMode'),/<p><b>Primiera<\/b>/);assert.doesNotMatch(h.info('scoreMode'),/<p><b>Most spades<\/b>/);
+ h.set('scoreMode','spade');assert.match(h.info('scoreMode'),/<p><b>Each spade<\/b> — 1 point<\/p>/);
  h.set('subtractiveBuilds',true);h.set('negativeBuilds',true);h.set('colorArithmetic',true);assert.equal(h.effective().negativeBuilds,true);
  h.set('builds',false);assert.equal(h.effective().negativeBuilds,false);assert.equal(h.effective().colorArithmetic,false);
 });

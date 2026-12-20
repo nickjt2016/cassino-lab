@@ -5,7 +5,7 @@ const card=id=>E.allCards().find(c=>c.id===id);
 test('Opening hand quantities use visual counters and preserve their limits; capture controls and help stay available',()=>{
  const markup=app.slice(app.indexOf('  const SETTING_INFO = {'),app.indexOf('  function renderMenu()'));
  const state=app.slice(app.indexOf('  function openSettings('),app.indexOf("  app.addEventListener('change'"));
- const h=new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,html:renderSettings,popup:renderOpeningDealPopup,steps:openingSteps,preview:openingPreview,act:(action,data)=>openingEditorAction('opening-visual-'+action,{dataset:data}),set:updateDraftSetting,normalize:normalizedHandSize,info:key=>{detailSetting=key;}};")(E);
+ const h=new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,html:renderSettings,popup:renderOpeningDealPopup,steps:openingSteps,preview:openingPreview,act:(action,data)=>openingEditorAction('opening-visual-'+action,{dataset:data}),set:updateDraftSetting,normalize:normalizedHandSize,info:ruleExplanation};")(E);
  h.open('newgame');const id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
  assert.match(h.html(),/Edit dealt cards/);
  act('open');assert.match(h.popup(),/data-group="0" data-deal-count="4"/);
@@ -20,7 +20,7 @@ test('Opening hand quantities use visual counters and preserve their limits; cap
  assert.doesNotMatch(h.html(),/data-setting="handSizeText"/);
  assert.equal(h.normalize('99',4,26),26);assert.equal(h.normalize('0',4,26),1);assert.equal(h.normalize('',4,26),4);assert.equal(h.normalize('8',4,26),8);
  assert.match(h.html(),/Allow single card captures/);assert.match(h.html(),/Allow multiple card \/ sum captures/);assert.match(h.html(),/Allow single builds in sum captures/);
- h.info('additiveBuilds');assert.match(h.html(),/Multiple builds still require an exact match/);
+ assert.match(h.info('additiveBuilds'),/Multiple builds still require an exact match/);
 });
 test('Single builds can contribute to capture sums but multiple builds require exact matches',()=>{
  const s=E.newMatch(E.rulesFor('classic',{additiveBuilds:true,pirateCaptures:true}));s.turn=0;s.players[0].hand=[card('S8'),card('H6')];

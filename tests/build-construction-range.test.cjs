@@ -5,14 +5,14 @@ const card=id=>E.allCards().find(c=>c.id===id);
 function harness(){
  const markup=app.slice(app.indexOf('  const SETTING_INFO = {'),app.indexOf('  function renderMenu()'));
  const state=app.slice(app.indexOf('  function openSettings('),app.indexOf("  app.addEventListener('change'"));
- return new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,set:updateDraftSetting,html:renderSettings,info:k=>{detailSetting=k;},rules:()=>({...draft}),effective:effectiveDraftRules,deck:updateDeckCards};")(E);
+ return new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,set:updateDraftSetting,html:renderSettings,info:ruleExplanation,rules:()=>({...draft}),effective:effectiveDraftRules,deck:updateDeckCards};")(E);
 }
 test('Construction switches share one group, remain visible and disable with the master switch',()=>{
  const h=harness();h.open('newgame');const labels=['Allow building','Allow additive building','Allow subtractive building','Allow multi builds','Allow single hand-card builds','Allowed build values'];
  const html=h.html();assert.ok(labels.every((label,i)=>html.includes(label)&&(!i||html.indexOf(label)>html.indexOf(labels[i-1]))));
  h.set('builds',false);for(const key of ['additiveBuilding','subtractiveBuilds','multipleBuilds','singleCardBuild','buildRange','raiseOwnBuild','raiseOpponentBuild','mergeSameValue','absorbMatching','buildObligation','independentBuilds','pirateCaptures','allowTrailWithOwnBuild'])assert.match(h.html(),new RegExp('data-setting="'+key+'"[^>]*disabled'));
  h.set('builds',true);assert.equal(h.rules().additiveBuilding,true);assert.equal(h.rules().multipleBuilds,true);
- h.info('raiseOwnBuild');assert.match(h.html(),/Raise your own single build.*lower it by subtraction/);
+ assert.match(h.info('raiseOwnBuild'),/Raise your own single build.*lower it by subtraction/);
 });
 test('Custom build range uses current available values and two editable dropdowns',()=>{
  const h=harness();h.open('newgame');h.set('buildRange','custom');assert.equal(h.rules().buildMin,1);assert.equal(h.rules().buildMax,10);

@@ -67,7 +67,7 @@ test('Both main and nested dialogs capture and animate geometry around rendering
 test('The flat hub retains touch targets, subtle dividers and a full-width primary button',()=>{
  assert.match(css,/\.customize-hub \.customize-category-row \{[\s\S]*?min-height: 44px;[\s\S]*?border: 0; border-bottom: 1px solid var\(--rules-divider\);[\s\S]*?background: transparent;/);
  assert.match(css,/\.customize-hub \.new-game-preset-row \{[\s\S]*?background: var\(--rules-green-soft\)/);
- assert.match(css,/\.rules-content\.customize-hub \.new-game-utilities \.rules-reset \{[\s\S]*?min-height: 44px;[\s\S]*?border: 0;[\s\S]*?background: transparent/);
+ assert.match(css,/\.rules-content \.new-game-reset \{[\s\S]*?min-height: 44px;[\s\S]*?border: 0;[\s\S]*?background: transparent/);
  assert.match(css,/\.dialog:has\(> \.customize-hub\) > \.rules-footer \.dialog-actions > \.action-btn\.primary \{ flex: 1 1 100%; \}/);
 });
 
@@ -100,8 +100,8 @@ test('Forest and Gold text pairs meet 4.5:1 contrast, including expanded difficu
   const vals=[luminance(token(fg)),luminance(token(bg))].sort((a,b)=>b-a);
   assert.ok((vals[0]+.05)/(vals[1]+.05)>=4.5,fg+' on '+bg);
  }
- assert.match(css,/\.overlay \.dialog \.rules-content \.difficulty-explanations b \{ color: var\(--menu-white\); \}/);
- assert.match(css,/\.overlay \.dialog \.rules-content \.difficulty-explanations \.current b \{ color: var\(--menu-gold-text\); \}/);
+ assert.match(css,/\.rules-help-content \.difficulty-explanations b \{ color: var\(--menu-white\);/);
+ assert.match(css,/\.rules-help-content \.difficulty-explanations \.current b, [^{]+\{ color: var\(--menu-gold-text\); \}/);
  assert.match(css,/\.player-setup-controls \{\s*display: grid; grid-template-columns: repeat\(2,minmax\(0,1fr\)\)/);
 });
 

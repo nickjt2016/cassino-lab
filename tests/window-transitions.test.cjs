@@ -21,7 +21,7 @@ function harness(){
  };
  const doc={defaultView:{matchMedia:()=>({matches:reduced}),getComputedStyle:()=>({backgroundColor:'rgba(18, 42, 36, 0.6)'})},
    body:{appendChild(node){node.parent=true;mounted.push(node);}}};
- const api=new Function('app',source+'return {mainWindowMotion,windowSnapshot,pushWindowPage,revealWindowPopup,pushWindowSheet,dealViewDepth,cancelWindowTransition};')({ownerDocument:doc});
+ const api=new Function('app',source+'return {fadeChoice,mainWindowMotion,windowSnapshot,pushWindowPage,revealWindowPopup,pushWindowSheet,dealViewDepth,cancelWindowTransition};')({ownerDocument:doc});
  const root=()=>buildNode('popup',undefined,buildNode('sheet',{left:20,top:200,width:320,height:400,bottom:600}));
  return {...api,node:buildNode,root,mounted,calls,reduce:()=>{reduced=true;}};
 }
@@ -103,8 +103,46 @@ test('Routing owns motion; ordinary renders retain existing resize behavior and 
  assert.match(app,/if\(change\)pushWindowSheet\('deal',snapshot,popup/);
  assert.match(app,/revealWindowPopup\('deal',null,popup\)/);
  assert.match(app,/revealWindowPopup\('deal',snapshot,null\)/);
- assert.match(app,/if\(!inline&&app.ownerDocument\)revealWindowPopup\('choice',null,overlay\)/);
+ assert.match(app,/fadeChoice\(inline\?list:overlay\)/);
  assert.match(css,/\.window-motion-ghost \{[^}]*pointer-events: none !important/);
- assert.match(css,/animation: themed-inline-reveal/);
+ assert.doesNotMatch(css,/animation: themed-inline-reveal/);
  assert.doesNotMatch(css,/window-fade-in|window-fade-out|themed-choice-appear/);
+});
+
+test('Choices and help fade both ways, preserving the displayed opacity on quick dismissal',()=>{
+ const h=harness(),popup=h.root();
+ h.fadeChoice(popup);
+ assert.deepEqual(h.calls[0].frames,[{opacity:0},{opacity:1}]);
+ const snapshot=h.windowSnapshot(popup);snapshot.opacity=.4;
+ h.fadeChoice(null,snapshot);
+ assert.equal(h.calls[1].node,snapshot.copy);
+ assert.deepEqual(h.calls[1].frames,[{opacity:.4},{opacity:0}]);
+ assert.ok(snapshot.copy.inert);
+ h.cancelWindowTransition('choice');assert.ok(snapshot.copy.removed);
+ h.reduce();h.fadeChoice(popup);assert.equal(h.calls.length,2);
+});
+test('Help opens outside the menu and restores focus and prior inert state on every close path',()=>{
+ const source=app.slice(app.indexOf('  let themedChoicePanel=null;'),app.indexOf('  function showThemedConfirmation('));
+ const events={},doc={activeElement:null},control=()=>({focus(){doc.activeElement=this;}});
+ const close=control(),body=control(),other={inert:true},content={inert:false};
+ const panel={children:[content,other],append(el){el.isConnected=true;this.popup=el;}};
+ doc.createElement=()=>({querySelector:s=>s==='button'?close:body,addEventListener:(k,f)=>events[k]=f,remove(){this.isConnected=false;}});
+ const trigger={...control(),closest:()=>panel,ownerDocument:doc,isConnected:true,dataset:{action:'info-setting',key:'deckPreset',title:'Deck presets'},
+   setAttribute(k,v){this[k]=v;},removeAttribute(k){delete this[k];}};
+ const api=new Function('app','cancelWindowTransition','fadeChoice','escapeHtml','ruleExplanation','difficultyExplanation',
+   source+'return {showRuleHelp,closeThemedChoice};')({},()=>{},()=>{},String,k=>'Help for '+k,()=>'All levels');
+ for(const how of ['backdrop','close','Escape','Back']){
+   api.showRuleHelp(trigger);
+   assert.match(panel.popup.innerHTML,/role="dialog"/);
+   assert.ok(panel.popup.innerHTML.includes(how==='Back'?'All levels':'Help for deckPreset'));
+   assert.ok(content.inert&&other.inert);assert.equal(doc.activeElement,close);
+   const event={stopPropagation(){},preventDefault(){}};
+   if(how==='Escape')events.keydown({...event,key:how});
+   else if(how==='Back')api.closeThemedChoice();
+   else events.click({...event,target:how==='close'?close:panel.popup});
+   assert.equal(content.inert,false);assert.ok(other.inert);
+   assert.equal(doc.activeElement,trigger);assert.equal(trigger['aria-expanded'],'false');
+   assert.ok(!panel.popup.isConnected);
+   if(how==='Escape')trigger.dataset.action='difficulty-info';
+ }
 });

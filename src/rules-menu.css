@@ -917,7 +917,7 @@
 .rules-content .new-game-preset-row { background: var(--rules-green-soft); border-color: #a8b299; margin-bottom: 4px; }
 .dialog:has(.new-game-content) .new-game-back { background: transparent; color: var(--rules-green); border: 0; font: inherit; font-weight: 650; padding: 4px 0; min-height: 32px; cursor: pointer; }
 .rules-content .new-game-rule-section { min-height: 0; }
-.rules-content .new-game-reset { margin-top: 14px; }
+
 
 /* Page pushes and sheet reveals use the same short motion curve. Only
    detached inert snapshots can outlive navigation; they never intercept taps. */
@@ -942,14 +942,6 @@
 .opening-deal-popup .rules-header, .opening-deal-popup .rules-footer { flex-shrink: 0; }
 .opening-deal-popup .dialog-actions .action-btn { width: 100%; }
 
-/* Category reset actions are reachable even above a long rules list. */
-.rules-content .new-game-reset {
-  display: block; min-height: 44px; width: 100%; padding: 10px 12px;
-  margin: 0 0 12px; border: 1px solid var(--rules-border); border-radius: 9px;
-  background: var(--rules-control); color: var(--rules-green); text-align: center;
-  font-size: .875rem; font-weight: 650;
-}
-.rules-content .new-game-menu + .new-game-reset { margin: 14px 0 0; }
 .dialog:has(.rules-content) .rules-issue { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
 .dialog:has(.rules-content) .rules-issue-links { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; width: 100%; }
 .dialog:has(.rules-content) .rules-issue-links button { display: flex; flex-direction: column; align-items: flex-start; text-align: left; flex: 1 1 125px; min-width: 0; overflow-wrap: anywhere; }
@@ -967,7 +959,7 @@
 .rules-content .build-bound-combo .rules-select-value{padding:10px 25px 10px 8px;}
 .rules-content .build-bound-combo .rules-select-control::after{right:9px;width:12px;}
 .themed-choice-shade{position:absolute;inset:0;z-index:30;display:grid;place-items:center;padding:14px;background:#17392d80;overflow:hidden;animation:none;}
-@keyframes themed-inline-reveal{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
+
 .themed-choice-sheet{width:100%;max-height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #c9c4ae;border-radius:16px;background:#f6f2e6;color:#27392b;box-shadow:0 12px 30px #122a2455;}
 .themed-choice-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid #d7d0bd;color:#205740;font-size:1.05rem;}
 .themed-choice-close{min-width:44px;min-height:44px;border:1px solid #d2cbb8;border-radius:9px;background:#f3eddf;color:#205740;font-size:1.6rem;}
@@ -1145,17 +1137,6 @@
 }
 .customize-hub .customize-category-row .new-game-chevron { grid-column: 3; text-align: center; }
 .customize-hub .customize-category-row:last-child { border-bottom: 0; }
-.customize-hub .new-game-utilities {
-  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-  gap: 0 10px; padding-inline: 4px; margin-top: 3px;
-}
-.rules-content.customize-hub .new-game-utilities .rules-reset {
-  display: inline-flex; width: auto; align-items: center; justify-content: center;
-  min-height: 44px; margin: 0; padding: 7px 2px;
-  border: 0; border-radius: 5px; background: transparent; color: var(--rules-green);
-  box-shadow: none; font: 650 .8125rem/1.35 system-ui,sans-serif;
-}
-.rules-content.customize-hub .new-game-utilities .rules-reset:hover { background: var(--rules-green-soft); }
 .dialog:has(> .customize-hub) > .rules-footer {
   background: var(--rules-paper); border-top: 1px solid var(--rules-divider);
 }
@@ -1294,7 +1275,18 @@
 .overlay .dialog .customize-hub .customize-category-summary { color: var(--menu-muted); }
 .overlay .dialog .customize-hub .new-game-chevron { color: var(--menu-gold-text); }
 .overlay .dialog .customize-hub .new-game-preset-row .new-game-chevron { color: var(--menu-dark-ink); }
-.overlay .dialog .customize-hub .new-game-utilities .rules-reset { color: var(--menu-gold-text); }
+/* Shared, quiet reset action with a full touch target. */
+.overlay .dialog .rules-content .new-game-reset {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; width: fit-content; margin: 0 auto 8px; padding: 6px 12px;
+  border: 0; background: transparent; color: var(--menu-gold-text); box-shadow: none;
+  font: 650 .875rem/1.35 system-ui,sans-serif;
+}
+.overlay .dialog .rules-content .new-game-reset span { font-size: 1.2rem; }
+.overlay .dialog .rules-content .new-game-reset:hover:not(:disabled) { text-decoration: underline; }
+.overlay .dialog .rules-content.customize-hub { display: flex; flex-direction: column; }
+.overlay .dialog .customize-hub .customize-category-list { flex: none; }
+.overlay .dialog .rules-content.customize-hub .new-game-reset { flex: none; margin: auto auto 0; }
 .overlay .dialog > :is(.rules-footer,.deck-customizer-footer) { background: var(--menu-forest); border-color: var(--menu-line); }
 .overlay .dialog .rules-status-line { color: var(--menu-muted); }
 .overlay .dialog :is(.status-blocked,.rule-error,.rule-conflict-message) { color: var(--menu-error); }
@@ -1574,25 +1566,26 @@
 .rules-content .player-setup-controls .rules-select-control:has(.themed-inline-options) { z-index: 8; }
 .rules-content .player-setup-controls .rules-select-control:has([aria-expanded="true"])::after { transform: translateY(-50%) rotate(180deg); }
 .rules-content .player-setup-controls .rules-select-control:has(select:disabled)::after { display: none; }
+.themed-inline-options.window-motion-ghost,
 .rules-content .player-setup-controls .themed-inline-options {
   position: absolute; top: calc(100% + 4px); left: -1px; right: -1px;
   box-sizing: border-box; padding: 3px; border-radius: 8px;
   border: 1px solid var(--menu-gold-border); background: var(--menu-forest);
-  animation: themed-inline-reveal .16s ease both;
+
 }
-.rules-content .themed-inline-options .themed-choice-option {
+.themed-inline-options .themed-choice-option {
   min-height: 44px; padding: 8px; gap: 4px; font-size: .875rem;
 }
-.rules-content .themed-inline-options .themed-choice-option span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.themed-inline-options .themed-choice-option span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .rules-content .player-setup-controls .rules-select-value { padding-right: 30px; }
 .rules-content .player-setup-controls .rules-select-control:has(select:disabled) .rules-select-value { padding-right: 12px; }
 @media(prefers-reduced-motion:reduce){.rules-content .player-setup-controls .themed-inline-options{animation:none;}}
 /* Compact direct bulk quantities; excluded cards recede without losing their labels. */
-.deck-customizer-content .deck-customizer-toolbar { display: grid; gap: 6px; }
+.deck-customizer-content .deck-customizer-toolbar { display: block; width: 100%; }
 .deck-customizer-content .deck-bulk-options { display: grid; grid-template-columns: 1fr repeat(3,minmax(44px,1fr)); align-items: center; gap: 6px; color: var(--menu-white); }
 .deck-customizer-content .deck-bulk-options > span { font-weight: 600; }
 .overlay .dialog .deck-customizer-content .deck-bulk-options .deck-bulk-button {
-  display: grid; place-items: center; min-height: 44px; min-width: 0; padding: 6px; font-weight: 650; text-align: center;
+  display: flex; justify-content: center; align-items: center; min-height: 44px; min-width: 0; padding: 6px; font-weight: 650; text-align: center;
 }
 .overlay .dialog .deck-customizer-content .deck-bulk-options .deck-bulk-button[aria-pressed="true"] {
   background: var(--menu-gold); color: var(--menu-dark-ink);
@@ -1643,3 +1636,23 @@
 .overlay .dialog .rules-content .player-count-stepper > button:disabled { background: transparent; color: var(--menu-disabled-ink); opacity: .5; }
 .rules-content .player-count-stepper output { align-self: center; text-align: center; font: 600 1rem/1.4 system-ui,sans-serif; }
 .rules-content .player-count-stepper:focus-visible { outline: 3px solid var(--menu-gold); outline-offset: 2px; }
+
+/* Match the live dropdown and shade when an inert exit copy leaves the dialog. */
+.overlay.window-motion-ghost:is(.themed-choice-shade,.themed-inline-options) { backdrop-filter: none; }
+.overlay.window-motion-ghost.themed-choice-shade { display: grid; place-items: center; padding: 14px; }
+.overlay.window-motion-ghost.themed-inline-options { display: block; overflow: hidden; }
+.rules-help-shade { grid-template-rows: minmax(0,1fr); grid-template-columns: minmax(0,1fr); }
+.rules-help-sheet { max-width: 520px; max-height: min(100%, 80dvh); }
+.rules-help-sheet .themed-choice-heading { flex: none; overflow-wrap: anywhere; }
+.rules-help-sheet .rules-help-content {
+  min-height: 0; padding: 14px 16px; overflow: auto; overscroll-behavior: contain;
+  overflow-wrap: anywhere; color: var(--menu-white); text-align: left;
+}
+.rules-help-content .difficulty-explanations { border-radius: 0; background: transparent; border: 0; margin: 0; padding: 0; }
+.rules-help-content .difficulty-explanations > div { border-color: var(--menu-line); padding: 10px 0; }
+.rules-help-content .difficulty-explanations > div:first-child { padding-top: 0; }
+.rules-help-content :is(.difficulty-explanations,.rule-option-help) p { color: var(--menu-white); font: 400 .9375rem/1.5 system-ui,sans-serif; margin: 0; }
+.rules-help-content .rule-option-help p + p { border-color: var(--menu-line); padding-top: 10px; }
+.rules-help-content .difficulty-explanations .difficulty-footnote { margin-top: 10px; color: var(--menu-muted); }
+.rules-help-content .difficulty-explanations b { color: var(--menu-white); font-size: 1rem; }
+.rules-help-content .difficulty-explanations .current b, .rules-help-content .rule-option-help b { color: var(--menu-gold-text); }

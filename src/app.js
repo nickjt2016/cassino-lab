@@ -9,7 +9,6 @@
   let captureOrderDraft = null;
   let toast = '', modal = '', busy = false, pendingBot = null;
   let draft = null, draftPreset = 'classic';
-  let detailSetting = '';
   let variationsScrollTop = 0;
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
@@ -2133,7 +2132,7 @@
       Object.assign(copySheet.style,{width:width+'px',height:height+'px',maxWidth:width+'px',maxHeight:height+'px'});
     }
     const background=windowBackdrop(node),lift=windowLiftDistance(node,sheet);
-    if(node.classList.contains('themed-choice-shade'))copy.classList.add('overlay');
+    if(node.classList.contains('themed-choice-shade')||node.classList.contains('themed-inline-options'))copy.classList.add('overlay');
     Object.assign(copy.style,{position:'fixed',inset:'auto',left:bounds.left+'px',top:bounds.top+'px',
       width:bounds.width+'px',height:bounds.height+'px',maxWidth:'none',maxHeight:'none',margin:'0',backgroundColor:background});
     const originals=[node,...node.querySelectorAll('*')],clones=[copy,...copy.querySelectorAll('*')];
@@ -2142,7 +2141,7 @@
     copy.inert=true;copy.setAttribute('aria-hidden','true');
     // IDs on the visual copy must never compete with live controls.
     for(const el of [copy,...copy.querySelectorAll('[id]')])el.removeAttribute('id');
-    return {copy,sheet:copySheet,scroll,lift,background};
+    return {copy,sheet:copySheet,scroll,lift,background,opacity:Number(app.ownerDocument.defaultView?.getComputedStyle?.(node)?.opacity??1)};
   }
   function mountWindowSnapshot(snapshot){
     if(!snapshot)return;
@@ -2177,6 +2176,11 @@
     if(snapshot)tracks.push({node:snapshot.copy,frames:[{transform:'translateX(0%)'},{transform:'translateX('+(-dir*100)+'%)'}]});
     if(incoming)tracks.push({node:incoming,frames:[{transform:'translateX('+(dir*100)+'%)'},{transform:'translateX(0%)'}]});
     runWindowTransition(channel,snapshot,tracks,WINDOW_PUSH_MS);
+  }
+  function fadeChoice(incoming,snapshot=null){
+    const node=incoming||snapshot.copy;
+    const frames=incoming?[{opacity:0},{opacity:1}]:[{opacity:snapshot.opacity},{opacity:0}];
+    runWindowTransition('choice',snapshot,[{node,frames}],170);
   }
   function revealWindowPopup(channel,snapshot,incoming){
     const tracks=[],sheet=windowTransitionSheet(incoming);
@@ -2270,7 +2274,7 @@
     if(!app)return;
     // The lightweight unit harnesses have no DOM; the real browser does.
     if(!app.ownerDocument)return renderApp(mode);
-    if(themedChoicePanel?.inline)closeThemedChoice(false);
+    if(themedChoicePanel?.inline||themedChoicePanel?.help)closeThemedChoice(false);
     const old=app.querySelector('.overlay'),oldKey=old?.dataset.windowKey||'',key=mainWindowKey();
     const home=app.querySelector('.launch-screen'),oldPage=!!old?.classList.contains('setup-page');
     const newPage=modal==='settings'&&!!newGameStage,newHome=screen==='home'&&!modal;
@@ -2434,7 +2438,7 @@
     multiHandCapture:['Multiple hand cards','Select more than one hand card for a capture. The configured capture rules determine how their values combine.'],
     tableOnlyBuild:['Table-only building','Combine table cards into a build without spending a hand card. Complete any required hand play and capture obligations before ending your turn.'],
   };
-  let rulesSection='',rulesIssuesOpen=false,labResult=null,difficultyInfoOpen=false,dealFailure='';
+  let rulesSection='',rulesIssuesOpen=false,labResult=null,dealFailure='';
   let newGameStage='',resetPresetId='classic',customResetPresetId='classic';
   const NEW_GAME_CATEGORIES=[
     ['preset','Choose Preset'],['players','Players'],['deck','Deck'],['deal','Opening'],
@@ -3034,14 +3038,15 @@
     const issues=rulesFieldIssues.get(key);
     return issues?'<div class="rule-conflict-message" id="rule-issues-'+key+'" data-rule-issues="'+key+'">'+issues.map(issue=>'<p>'+escapeHtml(issue.message)+'</p>').join('')+'</div>':'';
   }
-  function ruleInfo(key,title){
-    return '<button type="button" class="var-info rules-info" data-action="info-setting" data-key="'+key+'" aria-label="Explain '+escapeHtml(title)+'" aria-expanded="'+(detailSetting===key)+'"'+(detailSetting===key?' aria-controls="rule-help-'+key+'"':'')+'>ⓘ</button>';
+  const ruleHelpOptions=new Map();
+  function ruleInfo(key,title,options=[]){
+    ruleHelpOptions.set(key,options);
+    return '<button type="button" class="var-info rules-info" data-action="info-setting" data-key="'+key+'" data-title="'+escapeHtml(title)+'" aria-label="Explain '+escapeHtml(title)+'" aria-haspopup="dialog" aria-expanded="false">ⓘ</button>';
   }
-  function ruleExplanation(key,options=[],rules=draft){
-    if(detailSetting!==key)return '';
+  function ruleExplanation(key,options=ruleHelpOptions.get(key)||[],rules=draft){
     // A single available arrangement is fixed, not an inactive gameplay rule.
     const inactive=key!=='teamMode'&&E.ruleActivity(rules).disabled[key];
-    return '<div class="inline-setting-info rule-option-help" id="rule-help-'+key+'">'+(inactive?'<p class="inactive-rule-note"><b>Inactive:</b> this setting has no effect under the current configuration. Your preference is retained.</p>':'')+helpFor(key,options,rules).map(([label,description])=>'<p><b>'+escapeHtml(label)+'</b> — '+escapeHtml(description)+'</p>').join('')+'</div>';
+    return '<div class="rule-option-help" id="rule-help-'+key+'">'+(inactive?'<p class="inactive-rule-note"><b>Inactive:</b> this setting has no effect under the current configuration. Your preference is retained.</p>':'')+helpFor(key,options,rules).map(([label,description])=>'<p><b>'+escapeHtml(label)+'</b> — '+escapeHtml(description)+'</p>').join('')+'</div>';
   }
   function ruleSwitch(key,title,disabled=false,hint=''){
     disabled=disabled||!!draft.presetBlocker||!!E.ruleActivity(draft).disabled[key];
@@ -3049,7 +3054,7 @@
     return '<div '+ruleRowAttributes(key,'rules-setting rules-switch',disabled)+'><label class="rules-setting-label" for="rule-'+key+'"><span class="rules-label">'+ruleLabel(key,title)+'</span>'+
       (hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</label>'+ruleInfo(key,title)+
       '<label class="var-toggle"><input type="checkbox" id="rule-'+key+'" data-setting="'+key+'" '+(checked?'checked ':'')+(disabled?'disabled ':'')+'aria-label="'+escapeHtml(title)+'"'+ruleControlAttributes(key)+'><i aria-hidden="true"></i></label>'+
-      ruleIssueNote(key)+ruleExplanation(key)+'</div>';
+      ruleIssueNote(key)+'</div>';
   }
   function ruleValue(key){
     if(key==='deckPreset')return selectedDeckPreset();
@@ -3073,10 +3078,10 @@
     const selected=choices.find(option=>String(Array.isArray(option)?option[0]:option)===String(value))??choices[0];
     const selectedLabel=Array.isArray(selected)?selected[1]:selected;
     return '<div '+ruleRowAttributes(key,'rules-setting rules-select',disabled)+'><label class="rules-setting-label" for="rule-'+key+'"><span class="rules-label">'+ruleLabel(key,title)+'</span>'+
-      (hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</label>'+ruleInfo(key,title)+
+      (hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</label>'+ruleInfo(key,title,options)+
       ruleSelectControl('<select id="rule-'+key+'" data-setting="'+key+'" aria-label="'+escapeHtml(title)+'" '+(disabled?'disabled':'')+ruleControlAttributes(key)+'>'+
       choices.map(option=>{const pair=Array.isArray(option)?option:[option,option];const blocked=key==='forcedCapture'&&!activity.forcedOptions.includes(pair[0]);return '<option value="'+escapeHtml(pair[0]===null?'none':pair[0])+'" '+(String(value)===String(pair[0])?'selected':'')+(blocked?' disabled':'')+'>'+escapeHtml(pair[1])+'</option>';}).join('')+
-      '</select>',selectedLabel)+ruleIssueNote(key)+ruleExplanation(key,options)+'</div>';
+      '</select>',selectedLabel)+ruleIssueNote(key)+'</div>';
   }
   function ruleSelectControl(control,label){
     const disabled=/^<select[^>]*\sdisabled(?:\s|>)/.test(control),name=control.match(/aria-label="([^"]*)"/)?.[1]||'Choose an option';
@@ -3093,7 +3098,7 @@
   function ruleNumber(key,title,min,max,disabled=false,hint=''){
     disabled=disabled||!!draft.presetBlocker||!!E.ruleActivity(draft).disabled[key];
     return '<div '+ruleRowAttributes(key,'rules-setting rules-number',disabled)+'><label class="rules-setting-label" for="rule-'+key+'"><span class="rules-label">'+ruleLabel(key,title)+'</span>'+(hint?'<small>'+escapeHtml(hint)+'</small>':'')+'</label>'+ruleInfo(key,title)+
-      '<input type="number" inputmode="numeric" id="rule-'+key+'" data-setting="'+key+'" min="'+min+'" max="'+max+'" step="1" value="'+ruleValue(key)+'" '+(disabled?'disabled':'')+' aria-label="'+escapeHtml(title)+'"'+ruleControlAttributes(key)+'>'+ruleIssueNote(key)+ruleExplanation(key)+'</div>';
+      '<input type="number" inputmode="numeric" id="rule-'+key+'" data-setting="'+key+'" min="'+min+'" max="'+max+'" step="1" value="'+ruleValue(key)+'" '+(disabled?'disabled':'')+' aria-label="'+escapeHtml(title)+'"'+ruleControlAttributes(key)+'>'+ruleIssueNote(key)+'</div>';
   }
   function effectiveDraftRules(){return E.activeRules(draft);}
   function faceLabel(){return !draft.royal?'Rank matching':draft.faceValues==='tunisian'?'J=9 · Q=8 · K=10':draft.faceValues==='zwicker'?'J=2/12 · Q=3/13 · K=4/14':draft.faceValues==='extended'?'J=12 · Q=13 · K=14':draft.faceValues==='italian'?'J=8 · Q=9 · K=10':'J=11 · Q=12 · K=13';}
@@ -3227,7 +3232,7 @@
       '<input id="hand-size-output" class="hand-size-number" type="number" inputmode="numeric" data-setting="handSizeText" min="1" max="'+Math.max(1,maximum)+'" step="1" value="'+(maximum?n:'')+'" '+(disabled?'disabled':'')+' aria-label="Type cards per hand"'+ruleControlAttributes('handSize')+'>'+
       '<div class="hand-slider-control"><input id="rule-handSize" type="range" data-setting="handSize" min="1" max="'+Math.max(1,maximum)+'" step="1" value="'+n+'" '+(disabled?'disabled':'')+' aria-label="Cards per hand"'+ruleControlAttributes('handSize')+'>'+
       '<div class="hand-size-ticks" aria-hidden="true">'+ticks+'</div><div class="hand-size-bounds"><span>1</span><span>'+maximum+'</span></div></div>'+
-      ruleIssueNote('handSize')+ruleExplanation('handSize')+'</div>';
+      ruleIssueNote('handSize')+'</div>';
   }
   const rankOrder=Array.from({length:13},(_,i)=>i+1),suitOrder=['S','H','C','D'];
   const suitGlyph={S:'♠',H:'♥',C:'♣',D:'♦'};
@@ -3280,7 +3285,7 @@
     const counts=cards.map(card=>deckEditorCounts[card.id]||0),[total,copies]=deckCountSummary(counts);
     const uniform=counts.every(n=>n===counts[0])?counts[0]:null;
     return '<div class="dialog-head deck-customizer-head"><div><button type="button" class="new-game-back" data-action="deck-editor-back">‹ Back</button><h2 id="deck-customizer-title">Customize deck</h2></div>'+(newGameStage?'':'<button type="button" data-action="deck-editor-back" class="icon-close" aria-label="Close deck customization">×</button>')+'</div>'+
-      '<div class="dialog-content deck-customizer-content"><div class="deck-customizer-toolbar"><div class="deck-bulk-options" role="group" aria-label="Set all card quantities"><span>All cards</span>'+[0,1,2].map(n=>'<button type="button" class="deck-bulk-button" data-action="deck-count-all" data-value="'+n+'" aria-label="Set all cards to '+n+' '+(n===1?'copy':'copies')+'" aria-pressed="'+(uniform===n)+'">'+n+'×</button>').join('')+'</div><p>Tap: 0× → 1× → 2×</p></div>'+
+      '<div class="dialog-content deck-customizer-content"><div class="deck-customizer-toolbar"><div class="deck-bulk-options" role="group" aria-label="Set all card quantities"><span>All cards</span>'+[0,1,2].map(n=>'<button type="button" class="deck-bulk-button" data-action="deck-count-all" data-value="'+n+'" aria-label="Set all cards to '+n+' '+(n===1?'copy':'copies')+'" aria-pressed="'+(uniform===n)+'">'+n+'×</button>').join('')+'</div></div>'+
       '<div class="deck-count-grid card-cell-grid" role="group" aria-label="Copies of each card">'+cardCellGrid(cards,deckCountCell)+'</div></div>'+
       '<div class="deck-customizer-footer"><p role="status" aria-live="polite"><b>'+total+'</b><span>'+copies+'</span></p></div>';
   }
@@ -3308,7 +3313,7 @@
       '<div class="card-value-equation"><div><label for="value-card-picker">Card</label><button type="button" id="value-card-picker" class="value-picker-button" data-action="toggle-value-picker" aria-label="Choose card. Current card: '+escapeHtml(card?E.cardName(card):'none')+'" aria-expanded="'+valuePickerOpen+'"'+(valuePickerOpen?' aria-controls="value-card-options"':'')+' '+(disabled?'disabled':'')+'>'+(card?escapeHtml(E.cardName(card)):'—')+' <span aria-hidden="true">▾</span></button></div><span class="equation-symbol">=</span>'+
       '<div><label for="value-primary">Primary</label>'+ruleSelectControl('<select id="value-primary" data-setting="primaryValue" aria-label="Primary card value" '+(disabled?'disabled':'')+'>'+option('rank','Rank only',first)+numbers.map(n=>option(n,String(n),first)).join('')+'</select>',first==='rank'?'Rank only':first)+'</div><span class="equation-symbol">,</span>'+
       '<div><label for="value-secondary">Secondary</label>'+ruleSelectControl('<select id="value-secondary" data-setting="secondaryValue" aria-label="Secondary card value" '+(disabled||first==='rank'?'disabled':'')+'>'+option('none','None',second)+numbers.map(n=>option(n,String(n),second,n===first)).join('')+'</select>',second==='none'?'None':second)+'</div></div>'+
-      ruleIssueNote('cardValueOverrides')+ruleExplanation('customValues')+renderValuePicker(card)+'</div>';
+      ruleIssueNote('cardValueOverrides')+renderValuePicker(card)+'</div>';
   }
   function renderPointEditor(){
     if(!draft.customizeCardPoints)return '';
@@ -3458,9 +3463,12 @@
   }
   function renderDifficulty(){
     const levels=E.DIFFICULTY_INFO;
-    return '<div class="difficulty-heading"><h3>DIFFICULTY</h3><button type="button" class="var-info" data-action="difficulty-info" aria-label="Explain all bot difficulty levels" aria-expanded="'+difficultyInfoOpen+'"'+(difficultyInfoOpen?' aria-controls="difficulty-explanations"':'')+'>ⓘ</button></div>'+
-      '<div class="pill-row diff-row">'+levels.map(([key,title])=>'<button type="button" class="pill-choice '+(draft.difficulty===key?'selected':'')+'" data-action="setup-difficulty" data-value="'+key+'" aria-pressed="'+(draft.difficulty===key)+'">'+title+'</button>').join('')+'</div>'+
-      (difficultyInfoOpen?'<div class="difficulty-explanations" id="difficulty-explanations">'+levels.map(([key,title,desc])=>'<div class="'+(key===draft.difficulty?'current':'')+'"><b>'+title+'</b><p>'+escapeHtml(desc)+'</p></div>').join('')+'<p class="difficulty-footnote">Bot uses its hand and public information, not the actual hidden human hand or future stock order. '+(E.captureFamilyEnabled?.(draft)?'For this family, Hard and Expert currently use tactical move scoring. Multi-turn search is available in the ordinary capture and building families.':'Search may stop early to keep the app responsive.')+'</p></div>':'');
+    return '<div class="difficulty-heading"><h3>DIFFICULTY</h3><button type="button" class="var-info" data-action="difficulty-info" aria-label="Explain all bot difficulty levels" aria-haspopup="dialog" aria-expanded="false">ⓘ</button></div>'+
+      '<div class="pill-row diff-row">'+levels.map(([key,title])=>'<button type="button" class="pill-choice '+(draft.difficulty===key?'selected':'')+'" data-action="setup-difficulty" data-value="'+key+'" aria-pressed="'+(draft.difficulty===key)+'">'+title+'</button>').join('')+'</div>';
+  }
+  function difficultyExplanation(){
+    const levels=E.DIFFICULTY_INFO;
+    return '<div class="difficulty-explanations" id="difficulty-explanations">'+levels.map(([key,title,desc])=>'<div class="'+(key===draft.difficulty?'current':'')+'"><b>'+title+'</b><p>'+escapeHtml(desc)+'</p></div>').join('')+'<p class="difficulty-footnote">Bot uses its hand and public information, not the actual hidden human hand or future stock order. '+(E.captureFamilyEnabled?.(draft)?'For this family, Hard and Expert currently use tactical move scoring. Multi-turn search is available in the ordinary capture and building families.':'Search may stop early to keep the app responsive.')+'</p></div>';
   }
   function activeRulesTab(){return RULE_TABS.some(([key])=>key===rulesSection)?rulesSection:'players';}
   function renderRuleTabs(){
@@ -4042,9 +4050,12 @@
     const accessible=key==='players'?'Players: '+draft.playerCount+(difficulty?', '+difficulty+' difficulty':''):key==='deck'?'Deck: '+summary:'';
     return prefix+(accessible?' aria-label="'+escapeHtml(accessible)+'"':'')+'><b>'+escapeHtml(label)+'</b>'+(summary?'<span class="customize-category-summary">'+escapeHtml(summary)+'</span>':'')+chevron+'</button>';
   }
+  function resetAction(scope,disabled=false){
+    return '<button type="button" class="new-game-reset" data-action="reset-defaults" data-value="'+scope+'"'+(disabled?' disabled':'')+'><span aria-hidden="true">↺</span> Reset to default</button>';
+  }
   function renderCustomizeHub(){
-    return '<div class="new-game-menu customize-category-list">'+NEW_GAME_CATEGORIES.map(([key,label])=>customizeHubRow(key,label)).join('')+'</div>'+
-      '<div class="new-game-utilities"><button type="button" class="rules-reset new-game-reset" data-action="reset-defaults" data-value="all">Reset to default</button><button type="button" class="rules-reset new-game-lab" data-action="new-game-lab">Rules Lab</button></div>';
+    return '<div class="new-game-menu customize-category-list">'+NEW_GAME_CATEGORIES.map(([key,label])=>customizeHubRow(key,label)).join('')+
+      '<button type="button" class="new-game-menu-row customize-category-row" data-action="new-game-lab"><b>Rules Lab</b><span aria-hidden="true" class="new-game-chevron">›</span></button></div>'+resetAction('all');
   }
   function renderNewGameMenu(){
     const stage=newGameStage,choice=stage==='choice',category=stage==='category';
@@ -4063,13 +4074,13 @@
       content=renderAllRules();
     }
     if(!choice&&stage!=='customize'&&!(category&&rulesSection==='lab')){
-      const reset='<button type="button" class="rules-reset new-game-reset" data-action="reset-defaults" data-value="'+(stage==='preset'?'preset':rulesSection)+'" '+(category&&draft.presetBlocker?'disabled':'')+'>Reset to default</button>';
-      content=reset+content;
+      content=resetAction(stage==='preset'?'preset':rulesSection,category&&draft.presetBlocker)+content;
     }
     return '<div class="dialog-head rules-header"><div>'+back+'<h2 id="setup-dialog-title" tabindex="-1">'+escapeHtml(title)+'</h2></div></div>'+
       '<div class="dialog-content variations-content unified-setup rules-content new-game-content'+(stage==='customize'?' customize-hub':choice?' new-game-choice':'')+'" data-setup-frame="fixed">'+content+'</div>'+(choice?'':rulesFooter(stage==='customize'));
   }
   function renderSettings(){
+    ruleHelpOptions.clear();
     if(!draft)draft=E.normalizeRules(game.rules);
     if(deckEditorCounts)return renderDeckCustomizer();
     refreshRulesValidation();
@@ -4473,7 +4484,7 @@
     newGameStage=stage;
     deckEditorCounts=null;dealFailure='';
     closePresetPicker();presetFilters=[];openingEditorId=null;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};
-    variationsScrollTop = 0; detailSetting = ''; settingsOrigin = origin; rulesSection=''; rulesIssuesOpen=false; labResult=null; difficultyInfoOpen=false; valueCardKey='S1';pointCardKey='S1';valuePickerOpen=false;pointPickerOpen=false;deckChecklistScroll=0;
+    variationsScrollTop = 0; settingsOrigin = origin; rulesSection=''; rulesIssuesOpen=false; labResult=null; valueCardKey='S1';pointCardKey='S1';valuePickerOpen=false;pointPickerOpen=false;deckChecklistScroll=0;
     savedVariantSource=null;clearVariantEditor();
     const difficulty = game.rules.difficulty || 'thoughtful';
     // The persisted match is the last game actually started. Browsing or
@@ -4508,7 +4519,7 @@
   }
   function navigateNewGame(stage,key=''){
     if(modal!=='settings'||!newGameStage)return;
-    closePresetPicker();detailSetting='';rulesIssuesOpen=false;openingDealPopupId=null;valuePickerOpen=false;pointPickerOpen=false;
+    closePresetPicker();rulesIssuesOpen=false;openingDealPopupId=null;valuePickerOpen=false;pointPickerOpen=false;
     if(stage==='category')rulesSection=key;
     newGameStage=stage;render('overlay');
     const area=app.querySelector('.variations-content');if(area)area.scrollTop=0;
@@ -4571,7 +4582,7 @@
       draft=E.normalizeRules(draft);markCustomDraft();
     }
     openingEditorId=null;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};
-    deckEditorCounts=null;rulesIssuesOpen=false;labResult=null;dealFailure='';detailSetting='';valuePickerOpen=false;pointPickerOpen=false;
+    deckEditorCounts=null;rulesIssuesOpen=false;labResult=null;dealFailure='';valuePickerOpen=false;pointPickerOpen=false;
     valueCardKey='S1';pointCardKey='S1';matchLengthChoices={deals:draft.matchDeals||1,rounds:draft.dealsPerPlayer||1};nonBiddingDeal=draft.dealMode==='bid'?'batch':draft.dealMode;
     render('overlay');
   }
@@ -4878,7 +4889,7 @@
     const area=app.querySelector('.variations-content'),tabbed=app.querySelector('.rules-tabbed');
     const oldTop=area?.scrollTop||0,anchor=area&&tabbed?oldTop+tabbed.getBoundingClientRect().top-area.getBoundingClientRect().top:0;
     if(area)rulesTabScroll.set(previous,Math.max(0,oldTop-anchor));
-    rulesSection=key;detailSetting='';
+    rulesSection=key;
     if(review)rulesIssuesOpen=false;
     render('overlay');
     const nextArea=app.querySelector('.variations-content');
@@ -4891,7 +4902,7 @@
   function jumpToRule(area,field,step=''){
     if(area==='preset'){
       if(newGameStage)navigateNewGame('preset');
-      else {rulesIssuesOpen=false;detailSetting='';render('overlay');}
+      else {rulesIssuesOpen=false;render('overlay');}
     }else{
       if(step)openingEditorId=step;
       selectRulesTab(area,true);
@@ -4996,10 +5007,6 @@
       for(const tick of app.querySelectorAll('[data-player-tick]'))tick.classList.toggle('active',Number(tick.dataset.playerTick)===n);
       const control=app.querySelector('#rule-teamMode')?.closest('.rules-select-control');
       if(control)control.outerHTML=teamDropdownControl(preview);
-      if(detailSetting==='teamMode'){
-        const help=app.querySelector('.team-mode-setting .rule-option-help');
-        if(help)help.outerHTML=ruleExplanation('teamMode',playerTeamOptions(n),preview);
-      }
       const diagram=app.querySelector('#player-seating-preview');if(diagram)diagram.innerHTML=seatingDiagram(preview);
       const summary=app.querySelector('#rules-area-players .rules-page-heading small');if(summary)summary.textContent=playerSetupSummary(preview);
       const eyebrow=app.querySelector('.rules-header .rules-eyebrow');if(eyebrow)eyebrow.textContent=playerHeader(preview);
@@ -5046,12 +5053,16 @@
   let themedChoicePanel=null;
   function closeThemedChoice(refocus=true){
     if(!themedChoicePanel)return false;
-    const {overlay,trigger,restoreInert,onCancel,isConfirmation,inline}=themedChoicePanel;themedChoicePanel=null;
+    const {overlay,trigger,restoreInert,onCancel,isConfirmation,fade}=themedChoicePanel;themedChoicePanel=null;
     const wasOpen=overlay.isConnected;
     let snapshot=null;
-    if(wasOpen&&!inline&&app.ownerDocument){cancelWindowTransition('choice');snapshot=windowSnapshot(overlay);}
+    if(wasOpen&&app.ownerDocument){
+      if(fade)snapshot=windowSnapshot(overlay);
+      cancelWindowTransition('choice');
+      if(!fade)snapshot=windowSnapshot(overlay);
+    }
     overlay.remove();restoreInert?.();
-    if(snapshot)revealWindowPopup('choice',snapshot,null);
+    if(snapshot){if(fade)fadeChoice(null,snapshot);else revealWindowPopup('choice',snapshot,null);}
     if(!isConfirmation){trigger?.setAttribute('aria-expanded','false');trigger?.removeAttribute('aria-controls');}
     if(refocus&&isConfirmation)onCancel?.();
     if(refocus&&trigger?.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});
@@ -5105,7 +5116,7 @@
       const visibleBottom=()=>Math.min(scroller?.getBoundingClientRect().bottom??doc.defaultView.innerHeight,doc.defaultView.innerHeight);
       if(visibleBottom()-anchor.getBoundingClientRect().bottom<110)anchor.scrollIntoView({block:'center'});
       list.style.maxHeight=Math.max(48,Math.min(264,visibleBottom()-anchor.getBoundingClientRect().bottom-6))+'px';
-      anchor.append(list);themedChoicePanel={overlay:list,trigger,inline:true};
+      anchor.append(list);themedChoicePanel={overlay:list,trigger,inline:true,fade:true};
       list.addEventListener('keydown',event=>{
         if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeThemedChoice();return;}
         if(event.key==='Tab'){closeThemedChoice();return;}
@@ -5118,11 +5129,38 @@
         }
       });
     }else{
-      sheet.append(list);overlay.append(sheet);panel.append(overlay);themedChoicePanel={overlay,trigger};
+      sheet.append(list);overlay.append(sheet);panel.append(overlay);themedChoicePanel={overlay,trigger,fade:true};
     }
     trigger.setAttribute('aria-expanded','true');trigger.setAttribute('aria-controls',list.id);
     const first=list.querySelector('[aria-selected="true"]:not(:disabled)')||enabled()[0]||close;first.focus({preventScroll:true});first.scrollIntoView({block:'nearest'});
-    if(!inline&&app.ownerDocument)revealWindowPopup('choice',null,overlay);
+    if(app.ownerDocument)fadeChoice(inline?list:overlay);
+  }
+  function showRuleHelp(trigger){
+    closeThemedChoice(false);
+    const panel=trigger.closest('.dialog'),doc=trigger.ownerDocument;
+    if(!panel)return;
+    cancelWindowTransition('main');cancelWindowTransition('deal');
+    const difficulty=trigger.dataset.action==='difficulty-info';
+    const overlay=doc.createElement('div');
+    overlay.className='themed-choice-shade rules-help-shade';
+    overlay.innerHTML='<section class="themed-choice-sheet rules-help-sheet" id="rules-help-popup" role="dialog" aria-modal="true" aria-labelledby="rules-help-title">'+
+      '<div class="themed-choice-heading"><b id="rules-help-title">'+escapeHtml(difficulty?'Difficulty':trigger.dataset.title)+'</b><button type="button" class="themed-choice-close" aria-label="Close help">×</button></div>'+
+      '<div class="rules-help-content" tabindex="0">'+(difficulty?difficultyExplanation():ruleExplanation(trigger.dataset.key))+'</div></section>';
+    const siblings=[...panel.children].map(node=>[node,node.inert]);
+    siblings.forEach(([node])=>{node.inert=true;});
+    panel.append(overlay);
+    themedChoicePanel={overlay,trigger,help:true,fade:true,restoreInert:()=>siblings.forEach(([node,value])=>{node.inert=value;})};
+    trigger.setAttribute('aria-expanded','true');trigger.setAttribute('aria-controls','rules-help-popup');
+    const close=overlay.querySelector('button'),body=overlay.querySelector('.rules-help-content');
+    overlay.addEventListener('click',event=>{
+      event.stopPropagation();
+      if(event.target===overlay||event.target===close)closeThemedChoice();
+    });
+    overlay.addEventListener('keydown',event=>{
+      if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeThemedChoice();}
+      if(event.key==='Tab'){event.preventDefault();event.stopPropagation();(doc.activeElement===close?body:close).focus({preventScroll:true});}
+    });
+    close.focus({preventScroll:true});fadeChoice(overlay);
   }
   function showThemedConfirmation(title,message,confirmLabel,onConfirm){
     closeThemedChoice(false);
@@ -5280,8 +5318,7 @@
       if(event.detail===0)app.querySelector('#rule-teamMode')?.focus({preventScroll:true});
       return;
     }
-    if (action === 'info-setting' && modal === 'settings') { detailSetting=detailSetting===node.dataset.key?'':node.dataset.key; render('overlay'); return; }
-    if(action==='difficulty-info'&&modal==='settings'){difficultyInfoOpen=!difficultyInfoOpen;render('overlay');return;}
+    if(modal==='settings'&&(action==='info-setting'||action==='difficulty-info'))return showRuleHelp(node);
     if(modal==='settings'&&(action==='deck-all'||action==='deck-none'))return updateDeckCards(action==='deck-all'?E.allCards(draft).map(c=>c.id):[]);
     if(modal==='settings'&&action==='toggle-value-picker'){if(draft.customizeCardValues&&E.makeDeck(draft).length){valuePickerOpen=!valuePickerOpen;render('overlay');}return;}
     if(modal==='settings'&&action==='value-card'){if(draft.customizeCardValues&&E.makeDeck(draft).some(c=>E.cardKey(c)===node.dataset.value)){valueCardKey=node.dataset.value;valuePickerOpen=false;render('overlay');}return;}
@@ -5302,7 +5339,7 @@
       if(draftPreset==='custom')customDraft=cloneVariantRules(draft);
       savedVariantSource=null;clearVariantEditor();
       closePresetPicker();openingEditorId=null;visualDealView={id:null,group:null,deck:false,slot:null};
-      draft=rulesForPresetEntry('classic',{difficulty:draft.difficulty});draftPreset='classic';resetPresetId='classic';draft.presetEntryId='classic';rulesIssuesOpen=false;labResult=null;detailSetting='';valuePickerOpen=false;valueCardKey='S1';deckChecklistScroll=0;render('overlay');return;
+      draft=rulesForPresetEntry('classic',{difficulty:draft.difficulty});draftPreset='classic';resetPresetId='classic';draft.presetEntryId='classic';rulesIssuesOpen=false;labResult=null;valuePickerOpen=false;valueCardKey='S1';deckChecklistScroll=0;render('overlay');return;
     }
     if (action === 'run-rules-lab' && modal === 'settings'){
       if(!E.validateRules(effectiveDraftRules()).playable)return;
