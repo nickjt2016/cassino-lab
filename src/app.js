@@ -3285,7 +3285,8 @@
     const counts=cards.map(card=>deckEditorCounts[card.id]||0),[total,copies]=deckCountSummary(counts);
     const uniform=counts.every(n=>n===counts[0])?counts[0]:null;
     return '<div class="dialog-head deck-customizer-head"><div><button type="button" class="new-game-back" data-action="deck-editor-back">‹ Back</button><h2 id="deck-customizer-title">Customize deck</h2></div>'+(newGameStage?'':'<button type="button" data-action="deck-editor-back" class="icon-close" aria-label="Close deck customization">×</button>')+'</div>'+
-      '<div class="dialog-content deck-customizer-content"><div class="deck-customizer-toolbar"><div class="deck-bulk-options" role="group" aria-label="Set all card quantities"><span>All cards</span>'+[0,1,2].map(n=>'<button type="button" class="deck-bulk-button" data-action="deck-count-all" data-value="'+n+'" aria-label="Set all cards to '+n+' '+(n===1?'copy':'copies')+'" aria-pressed="'+(uniform===n)+'">'+n+'×</button>').join('')+'</div></div>'+
+      '<div class="dialog-content deck-customizer-content"><div class="deck-customizer-toolbar"><div class="deck-bulk-options" role="group" aria-label="Set all card quantities"><span>All cards</span>'+[0,1,2].map(n=>'<button type="button" class="deck-bulk-button" data-action="deck-count-all" data-value="'+n+'" aria-label="Set all cards to '+n+' '+(n===1?'copy':'copies')+'" aria-pressed="'+(uniform===n)+'">'+n+'×</button>').join('')+'</div>'+
+      '<button type="button" class="new-game-reset" data-action="deck-reset-preset"><span aria-hidden="true">↺</span> Reset to preset default</button></div>'+
       '<div class="deck-count-grid card-cell-grid" role="group" aria-label="Copies of each card">'+cardCellGrid(cards,deckCountCell)+'</div></div>'+
       '<div class="deck-customizer-footer"><p role="status" aria-live="polite"><b>'+total+'</b><span>'+copies+'</span></p></div>';
   }
@@ -4558,13 +4559,22 @@
     matchLengthChoices={deals:draft.matchDeals||1,rounds:draft.dealsPerPlayer||1};nonBiddingDeal=draft.dealMode==='bid'?'batch':draft.dealMode;
     render('overlay');
   }
+  function presetDefaults(resetPlayers){
+    const saved=savedVariant(resetPresetId),entry=builtinPresetEntry(resetPresetId);
+    const baseEntry=entry?.status==='playable'?entry:builtinPresetEntry('classic');
+    const baseline=saved?copySavedRules(saved):E.rulesFor(baseEntry.baseId,{...baseEntry.overrides,playerCount:resetPlayers?baseEntry.players[0]:draft.playerCount});
+    return {baseline,saved,baseEntry};
+  }
+  function resetDeckToPreset(){
+    if(!deckEditorCounts||!draft||draft.presetBlocker)return;
+    const {baseline}=presetDefaults(false);
+    editDeckCounts(E.deckComposition(baseline));
+  }
   function resetDefaults(category='all'){
     if(!draft)return;
     const all=category==='all'||category==='preset';
     if(!all&&!RULE_TAB_FIELDS[category]||!all&&draft.presetBlocker)return;
-    const saved=savedVariant(resetPresetId),entry=builtinPresetEntry(resetPresetId);
-    const baseEntry=entry?.status==='playable'?entry:builtinPresetEntry('classic');
-    const baseline=saved?copySavedRules(saved):E.rulesFor(baseEntry.baseId,{...baseEntry.overrides,playerCount:all||category==='players'?baseEntry.players[0]:draft.playerCount});
+    const {baseline,saved,baseEntry}=presetDefaults(all||category==='players');
     if(all){
       draft=E.normalizeRules(cloneVariantRules(baseline));draftPreset=saved?saved.id:baseEntry.id;
       if(!saved)draft.presetEntryId=baseEntry.id;
@@ -5285,6 +5295,7 @@
     if(modal==='settings'&&deckEditorCounts){
       if(action==='deck-editor-back'||action==='close')return closeDeckCustomizer();
       if(action==='deck-count')return cycleDeckCard(node.dataset.id);
+      if(action==='deck-reset-preset')return resetDeckToPreset();
       if(action==='deck-count-all')return setAllDeckCards(Number(node.dataset.value));
       return;
     }

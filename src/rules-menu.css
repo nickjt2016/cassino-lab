@@ -1276,14 +1276,15 @@
 .overlay .dialog .customize-hub .new-game-chevron { color: var(--menu-gold-text); }
 .overlay .dialog .customize-hub .new-game-preset-row .new-game-chevron { color: var(--menu-dark-ink); }
 /* Shared, quiet reset action with a full touch target. */
+.overlay .dialog .deck-customizer-toolbar .new-game-reset,
 .overlay .dialog .rules-content .new-game-reset {
   display: flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 44px; width: fit-content; margin: 0 auto 8px; padding: 6px 12px;
   border: 0; background: transparent; color: var(--menu-gold-text); box-shadow: none;
   font: 650 .875rem/1.35 system-ui,sans-serif;
 }
-.overlay .dialog .rules-content .new-game-reset span { font-size: 1.2rem; }
-.overlay .dialog .rules-content .new-game-reset:hover:not(:disabled) { text-decoration: underline; }
+.overlay .dialog .new-game-reset span { font-size: 1.2rem; }
+.overlay .dialog .new-game-reset:hover:not(:disabled) { text-decoration: underline; }
 .overlay .dialog .rules-content.customize-hub { display: flex; flex-direction: column; }
 .overlay .dialog .customize-hub .customize-category-list { flex: none; }
 .overlay .dialog .rules-content.customize-hub .new-game-reset { flex: none; margin: auto auto 0; }
