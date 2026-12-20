@@ -3278,7 +3278,7 @@
   }
   function deckCountCell(card,wide=false){
     const count=deckEditorCounts[card.id]||0,label=E.cardName(card);
-    return '<button type="button" class="deck-count-cell '+cardCellClasses(card,wide)+(count===0?' is-excluded':'')+'" data-action="deck-count" data-id="'+card.id+'" data-count="'+count+'" aria-label="'+escapeHtml(label)+': '+count+' '+(count===1?'copy':'copies')+'. Tap for '+((count+1)%3)+'" aria-pressed="'+(count>0)+'">'+cardCellContent(card)+'<span class="quantity-dots" aria-hidden="true"><i></i><i></i></span></button>';
+    return '<button type="button" class="deck-count-cell '+cardCellClasses(card,wide)+(count===0?' is-excluded':'')+'" data-action="deck-count" data-id="'+card.id+'" data-count="'+count+'" aria-label="'+escapeHtml(label)+': '+count+' '+(count===1?'copy':'copies')+'. Tap for '+((count+1)%3)+'" aria-pressed="'+(count>0)+'">'+cardCellContent(card)+'<span class="quantity-dots" aria-hidden="true">'+'<i></i>'.repeat(count)+'</span></button>';
   }
   function renderDeckCustomizer(){
     const cards=E.allCards(draft);
@@ -3757,13 +3757,13 @@
     const tile=(card,wide=false)=>{
       const id=E.cardKey(card),copies=deck.filter(c=>E.cardKey(c)===id),used=copies.filter(c=>assignments.has(c.id)),available=copies.filter(c=>!assignments.has(c.id)||c.id===current);
       const label=E.cardName(card),details=used.map(c=>(assignments.get(c.id).number>stepNumber?'Reserved for step ':'Dealt by step ')+assignments.get(c.id).number).join(', ');
-      if(slot&&!copies.length)return '<span aria-hidden="true" class="'+(wide?'card-cell-wide deck-count-wide':'')+'"></span>';
+      if(!copies.length)return '<span aria-hidden="true" class="'+(wide?'card-cell-wide deck-count-wide':'')+'"></span>';
       const dots='<span class="quantity-dots" aria-hidden="true">'+copies.map(c=>assignments.has(c.id)?'<i></i>':'<i class="free-copy"></i>').join('')+'</span>';
-      return visualDealButton(step,'assign',slot?cardCellContent(card)+dots:cardCellContent(card,used.length+'/'+copies.length),'data-card="'+id+'" title="'+escapeHtml(details||label)+'" aria-label="'+escapeHtml(label+': '+used.length+' assigned of '+copies.length+(details?' ('+details+')':''))+'"',!slot||!available.length,'deck-count-cell visual-stock-cell '+(slot?'assign-choice '+(used.length===copies.length?'copies-used ':''):'')+cardCellClasses(card,wide)+(!copies.length?' is-excluded':'')+(used.some(c=>assignments.get(c.id).number<=stepNumber)?' is-assigned':used.length?' is-reserved':'')+(copies.some(c=>c.id===current)?' is-current':''));
+      return visualDealButton(step,'assign',cardCellContent(card)+dots,'data-card="'+id+'" title="'+escapeHtml(details||label)+'" aria-label="'+escapeHtml(label+': '+used.length+' assigned of '+copies.length+(details?' ('+details+')':''))+'"',!slot||!available.length,'deck-count-cell visual-stock-cell assign-choice '+(used.length===copies.length?'copies-used ':'')+cardCellClasses(card,wide)+(copies.some(c=>c.id===current)?' is-current':''));
     };
     const assigned=Array.from(assignments.entries()).map(([id,entry])=>{const card=deck.find(c=>c.id===id);return '<span>'+escapeHtml((card?E.cardName(card):id)+(card?.copy===2?' @2':'')+(entry.number>stepNumber?' · reserved for step ':' · dealt by step ')+entry.number)+'</span>';}).join('');
     return '<div class="visual-detail-head">'+visualDealButton(step,'back-deck','‹ Back','aria-label="Back from deck"',false,'visual-deal-nav')+'<b>'+(slot?'Assign card':'Opening deck')+'</b><span>'+Math.max(0,model.left)+' left</span></div>'+
-      '<p class="sequence-help">'+(slot?'● Available　○ Assigned':'Gold = specified cards dealt by this step. Blue = reserved for a later step. Counts show assigned copies / deck copies.')+'</p>'+
+      '<p class="sequence-help">● Available　○ Assigned</p>'+
       (slot?visualDealButton(step,'random','Use a random card','data-slot="'+slot.key+'"',!slot.card,'visual-deal-nav'):'')+
       '<div class="deck-count-grid visual-stock-grid card-cell-grid">'+cardCellGrid(E.allCards(draft),tile)+'</div>'+
       '<div class="visual-assignment-list"><b>Specified cards ('+assignments.size+')</b>'+(assigned||'<span>None</span>')+'</div>';
@@ -5659,8 +5659,10 @@
       if(presetPickerOpen){closePresetPicker();render('overlay');return true;}
       if(valuePickerOpen||pointPickerOpen){valuePickerOpen=false;pointPickerOpen=false;render('overlay');return true;}
       if(variantEditorMode&&(!newGameStage||newGameStage==='preset')){clearVariantEditor();render('overlay');return true;}
+      if(rulesIssuesOpen){rulesIssuesOpen=false;render('overlay');return true;}
       if(newGameStage){backNewGame();return true;}
     }
+    if(modal==='history'||modal==='rules'){modal='menu';render('overlay');return true;}
     if(modal==='soundboard'){closeSoundboard();return true;}
     if(modal==='exit-confirm'){cancelExit();return true;}
     if(modal){closeCurrentModal();return true;}
@@ -5672,31 +5674,51 @@
     if(handled)sound('tap');
     return handled;
   }
-  // Keep exactly one same-document history entry while the player is away
-  // from the main menu. Hardware Back / Android gestures reach that entry
-  // instead of leaving the app; re-arm only if there is more UI to go back.
-  function createBackNavigation(history,isInside,dispatchBack){
+  // Count the screens Back can dismiss, independently of card edits and redraws.
+  function screenDepth(){
+    let depth=Number(screen!=='home')+Number(!!modal);
+    if(modal==='settings'){
+      depth+=Math.max(0,setupPageDepth(mainWindowKey())-1);
+      if(openingDealPopupId)depth+=1+Number(visualDealView.group!=null)+Number(visualDealView.deck);
+      depth+=Number(!!presetFilterOpen)+Number(!!presetPickerOpen)+Number(!!(valuePickerOpen||pointPickerOpen));
+      if(variantEditorMode&&(!newGameStage||newGameStage==='preset'))depth++;
+      if(rulesIssuesOpen)depth++;
+    }
+    if(['soundboard','rules','history'].includes(modal)||modal==='exit-confirm'&&exitReturnModal)depth++;
+    if(themedChoicePanel?.overlay.isConnected)depth++;
+    return depth;
+  }
+  // Create history entries on entry to each screen, while the user's tap is
+  // active. Consecutive device Back presses can then consume existing entries.
+  function createBackNavigation(history,getDepth,dispatchBack){
     const marker='fishingLabBackGuard';
-    let armed=false,clearing=false;
-    const marked=state=>state?.[marker]===true;
-    try{armed=marked(history.state);}catch(_){}
+    const depthOf=state=>state?.[marker]===true?(state.fishingLabDepth||1):0;
+    let clearing=false,dispatching=false,depth=0;
     function sync(){
-      if(clearing)return;
+      if(clearing||dispatching)return;
       try{
-        const state=history.state;
-        if(isInside()){
-          if(!marked(state))history.pushState({...((state&&typeof state==='object')?state:{}),[marker]:true},'');
-          armed=true;
-        }else if(marked(state)){
-          clearing=true;history.back();
-        }else armed=false;
-      }catch(_){armed=false;clearing=false;}
+        const state=history.state,target=Number(getDepth());
+        depth=depthOf(state);
+        if(depth>target){
+          clearing=true;
+          if(depth-target===1)history.back();else history.go(target-depth);
+          return;
+        }
+        while(depth<target){
+          history.pushState({...((state&&typeof state==='object')?state:{}),[marker]:true,fishingLabDepth:depth+1},'');
+          depth++;
+        }
+      }catch(_){clearing=false;}
     }
     function onPopState(event){
-      if(clearing){clearing=false;armed=marked(event.state);sync();return;}
-      if(marked(event.state)){armed=true;sync();return;}
-      const wasArmed=armed;armed=false;
-      if(wasArmed&&isInside())dispatchBack();
+      const previous=depth;
+      depth=depthOf(event.state);
+      const back=!clearing&&depth<previous&&getDepth();
+      clearing=false;
+      if(back){
+        dispatching=true;
+        try{dispatchBack();}finally{dispatching=false;}
+      }
       sync();
     }
     return {sync,onPopState,isClearing:()=>clearing};
@@ -5718,7 +5740,11 @@
     }
     if (ev.key.toLowerCase() === 'u' && !modal && prefs.undo && checkpoint) undo();
   });
-  backNavigation=createBackNavigation(window.history,()=>screen!=='home'||!!modal,performScreenBack);
+  backNavigation=createBackNavigation(window.history,screenDepth,performScreenBack);
+  // Choice sheets can open or close without rendering the underlying page.
+  const syncChoiceHistory=()=>queueMicrotask(()=>backNavigation.sync());
+  document.addEventListener('click',syncChoiceHistory);
+  document.addEventListener('keydown',syncChoiceHistory);
   window.addEventListener('popstate',event=>{backNavigation.onPopState(event);applyPendingUpdate();});
   window.addEventListener('resize',()=>{if(modal==='settings'){rememberVariationsScroll();restoreVariationsScroll();}if(screen==='game'){layoutBuilds(app.querySelector('.table-builds')?.scrollTop||0);layoutHumanHand();}});
   render(); // The main menu is the entry point; the computer does not move until Resume/Start.

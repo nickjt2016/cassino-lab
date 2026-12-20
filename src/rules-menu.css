@@ -997,7 +997,7 @@
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell.is-excluded.red-card{color:var(--cell-excluded-red)!important;}
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell.is-excluded .deck-cell-count{color:var(--cell-excluded-ink);background:transparent;border:1px solid var(--cell-excluded-border);}
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell:is(.selected,.is-current){border-color:var(--menu-gold);background:var(--menu-raised);box-shadow:inset 0 0 0 1px var(--menu-gold);}
-/* Deck composition: the face and two copy indicators share a center line. */
+/* Deck composition: reserve space even for excluded cards. */
 .deck-customizer-content .deck-count-grid .deck-count-cell.card-cell[data-count] {
   flex-direction:column; gap:6px; padding:6px 3px; border-style:solid;
 }
@@ -1011,11 +1011,9 @@
   position:absolute; top:6px; left:9px; font-size:17px;
 }
 .deck-customizer-content .deck-count-grid .card-cell-jester .joker-emblem { width:32px; }
-.quantity-dots { display:flex; gap:5px; color:var(--menu-gold); }
+.quantity-dots { display:flex; min-height:7px; gap:5px; color:var(--menu-gold); }
 .quantity-dots i { box-sizing:border-box; width:7px; height:7px; border-radius:50%; border:1.5px solid currentColor; }
-[data-count="0"] .quantity-dots { color:var(--cell-excluded-ink); }
-[data-count="1"] .quantity-dots i:first-child,
-[data-count="2"] .quantity-dots i { background:currentColor; }
+.deck-customizer-content .quantity-dots i { background:currentColor; }
 /* Keep both copy indicators inside the cell so the grid never shifts. */
 .deck-customizer-content .deck-count-grid .deck-count-cell.card-cell[data-count="2"] {
   background: var(--menu-field);
@@ -1031,8 +1029,8 @@
   border-radius: 3px;
   pointer-events: none;
 }
-:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell:disabled:not(.is-excluded){background:var(--menu-field);color:var(--menu-muted)!important;border-color:var(--cell-excluded-border);}
-:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell:disabled.red-card:not(.is-excluded){color:var(--cell-excluded-red)!important;}
+:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell:disabled:not(.is-excluded,.assign-choice){background:var(--menu-field);color:var(--menu-muted)!important;border-color:var(--cell-excluded-border);}
+:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell:disabled.red-card:not(.is-excluded,.assign-choice){color:var(--cell-excluded-red)!important;}
 .card-cell-grid .card-cell-wide{grid-column:span 2;}
 .deck-customizer-head .new-game-back{border:0;background:transparent;color:#205740;padding:4px 0;min-height:32px;font:650 .9rem/1.3 system-ui,sans-serif;}
 @media(max-width:350px){.card-cell-grid:is(.deck-count-grid,.value-card-grid){gap:4px;}}
@@ -1753,7 +1751,7 @@
 .opening-deal-popup .dialog .visual-deal-counter .visual-deal-btn { color:var(--menu-gold); border:none; }
 .opening-deal-popup .dialog .visual-deal-counter .visual-deal-count { color:var(--menu-white); }
 .overlay .dialog .deck-customizer-content .card-cell-grid .card-cell[data-count="0"] { border:2px dotted var(--cell-excluded-border); }
-.opening-deal-popup .dialog .visual-stock-grid .card-cell.assign-choice { box-shadow:none; border:1px solid var(--menu-gold-border); }
+.opening-deal-popup .dialog .visual-stock-grid .card-cell.assign-choice { opacity:1; box-shadow:none; border:1px solid var(--menu-gold-border); }
 .assign-choice .quantity-dots .free-copy { background:currentColor; }
 .opening-deal-popup .dialog .visual-stock-grid .card-cell.assign-choice.copies-used,
 .opening-deal-popup .dialog .visual-stock-grid .copies-used .quantity-dots {

@@ -34,9 +34,9 @@ test('reload at stale guard restores main menu and a restricted History API does
  const denied=create({get state(){throw Error('Denied');}},()=>true,()=>{});
  assert.doesNotThrow(()=>denied.sync());
 });
-const routeSource=slice('  function navigateScreenBack(){','  // Keep exactly one same-document');
+const routeSource=slice('  function navigateScreenBack(){','  // Count the screens Back');
 function route(initial={}){
- const state={screen:'home',modal:'settings',newGameStage:'category',openingDealPopupId:null,visualDealView:{group:null,deck:false,slot:null},deckEditorCounts:null,presetFilterOpen:false,presetPickerOpen:false,valuePickerOpen:false,pointPickerOpen:false,variantEditorMode:'',choiceOpen:false,...initial};
+ const state={screen:'home',modal:'settings',newGameStage:'category',openingDealPopupId:null,visualDealView:{group:null,deck:false,slot:null},deckEditorCounts:null,presetFilterOpen:false,presetPickerOpen:false,valuePickerOpen:false,pointPickerOpen:false,rulesIssuesOpen:false,variantEditorMode:'',choiceOpen:false,...initial};
  const keys=Object.keys(state),calls=[];
  const api=new Function('state','calls',`let {${keys.join(',')}}=state;
  function render(){calls.push('render');}
@@ -83,6 +83,21 @@ test('Back during play opens the existing exit confirmation and then cancels it'
 });
 test('all render paths sync the guard and browser popstate routes to it',()=>{
  assert.match(app,/syncOpeningDealPopup\(\);\s*backNavigation\?\.sync\(\)/);
- assert.match(app,/createBackNavigation\(window.history,\(\)=>screen!=='home'\|\|!!modal,performScreenBack\)/);
+ assert.match(app,/createBackNavigation\(window.history,screenDepth,performScreenBack\)/);
  assert.match(app,/window.addEventListener\('popstate',event=>\{backNavigation.onPopState\(event\)/);
+});
+
+test('nested history entries survive repeated native Back without a fresh tap',()=>{
+ const h=mockHistory();let depth=0;
+ const nav=create(h.history,()=>depth,()=>{depth--;nav.sync();});h.listen(nav.onPopState);
+ for(depth=1;depth<=6;depth++){nav.sync();nav.sync();}
+ depth=6;
+ for(let i=5;i>=0;i--){h.back();assert.equal(depth,i);assert.equal(h.index,1+i);}
+ assert.equal(h.pushes,6);
+});
+test('game submenus and issue details return to the immediate parent',()=>{
+ for(const modal of ['history','rules']){
+  const h=route({screen:'game',modal});h.back();assert.equal(h.state().modal,'menu');h.back();assert.equal(h.state().modal,'');
+ }
+ const h=route({rulesIssuesOpen:true});h.back();assert.equal(h.state().rulesIssuesOpen,false);assert.equal(h.state().newGameStage,'category');
 });

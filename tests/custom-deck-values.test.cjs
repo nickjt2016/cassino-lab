@@ -114,11 +114,11 @@ test('Reset to preset default restores only the preset card quantities and keeps
  }
 });
 
-test('All deck cells use two dots with accessible counts for each state',()=>{
+test('Deck cells use one solid dot per included copy with accessible counts for each state',()=>{
  const h=harness();h.open('newgame');h.openDeck();
  for(const n of [0,1,2]){
   h.setAll(n);const html=h.html();
-  assert.equal((html.match(/class="quantity-dots" aria-hidden="true"><i><\/i><i><\/i>/g)||[]).length,58);
+  assert.equal(html.split('<span class="quantity-dots" aria-hidden="true">'+'<i></i>'.repeat(n)+'</span>').length-1,58);
   assert.equal((html.match(new RegExp('data-count="'+n+'" aria-label="[^"]+: '+n+' '+(n===1?'copy':'copies'),'g'))||[]).length,58);
   assert.doesNotMatch(html,/class="deck-cell-count"/);
  }

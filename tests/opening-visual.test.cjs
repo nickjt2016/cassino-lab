@@ -39,6 +39,11 @@ test('Visual seat and table counters, flipping, and assignment drive the actual 
   act('pick',{slot:'table:0'});assert.match(h.popup(),/visual-stock-grid/);
   act('assign',{card:'S1'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').card,'S1');
   act('flip',{slot:'table:0'});act('back');act('deck');assert.match(h.popup(),/dealt by step 1/i);
+  const deckView=h.popup();
+  assert.doesNotMatch(deckView,/deck-cell-count|Counts show assigned/);
+  assert.match(deckView,/● Available　○ Assigned/);
+  assert.equal((deckView.match(/class="free-copy"/g)||[]).length,51);
+  assert.equal((deckView.match(/<i><\/i>/g)||[]).length,1);
   act('back-deck');act('close');assert.equal(h.popup(),'');assert.doesNotMatch(h.html(),/class="visual-deal-map"\b|class="visual-deal-map" /);h.refill('when','turn');
   const state=E.makeState(h.rules(),1,[],1,()=>.5);
   assert.equal(state.table[0].card.id,'S1');
