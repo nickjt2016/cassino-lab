@@ -3641,10 +3641,11 @@
   const dealGrip='<g class="deal-grip"'+gripStyle+'>'+
     '<path d="M13 30Q10.5 28.5 9.8 24.5L6.6 17Q5.3 13.3 8.5 12.8Q10.6 12.5 12 15.4L15 21.4Q18 23.3 18.6 26L18.5 29.5" stroke="none"/>'+
     '<path d="M13 30Q10.5 28.5 9.8 24.5L6.6 17Q5.3 13.3 8.5 12.8Q10.6 12.5 12 15.4L15 21.4Q18 23.3 18.6 26" fill="none"/></g>';
-  const dealQuiet='<g class="deal-quiet" transform="translate(0 4)" stroke="white" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round">'+
-    '<path d="M-3.6 10.4A11 11 0 1 1 8.8 6.6"/>'+
-    '<g fill="white" stroke="none"><circle cx="-4" cy="-2.5" r="1.25"/><circle cx="4" cy="-2.5" r="1.25"/>'+
-    '<path d="M-2.4 15Q-2 12-2.1 9Q-2.1 8-1.25 7.4L-1 .1Q-1-1.2 0-1.2T1 .1L1.25 6.4L3.5 5.7Q5 5.3 5 7L5.3 10Q5.4 11.5 2 15Z"/></g></g>';
+  const dealQuiet=color=>'<g class="deal-quiet" transform="translate(0 5)" stroke="white" fill="none" stroke-linecap="round">'+
+    '<path stroke-width="1.55" d="M-5 10.36A11.5 11.5 0 1 1 7.15 9"/>'+
+    '<g fill="white" stroke="none"><ellipse cx="-3.7" cy="-3" rx="1.3" ry="1.65"/><ellipse cx="3.7" cy="-3" rx="1.3" ry="1.65"/>'+
+    '</g><g transform="translate(0 -.9) scale(1.14)"><path fill="white" stroke="none" d="M-2.9 11.65L-.94 1.05C-.65-.6 1.8-.23 1.5 1.5L.75 5.6Q2.1 5.7 3.1 6.6C4.25 4.7 6.25 6.55 5.2 8.1L3.3 11.1Q3 13.4 1 13.4H-1.65Q-3.2 13.4-2.9 11.65Z"/>'+
+    '<path stroke="'+color+'" stroke-width=".72" d="M.65 7.35Q2.8 7.6 2.8 9M.1 9.35C3.4 9.45 2.3 12.65 .4 12.4C-1.2 12.25-.6 10.7 .4 11"/></g></g>';
   function dealCardArt(slot,color,card){
     const suit=card&&(suitGlyph[card.jokerSuit||card.suit]||'');
     const rank=card?(card.suit==='X'?'★':rankLabel(card.rank)):'?';
@@ -3653,7 +3654,7 @@
     const corner='<text x="-10" y="-11" font-size="'+(rank==='10'?11:14)+'">'+rank+'</text><text x="-10" y="1" font-size="13">'+(suit||'')+'</text>';
     const tag='<g class="deal-assignment" fill="white"><text x="-15" y="-12" text-anchor="start" font-size="13">'+rank+suit+'</text></g>';
     const marks=face?corner+(held?'':'<g transform="rotate(180)">'+corner+'</g>'):
-      card?tag+dealQuiet:'<g transform="scale(1.1)">'+dealFish+'</g>';
+      card?tag+dealQuiet(color):'<g transform="scale(1.1)">'+dealFish+'</g>';
     return '<g color="white" fill="'+ink+'">'+(held?dealFingers:'')+
       '<rect x="-18" y="-25" width="36" height="50" rx="3" fill="'+(face?'#fff9ed':color)+'" stroke="#14382c" stroke-width="2"/><rect x="-18" y="-25" width="36" height="50" rx="3" fill="none" stroke="white" stroke-width=".8"/>'+marks+(held?dealGrip:'')+'</g>';
   }
