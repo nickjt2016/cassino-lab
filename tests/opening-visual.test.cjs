@@ -289,9 +289,13 @@ test('Player placement cycles independently of assignment and survives count edi
   assert.ok(h.preview().warnings.some(t=>t.includes('preview-only')));
   act('count',{group:'0',delta:'1'});assert.equal(get().onTable,true);
   assert.match(h.popup(),/<small>Blind<\/small>/);assert.equal(grips(),4);
-  assert.match(h.popup(),/>♦<\/text>/);
+  assert.match(h.popup(),/class="deal-assignment".*?>7♦<\/text>/);
+  assert.equal((h.popup().match(/class="deal-assignment"/g)||[]).length,1);
   act('flip',{slot});assert.equal(get().up,false);assert.ok(!get().onTable);assert.equal(get().card,'D7');
   assert.equal(grips(),5);
+  assert.equal((h.popup().match(/class="deal-fingers"/g)||[]).length,5);
+  assert.doesNotMatch(h.popup(),/class="deal-assignment"/);
+  assert.match(h.popup(),/>♦<\/text>/);
   act('back');assert.equal(grips(),9);act('select',{group:'table'});
   for(const up of [false,true]){
     act('flip',{slot:'table:0'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').up,up);
@@ -302,7 +306,12 @@ test('Fish stay centered with identical artwork in the detail view and crowded f
   const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
   act('open');
   for(let i=0;i<4;i++)act('count',{group:'0',delta:'1'});
+  assert.equal((h.popup().match(/class="deal-grip"/g)||[]).length,12);
+  assert.doesNotMatch(h.popup(),/rx="3" fill="#346da8"/);
+  act('select',{group:'0'});
+  for(let i=0;i<8;i++)for(let j=0;j<2;j++)act('flip',{slot:'0:'+i});
+  act('back');
   const art=/<g transform="scale\(1.1\)"><path fill="currentColor"/g;
-  assert.equal((h.popup().match(art)||[]).length,12);
+  assert.equal((h.popup().match(art)||[]).length,8);
   act('select',{group:'0'});assert.equal((h.popup().match(art)||[]).length,8);
 });
