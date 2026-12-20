@@ -8,7 +8,7 @@ function setupUI(){
   const state=section('  function openSettings(',"  app.addEventListener('change'");
   return new Function('E',`let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;
     let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},rememberVariationsScroll=()=>{},escapeHtml=String,isRed=c=>c.suit==='H'||c.suit==='D'||c.jokerColor==='red';
-    ${markup}${state}
+    ${section('  function jokerEmblem()', '  function renderCard(')}${markup}${state}
     return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,effective:effectiveDraftRules,rules:()=>draft,
       point:updateCardPoints,pointCard:key=>pointCardKey=key,openDeck:openDeckCustomizer,closeDeck:closeDeckCustomizer,cycleCard:cycleDeckCard,cycleAll:cycleAllDeckCards,openPickers:()=>{pointPickerOpen=true;valuePickerOpen=true;},info:key=>detailSetting=key};`)(E);
 }
@@ -152,4 +152,18 @@ test('All new opponents are named Bot 1 through Bot 5',()=>{
   const match=E.newMatch(E.rulesFor('classic',{playerCount:n,remainderMode:'uneven'}));
   assert.deepEqual(match.players.map(p=>p.name),['You',...Array.from({length:n-1},(_,i)=>'Bot '+(i+1))]);
  }
+});
+
+test('Unspecific jokers use the original star and jester hat in shared selection cells',()=>{
+ const h=setupUI();h.open('newgame');h.openDeck();
+ const html=h.html(),cell=id=>html.match(new RegExp('<button[^>]*data-id="'+id+'"[^>]*>[\\s\\S]*?<\\/button>'))[0];
+ for(const id of ['X1','X2']){
+  const markup=cell(id);
+  assert.match(markup,/class="deck-cell-face">★<\/span>/);
+  assert.match(markup,/class="card-cell-jester"[^>]*><svg class="joker-emblem"/);
+  assert.match(markup,/aria-label="(?:Black|Red) Joker/);
+  assert.doesNotMatch(markup,/class="deck-cell-face">(?:Black|Red) Joker/);
+ }
+ assert.match(cell('X2'),/red-card/);
+ assert.match(cell('X3'),/class="deck-cell-face">★♠<\/span>/);
 });

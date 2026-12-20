@@ -90,7 +90,7 @@ test('Forest and Gold is shared across menus and choice sheets; card art and err
  assert.match(css,/\.overlay \.dialog \.customize-hub \.new-game-preset-row \{\s*background: var\(--menu-gold\);/);
  assert.match(css,/\.overlay \.themed-choice-sheet \{ background: var\(--menu-forest\); color: var\(--menu-white\);/);
  assert.match(css,/\.overlay \.dialog \.menu-row\.danger-row \{ background: var\(--menu-error-panel\)/);
- assert.match(css,/\.card-cell-grid \.card-cell \{[\s\S]*?background:#fffdf7;color:#272a23/);
+ assert.match(css,/\.card-cell-grid \.card-cell \{[\s\S]*?background:var\(--menu-field\);color:var\(--menu-white\)/);
 });
 
 test('Forest and Gold text pairs meet 4.5:1 contrast, including expanded difficulty headings',()=>{
@@ -116,4 +116,15 @@ test('Structural menu sections share one borderless surface and preserve actual 
  assert.match(flat,/\.visual-deal-map,\.visual-deal-toolbar\) \{\s*background: transparent;\s*border: 0;/);
  assert.match(flat,/\.cpu-playtest-options,\.soundboard-category,\.soundboard-status,\.soundboard-summary,\.rules-points\) \{\s*background: transparent;\s*border: 0;/);
  assert.match(flat,/\.sequence-add > summary \{\s*border: 1px solid var\(--menu-gold-border\)/);
+});
+
+test('Green selector cells preserve legible ink and distinct copy counts',()=>{
+ const token=name=>[...css.matchAll(new RegExp('--'+name+': *(#[0-9a-f]{6});','gi'))].at(-1)[1];
+ const luminance=hex=>hex.slice(1).match(/../g).map(n=>parseInt(n,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);
+ for(const [fg,bg] of [['menu-white','menu-field'],['cell-red-ink','menu-field'],['cell-red-ink','menu-raised'],['cell-excluded-ink','menu-forest'],['cell-excluded-red','menu-forest'],['menu-white','cell-count-background'],['menu-dark-ink','menu-gold']]){
+  const [b,a]=[luminance(token(fg)),luminance(token(bg))].sort((x,y)=>x-y);
+  assert.ok((a+.05)/(b+.05)>=4.5,fg+' on '+bg);
+ }
+ assert.match(css,/\.card-cell\.is-excluded\{background:var\(--menu-forest\);border-color:var\(--cell-excluded-border\)/);
+ assert.match(css,/\.card-cell\[data-count="2"\] \.deck-cell-count\{background:var\(--menu-gold\);color:var\(--menu-dark-ink\)/);
 });

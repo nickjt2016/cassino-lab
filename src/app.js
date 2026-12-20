@@ -14,7 +14,7 @@
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.8';
+  const APP_VERSION = '0.13.9';
   let availableUpdate = null;
   let updateReloading = false;
   let checkingForUpdate = false;
@@ -3148,8 +3148,9 @@
     return 'card-cell'+(isRed(card)?' red-card':'')+(card.suit==='X'?' card-cell-joker':'')+(wide?' card-cell-wide deck-count-wide':'');
   }
   function cardCellContent(card,badge=''){
-    const face=card.suit==='X'?(suitGlyph[card.jokerSuit]?'★'+suitGlyph[card.jokerSuit]:E.cardName(card)):rankLabel(card.rank)+suitGlyph[card.suit];
-    return '<span class="deck-cell-face">'+escapeHtml(face)+'</span>'+(badge!==''?'<span class="deck-cell-count" aria-hidden="true">'+escapeHtml(badge)+'</span>':'');
+    const plainJoker=card.suit==='X'&&!suitGlyph[card.jokerSuit];
+    const face=card.suit==='X'?'★'+(suitGlyph[card.jokerSuit]||''):rankLabel(card.rank)+suitGlyph[card.suit];
+    return '<span class="deck-cell-face">'+escapeHtml(face)+'</span>'+(plainJoker?'<span class="card-cell-jester" aria-hidden="true">'+jokerEmblem()+'</span>':'')+(badge!==''?'<span class="deck-cell-count" aria-hidden="true">'+escapeHtml(badge)+'</span>':'');
   }
   function cardCellGrid(cards,cell){
     const byId=Object.fromEntries(cards.map(card=>[E.cardKey(card),card]));

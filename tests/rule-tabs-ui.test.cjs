@@ -10,7 +10,7 @@ function harness(){
     let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;
     let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';
     const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-    ${markup}${state}
+    ${section('  function jokerEmblem()', '  function renderCard(')}${markup}${state}
     return {open:openSettings,choose:selectVariation,set:updateDraftSetting,tab:selectRulesTab,html:renderSettings,popup:renderOpeningDealPopup,steps:openingSteps,act:(action,data)=>openingEditorAction("opening-visual-"+action,{dataset:data}),
       rules:()=>JSON.parse(JSON.stringify(draft)),effective:effectiveDraftRules,input:settingControlValue,issues:()=>{rulesIssuesOpen=true;}};
   `)(E);

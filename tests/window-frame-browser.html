@@ -81,7 +81,18 @@ async function run(){
        results.push('Difficulty labels and help text meet 4.5:1 contrast');
        click('[data-action="difficulty-info"]');await settle();
       }
-      if(key==='deck'){click('[data-action="customize-deck"]');await settle();check('Deck editor',bounds(),hub);click('[data-action="deck-editor-back"]');await settle();}
+      if(key==='deck'){
+       click('[data-action="customize-deck"]');await settle();check('Deck editor',bounds(),hub);
+       const ace=()=>app.querySelector('[data-action="deck-count"][data-id="S1"]');
+       for(const [count,bg,badge] of [[1,'rgb(27, 73, 53)','rgb(49, 90, 69)'],[2,'rgb(27, 73, 53)','rgb(233, 204, 120)'],[0,'rgb(18, 59, 43)','rgba(0, 0, 0, 0)']]){
+        const el=ace(),face=getComputedStyle(el),number=getComputedStyle(el.querySelector('.deck-cell-count'));
+        if(Number(el.dataset.count)!==count||face.backgroundColor!==bg||number.backgroundColor!==badge)throw Error('Incorrect green selector state '+count);
+        click('[data-action="deck-count"][data-id="S1"]');await settle();
+       }
+       for(const id of ['X1','X2'])if(!app.querySelector('[data-id="'+id+'"] .card-cell-jester .joker-emblem'))throw Error('Joker emblem missing');
+       results.push('Green card cells distinguish 0, 1 and 2 copies with symbolic jokers');
+       click('[data-action="deck-editor-back"]');await settle();
+      }
       if(key==='deal'){flat('.sequence-step');flat('.sequence-refill');click('[data-action="opening-visual-open"]');await settle();const edit=bounds('.opening-deal-popup .dialog');if(edit[0]<0||edit[1]>innerHeight+1||edit[2]<=0)throw Error('Deal card popup escaped viewport');flat('.visual-deal-map');flat('.visual-deal-toolbar');results.push('Deal cards editor is an in-bounds task popup without nested frames');click('[data-action="opening-visual-close"]');await settle();}
       if(key==='values'){click('#rule-customizeCardValues');await settle();flat('.custom-value-editor');click('#rule-customizeCardValues');await settle();results.push('Flat card value editor');}
       if(key==='score'){click('#rule-customizeCardPoints');await settle();flat('.card-point-editor');click('#rule-customizeCardPoints');await settle();results.push('Flat card point editor');}

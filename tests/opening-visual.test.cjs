@@ -12,6 +12,7 @@ function harness(storage){
     const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;
     const isRed=c=>['H','D'].includes(c.suit),prettySuit=c=>c.suit;
     const localStorage={getItem:k=>entries.get(k)||null,setItem:(k,v)=>entries.set(k,v)};
+    ${section('  function jokerEmblem()', '  function renderCard(')}
     ${section('  const SETTING_INFO = {','  function renderMenu()')}
     ${section('  function openSettings(',"  app.addEventListener('change'")}
     openSettings('newgame');
