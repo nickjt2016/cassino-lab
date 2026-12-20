@@ -37,6 +37,11 @@ async function run(){
      if(windowMotionEnabled() && hubPanel.animate && !windowSizeAnimations.has(hubPanel))throw Error('Expected a smooth resize from the compact entry screen');
      await settle();const hub=bounds();
      if(!(hub[2]>compact[2]))throw Error('Customize did not expand beyond the entry screen');
+     const content=hubPanel.querySelector('.customize-hub');
+     if(innerWidth>=350&&innerHeight>=720&&content.scrollHeight>content.clientHeight+1)throw Error('Compact Customize requires scrolling at a typical phone size');
+     if([...content.querySelectorAll('.customize-category-row,.new-game-utilities button')].some(row=>row.getBoundingClientRect().height<43.5))throw Error('Touch target shorter than 44px');
+     results.push('Compact hub and comfortable touch targets');
+
      click('[data-action="new-game-category"][data-value="preset"]');await settle();check('Preset closed',bounds(),hub);
      click('[data-action="toggle-preset-picker"]');check('Preset open immediately',bounds(),hub);await settle();check('Preset open settled',bounds(),hub);
      const input=app.querySelector('#preset-search');input.value='scopa';input.dispatchEvent(new Event('input',{bubbles:true}));await settle();check('Preset search',bounds(),hub);

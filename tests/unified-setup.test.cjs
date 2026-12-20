@@ -70,7 +70,8 @@ test('Only the customization hub has game actions; all main submenus have their 
   const h=harness();h.open('newgame','choice');h.navigate('customize');
   assert.match(h.html(),/data-action="reset-defaults" data-value="all"/);
   assert.equal((h.html().match(/data-action="apply-settings"/g)||[]).length,1);
-  assert.match(h.html(),/>Cancel<\/button>/);
+  assert.doesNotMatch(h.html(),/>Cancel<\/button>/);
+  assert.match(h.html(),/data-action="close"[^>]*aria-label="Close game setup"/);
   for(const key of ['preset','players','deck','deal','turn','values','capture','build','score']){
     h.navigate(key==='preset'?'preset':'category',key);
     const html=h.html();
@@ -129,4 +130,44 @@ test('Every customization page uses a fixed frame, including open and closed pre
  for(const category of ['players','deck','deal','turn','values','capture','build','score','lab']){
   h.back();h.navigate('category',category);assert.match(h.html(),/data-setup-frame="fixed"/,category);
  }
+});
+
+
+test('Customize presents flat categories, useful live summaries, restrained actions and no healthy-status banner',()=>{
+ const h=harness();h.open('newgame','choice');h.navigate('customize');
+ let html=h.html();
+ assert.match(html,/customize-hub/);
+ assert.match(html,/customize-preset-name"><small>Preset<\/small><b>Classic Cassino/);
+ assert.match(html,/data-value="players"[^>]*><b>Players<\/b><span class="customize-category-summary">2 · Medium<\/span>/);
+ assert.match(html,/data-value="deck"[^>]*><b>Deck<\/b><span class="customize-category-summary">52 cards<\/span>/);
+ assert.equal((html.match(/class="customize-category-summary"/g)||[]).length,2);
+ assert.match(html,/new-game-utilities"><button[^>]*data-action="reset-defaults" data-value="all"[^>]*>Reset to default<\/button><button[^>]*data-action="new-game-lab"[^>]*>Rules Lab<\/button>/);
+ assert.doesNotMatch(html,/No known conflicts|status-ready|data-action="rules-issues"|>Cancel<\/button>/);
+ assert.equal((html.match(/data-action="apply-settings"/g)||[]).length,1);
+ h.navigate('category','players');h.set('playerCount',6);h.difficulty('expert');h.back();
+ assert.match(h.html(),/data-value="players"[^>]*><b>Players<\/b><span class="customize-category-summary">6 · Expert<\/span>/);
+ h.navigate('category','deck');h.set('deckPreset','104');h.back();
+ assert.match(h.html(),/data-value="deck"[^>]*><b>Deck<\/b><span class="customize-category-summary">104 cards<\/span>/);
+});
+
+test('Healthy submenus have no footer, but conflicts remain visible and link to exact controls',()=>{
+ const h=harness();h.open('newgame','choice');h.navigate('customize');
+ h.navigate('category','capture');
+ assert.doesNotMatch(h.html(),/class="rules-footer"/);
+ h.set('directCapture',false);h.set('additiveCapture',false);
+ assert.match(h.html(),/status-blocked/);
+ h.back();assert.match(h.html(),/data-action="apply-settings"[^>]*disabled/);
+ h.issues();assert.match(h.html(),/data-action="rules-jump" data-value="capture" data-key="(?:directCapture|additiveCapture)"/);
+ h.navigate('category','capture');h.set('directCapture',true);h.back();
+ assert.doesNotMatch(h.html(),/status-blocked|No known conflicts/);
+ assert.doesNotMatch(h.html(),/data-action="apply-settings"[^>]*disabled/);
+});
+
+test('An actual nonblocking warning remains visible without preventing Start Game',()=>{
+ const h=harness();h.open('newgame','choice');h.navigate('customize');
+ h.navigate('category','capture');h.set('forcedCapture','direct');
+ assert.match(h.html(),/status-warning/);
+ h.back();assert.match(h.html(),/status-warning/);
+ assert.doesNotMatch(h.html(),/data-action="apply-settings"[^>]*disabled/);
+ h.issues();assert.match(h.html(),/data-action="rules-jump" data-value="capture" data-key="forcedCapture"/);
 });

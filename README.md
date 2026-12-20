@@ -8,11 +8,20 @@ Once GitHub Pages is enabled, open **https://nickjt2016.github.io/cassino-lab/**
 
 Current release: **v0.13.6**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
 
-## Unreleased v0.13.7 — stable customization windows
+## Unreleased v0.13.7 — stable customization windows and simplified hub
 
 - Use the same viewport-bounded frame for Customize, Choose Preset, Players, all remaining rule categories, the deck editor and the opening deal editor. The preset list opens and scrolls without resizing or recentering the window.
 - Smoothly animate any content-driven dialog size change, including the transition from the compact New Game entry screen, respecting reduced-motion preferences.
+- Simplify Customize into flat, divider-separated navigation rows. Highlight the active preset, show only useful player and card-count summaries, use secondary text actions for Reset and Rules Lab, and keep Start Game as the sole footer action. Hide healthy validation status; preserve actual warnings and exact conflict links.
 - Release policy: keep changes on a draft branch; merge and deploy only upon explicit user request.
+
+### UI conventions for future menus
+
+- Use flat cream and forest-green surfaces, pale sage for meaningful selections, and the existing restrained gold accent. Reserve warning/error colors for genuine warnings and conflicts; avoid decorative gradients and shadows.
+- Reduce redundant headings, descriptions, success messages and buttons. Use straightforward English and useful setting summaries only when they reduce the need to navigate. Keep help available on demand.
+- Prefer one coherent settings surface with thin dividers, comfortable touch targets (at least 44px), and minimal visual borders. Keep one clear primary action, text-style secondary actions, and scrolling only when needed.
+- Preserve a shared card-cell appearance, consistent top-aligned customization frames, smooth transitions and reduced-motion support. Do not use native platform pickers or confirmations.
+- Maintain draft-only release workflow: no publication without explicit instructions.
 
 ## v0.13.6 — flatter menus and consistent customization graphics
 - Simplified the home screen to Resume Game (when saved), New Game and Settings; hide unimplemented multiplayer. Move global preferences and troubleshooting into Settings, and retain Rules Lab in Customize and saved variants in Choose Preset.

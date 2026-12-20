@@ -63,3 +63,10 @@ test('Both main and nested dialogs capture and animate geometry around rendering
  assert.match(app,/const previous=readWindowSize\(old\?\.querySelector\(':scope > \.dialog'\)\);\s*renderApp\(mode\);[\s\S]*?animateWindowResize\(panel,previous\)/);
  assert.match(app,/const panel=popup\.querySelector\('\.dialog'\),previous=readWindowSize\(panel\);\s*syncDialogContent\(panel,markup\);[\s\S]*?animateWindowResize\(panel,previous\)/);
 });
+
+test('The flat hub retains touch targets, subtle dividers and a full-width primary button',()=>{
+ assert.match(css,/\.customize-hub \.customize-category-row \{[\s\S]*?min-height: 44px;[\s\S]*?border: 0; border-bottom: 1px solid var\(--rules-divider\);[\s\S]*?background: transparent;/);
+ assert.match(css,/\.customize-hub \.new-game-preset-row \{[\s\S]*?background: var\(--rules-green-soft\)/);
+ assert.match(css,/\.rules-content\.customize-hub \.new-game-utilities \.rules-reset \{[\s\S]*?min-height: 44px;[\s\S]*?border: 0;[\s\S]*?background: transparent/);
+ assert.match(css,/\.dialog:has\(> \.customize-hub\) > \.rules-footer \.dialog-actions > \.action-btn\.primary \{ flex: 1 1 100%; \}/);
+});

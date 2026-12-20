@@ -3885,15 +3885,18 @@
     const validation=rulesValidation||refreshRulesValidation();
     const issues=validation.issues;
     const count=validation.errors.length+validation.unavailable.length;
-    const status=count?count+' blocking '+(count===1?'issue':'issues'):validation.warnings.length?validation.warnings.length+' '+(validation.warnings.length===1?'warning':'warnings'):'No known conflicts';
+    const status=count?count+' blocking '+(count===1?'issue':'issues'):validation.warnings.length+' '+(validation.warnings.length===1?'warning':'warnings');
+    // A healthy draft needs no visual status banner. Preserve every actual
+    // warning/error, even in submenus without the Start Game action.
+    if(!showActions&&!issues.length&&!dealFailure)return '';
     const detail=issues.length&&rulesIssuesOpen?'<div class="rules-issues" id="rules-issues">'+issues.map(issue=>{
       const controls=issueTargets(issue).map(target=>'<button type="button" data-action="rules-jump" data-value="'+target.area+'" data-key="'+target.field+'"'+(target.step?' data-step="'+escapeHtml(target.step)+'"':'')+'>'+escapeHtml(target.area==='preset'?'Choose Preset':ruleFieldName(target.field))+'<small>'+escapeHtml(target.title)+'</small></button>').join('');
       return '<div class="rules-issue"><span class="rule-'+(issue.severity==='warning'?'warning':'error')+'">'+escapeHtml((issue.severity==='unavailable'?'Not available: ':'')+issue.message)+'</span><div class="rules-issue-links">'+controls+'</div></div>';
     }).join('')+(validation.unavailable.length?'<button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button>':'')+'</div>':'';
-    return '<div class="rules-footer">'+(dealFailure?'<p class="deal-failure" role="alert">'+escapeHtml(dealFailure)+'</p>':'')+'<div class="rules-status-line '+(count?'status-blocked':issues.length?'status-warning':'status-ready')+'" role="status">'+
-      (issues.length?'<button class="rules-status-button" type="button" data-action="rules-issues" aria-expanded="'+rulesIssuesOpen+'"'+(rulesIssuesOpen?' aria-controls="rules-issues"':'')+'><span aria-hidden="true">'+(count?'!':'⚠')+'</span> '+status+' <span aria-hidden="true">'+(rulesIssuesOpen?'▴':'▾')+'</span></button>':'<span><span aria-hidden="true">✓</span> '+status+'</span>')+
-      '</div>'+detail+(showActions&&settingsOrigin==='game'?'<p class="rules-replace-note">Starting a game replaces the current match.</p>':'')+
-      (showActions?'<div class="dialog-actions"><button type="button" data-action="close" class="action-btn">Cancel</button><button type="button" data-action="apply-settings" class="action-btn primary" '+(validation.playable?'':'disabled')+'>Start Game</button></div>':'')+'</div>';
+    const statusMarkup=issues.length?'<div class="rules-status-line '+(count?'status-blocked':'status-warning')+'" role="status"><button class="rules-status-button" type="button" data-action="rules-issues" aria-expanded="'+rulesIssuesOpen+'"'+(rulesIssuesOpen?' aria-controls="rules-issues"':'')+'><span aria-hidden="true">'+(count?'!':'⚠')+'</span> '+status+' <span aria-hidden="true">'+(rulesIssuesOpen?'▴':'▾')+'</span></button></div>':'';
+    return '<div class="rules-footer">'+(dealFailure?'<p class="deal-failure" role="alert">'+escapeHtml(dealFailure)+'</p>':'')+statusMarkup+detail+
+      (showActions&&settingsOrigin==='game'?'<p class="rules-replace-note">Starting a game replaces the current match.</p>':'')+
+      (showActions?'<div class="dialog-actions"><button type="button" data-action="apply-settings" class="action-btn primary" '+(validation.playable?'':'disabled')+'>Start Game</button></div>':'')+'</div>';
   }
   function renderCpuPlaytestOptions(){
     const options=typeof prefs!=='undefined'?prefs.cpuPlaytest||{}:{};
@@ -3905,6 +3908,22 @@
   function newGameMenuRow(action,label,value='',description='',disabled=false){
     return '<button type="button" class="new-game-menu-row'+(value==='preset'?' new-game-preset-row':'')+'" data-action="'+action+'"'+(value?' data-value="'+value+'"':'')+(disabled?' disabled':'')+'><span><b>'+escapeHtml(label)+'</b>'+(description?'<small>'+escapeHtml(description)+'</small>':'')+'</span><span aria-hidden="true" class="new-game-chevron">›</span></button>';
   }
+  function customizeHubRow(key,label){
+    const prefix='<button type="button" class="new-game-menu-row '+(key==='preset'?'new-game-preset-row':'customize-category-row')+'" data-action="new-game-category" data-value="'+key+'"';
+    const chevron='<span aria-hidden="true" class="new-game-chevron">›</span>';
+    if(key==='preset'){
+      const current=presetPickerEntries().find(p=>p.id===draftPreset)?.label||'Custom rules';
+      return prefix+' aria-label="Choose preset: '+escapeHtml(current)+'"><span class="customize-preset-name"><small>Preset</small><b>'+escapeHtml(current)+'</b></span>'+chevron+'</button>';
+    }
+    const difficulty=E.DIFFICULTY_INFO.find(([id])=>id===draft.difficulty)?.[1];
+    const summary=key==='players'?draft.playerCount+(difficulty?' · '+difficulty:''):key==='deck'?E.makeDeck(draft).length+' cards':'';
+    const accessible=key==='players'?'Players: '+draft.playerCount+(difficulty?', '+difficulty+' difficulty':''):key==='deck'?'Deck: '+summary:'';
+    return prefix+(accessible?' aria-label="'+escapeHtml(accessible)+'"':'')+'><b>'+escapeHtml(label)+'</b>'+(summary?'<span class="customize-category-summary">'+escapeHtml(summary)+'</span>':'')+chevron+'</button>';
+  }
+  function renderCustomizeHub(){
+    return '<div class="new-game-menu customize-category-list">'+NEW_GAME_CATEGORIES.map(([key,label])=>customizeHubRow(key,label)).join('')+'</div>'+
+      '<div class="new-game-utilities"><button type="button" class="rules-reset new-game-reset" data-action="reset-defaults" data-value="all">Reset to default</button><button type="button" class="rules-reset new-game-lab" data-action="new-game-lab">Rules Lab</button></div>';
+  }
   function renderNewGameMenu(){
     const stage=newGameStage,choice=stage==='choice',category=stage==='category';
     const title=choice?'New Game':stage==='customize'?'Customize':stage==='preset'?'Choose Preset':NEW_GAME_CATEGORIES.find(([key])=>key===rulesSection)?.[1]||RULE_TABS.find(([key])=>key===rulesSection)?.[1]||'Rules';
@@ -3915,18 +3934,18 @@
       const previous=available?game.rules.name+' · '+game.rules.playerCount+' players':hasSavedMatch?'Previous rules need attention':'No previous game yet';
       content='<div class="new-game-menu">'+newGameMenuRow('new-game-previous','Use Previous Rules','',previous,!available)+newGameMenuRow('new-game-customize','Customize')+'</div>'+(dealFailure?'<p class="deal-failure" role="alert">'+escapeHtml(dealFailure)+'</p>':'');
     }else if(stage==='customize'){
-      content='<div class="new-game-menu">'+NEW_GAME_CATEGORIES.map(([key,label])=>newGameMenuRow('new-game-category',label,key,key==='preset'?(presetPickerEntries().find(p=>p.id===draftPreset)?.label||'Custom rules'):'')).join('')+'</div><button type="button" class="rules-reset new-game-lab" data-action="new-game-lab">Rules Lab</button>';
+      content=renderCustomizeHub();
     }else if(stage==='preset'){
       content=renderPresetPicker();
     }else if(category){
       content=renderAllRules();
     }
-    if(!choice&&!(category&&rulesSection==='lab')){
-      const reset='<button type="button" class="rules-reset new-game-reset" data-action="reset-defaults" data-value="'+(stage==='customize'?'all':stage==='preset'?'preset':rulesSection)+'" '+(category&&draft.presetBlocker?'disabled':'')+'>Reset to default</button>';
-      content=stage==='customize'?content+reset:reset+content;
+    if(!choice&&stage!=='customize'&&!(category&&rulesSection==='lab')){
+      const reset='<button type="button" class="rules-reset new-game-reset" data-action="reset-defaults" data-value="'+(stage==='preset'?'preset':rulesSection)+'" '+(category&&draft.presetBlocker?'disabled':'')+'>Reset to default</button>';
+      content=reset+content;
     }
     return '<div class="dialog-head rules-header"><div>'+back+'<h2 id="setup-dialog-title" tabindex="-1">'+escapeHtml(title)+'</h2></div><button type="button" data-action="close" class="icon-close" aria-label="Close game setup">×</button></div>'+
-      '<div class="dialog-content variations-content unified-setup rules-content new-game-content" data-setup-frame="'+(choice?'compact':'fixed')+'">'+content+'</div>'+(choice?'':rulesFooter(stage==='customize'));
+      '<div class="dialog-content variations-content unified-setup rules-content new-game-content'+(stage==='customize'?' customize-hub':'')+'" data-setup-frame="'+(choice?'compact':'fixed')+'">'+content+'</div>'+(choice?'':rulesFooter(stage==='customize'));
   }
   function renderSettings(){
     if(!draft)draft=E.normalizeRules(game.rules);
