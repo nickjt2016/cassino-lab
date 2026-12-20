@@ -212,20 +212,28 @@ test('Deal editor animates actual slot changes in both directions, including gro
   const id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
   act('open');
   const flights=[],live=new Set();
-  const pack={
-    dataset:{},animate(){},getBoundingClientRect:()=>({left:0,top:0,width:48,height:68}),
-    cloneNode:()=>({
-      setAttribute(){},removeAttribute(){},querySelector:()=>null,remove(){live.delete(this);},
-      animate(frames,timing){const effect={frames,timing};flights.push(effect);return effect;}
-    })
-  };
-  const editor={querySelector:()=>pack,querySelectorAll:()=>[...h.popup().matchAll(/data-deal-slot="([^"]+)"/g)].map(([_,dealSlot],i)=>({
-    dataset:{dealSlot},getBoundingClientRect:()=>({left:100+i,top:150,width:30,height:42}),animate:()=>({cancel(){}})
-  }))};
-  h.app.ownerDocument={body:{appendChild(node){live.add(node);}}};
+  const shifts=[];
+  const identity={a:1,b:0,c:0,d:1,e:0,f:0,inverse(){return this;},multiply(m){return m;}};
+  const svg={dataset:{},getScreenCTM:()=>identity,closest:()=>null,hasAttribute:()=>false,
+    cloneNode:()=>({removeAttribute(){}}),getBoundingClientRect:()=>({left:0,top:0,width:48,height:68})};
+  const layer={...svg,animate(){},appendChild(node){live.add(node);}};
+  const editor={querySelector:q=>q==='.deal-flight-layer'?layer:svg,querySelectorAll:()=>{
+    const slots=[...h.popup().matchAll(/data-deal-slot="([^"]+)"/g)];
+    return slots.map(([_,dealSlot],i)=>({
+      ...svg,parentNode:svg,dataset:{dealSlot},hasAttribute:()=>true,
+      getScreenCTM:()=>({...identity,e:i*20-slots.length*10}),
+      getBoundingClientRect:()=>({left:100+i,top:150,width:30,height:42}),
+      animate(frames){if(frames[0].transform)shifts.push(frames);return {cancel(){}};}
+    }));
+  }};
+  h.app.ownerDocument={createElement:()=>({
+    setAttribute(){},querySelector:()=>({before(){},animate(){}}),remove(){live.delete(this);},
+    animate(frames,timing){const effect={frames,timing};flights.push(effect);return effect;}
+  })};
   h.app.querySelector=selector=>selector.includes('.visual-deal-editor')?editor:null;
   const change=(group,delta)=>act('count',{group,delta:String(delta)});
-  change('all',1);assert.equal(flights.length,7);
+  change('all',1);assert.equal(flights.length,7);assert.equal(live.size,7);
+  assert.ok(shifts.length>0);assert.notEqual(shifts[0][0].transform,shifts[0][1].transform);
   for(const card of live)assert.equal((card.innerHTML.match(/<rect /g)||[]).length,1);
   change('all',-1);assert.equal(flights.length,14);
   for(const f of flights.slice(0,7))assert.match(f.frames[0].transform,/translate3d\(0px,0px/);

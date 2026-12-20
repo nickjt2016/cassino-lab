@@ -192,7 +192,7 @@ test('The human seat stays fixed as bots enter and leave',()=>{
  }
 });
 test('Seat motion follows the arc, honors reduced motion and removes departing bots',()=>{
- const code=app.slice(app.indexOf('  function animatePlayerSeats('),app.indexOf('  function stepPlayerCount('));
+ const code=app.slice(app.indexOf('  function animatePlayerSeats('),app.indexOf('  function playerMotionSnapshot('));
  const path=app.slice(app.indexOf('  function polarSeatPath('),app.indexOf('  function seatingDiagram('));
  const layout=n=>{
   const seats=Array.from({length:n-1},(_,i)=>({
@@ -222,11 +222,11 @@ test('Seat motion follows the arc, honors reduced motion and removes departing b
 });
 
 test('Stepper snapshots seat positions before the mounted SVG is updated in place',()=>{
- const source=app.slice(app.indexOf('  function stepPlayerCount('),app.indexOf('  function cycleTeamMode('));
+ const source=app.slice(app.indexOf('  function playerMotionSnapshot('),app.indexOf('  function cycleTeamMode('));
  const draft={playerCount:2},layout={angle:Math.PI*1.5,seatMotion:()=>{},cloneNode(){return {...this};}};
  const transitions=[];
- const step=new Function('app','draft','updateDraftSetting','animatePlayerSeats',source+'return stepPlayerCount;')(
-  {querySelector:()=>layout},draft,(key,n)=>{draft[key]=n;layout.angle=Math.PI/2+2*Math.PI/n;},
+ const step=new Function('app','draft','updateDraftSetting','animatePlayerSeats','const windowMotionEnabled=()=>true;'+source+'return stepPlayerCount;')(
+  {querySelector:q=>q.includes("setup-seat-layout")?layout:null},draft,(key,n)=>{draft[key]=n;layout.angle=Math.PI/2+2*Math.PI/n;},
   (before,from,to)=>{assert.notEqual(before,layout);assert.equal(layout.seatMotion,null);transitions.push([before.angle,layout.angle,from,to]);});
  step(1);step(-1);
  assert.deepEqual(transitions,[[Math.PI*1.5,Math.PI/2+2*Math.PI/3,2,3],[Math.PI/2+2*Math.PI/3,Math.PI*1.5,3,2]]);
