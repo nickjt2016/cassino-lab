@@ -2970,6 +2970,16 @@ html,body,#app{background:#005d0b;color:#fff}
 .rules-content input[type="number"]{appearance:textfield;-moz-appearance:textfield;}
 .rules-content input[type="number"]::-webkit-inner-spin-button,.rules-content input[type="number"]::-webkit-outer-spin-button{appearance:none;-webkit-appearance:none;margin:0;}
 
+/* Simplified main menu: three actions, preserving the existing logo and palette. */
+.launch-screen .launch-scroll{box-sizing:border-box;min-height:100%;gap:clamp(16px,3dvh,30px);padding:clamp(24px,7dvh,60px) 22px 18px;}
+.launch-screen .launch-brand{gap:12px;padding-top:0;}
+.launch-screen .launch-actions{margin-top:clamp(10px,3dvh,28px);gap:12px;}
+.launch-screen .launch-actions .launch-settings{flex-direction:row;gap:9px;color:#f3d984;}
+.launch-screen .launch-settings span{font-size:1.35rem;line-height:1;}
+.launch-screen .launch-foot{margin-top:auto;padding-top:12px;color:#a7ceac;}
+@media(max-height:520px){.launch-screen .launch-scroll{gap:12px;padding-top:12px;}.launch-screen .launch-brand{gap:4px;}.launch-screen .launch-actions{margin-top:4px;gap:8px;}}
+.new-game-content .new-game-lab{display:block;width:100%;min-height:44px;margin-top:12px;}
+
 </style></head><body><div id="app"></div>
 <script>/* Fishing Lab — dependency-free, deterministic rules engine.
    This file is shared by the browser and the Node.js test suite. */
@@ -11681,21 +11691,14 @@ html,body,#app{background:#005d0b;color:#fff}
           <div class="launch-logo-art" aria-hidden="true">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Fishing Lab emblem"><rect width="192" height="192" rx="37" fill="#143c33"/><g transform="rotate(-17 72 95)"><rect x="31" y="26" width="80" height="132" rx="10" fill="#204f42" stroke="#d9b96b" stroke-width="3"/><path d="M71 54c-8 9-17 15-17 23a10 10 0 0 0 17 7l-3 9h6l-3-9a10 10 0 0 0 17-7c0-8-9-14-17-23Z" fill="#e4c680"/></g><g transform="rotate(12 115 97)"><rect x="70" y="24" width="91" height="140" rx="10" fill="#fff9ea" stroke="#d9b96b" stroke-width="3"/><path d="M85 35l6 9-6 9-6-9Z M145 135l6 9-6 9-6-9Z" fill="#aa3d36"/><path d="M80 95c15-20 38-22 52-8l18-12v40l-18-12c-14 14-37 12-52-8Z" fill="#24634f"/><path d="M109 82l7-14 10 17M108 107l8 13 10-17" fill="#24634f"/><circle cx="95" cy="92" r="4" fill="#f0ce78"/><path d="M104 94c7-5 17-5 24 0" fill="none" stroke="#f0ce78" stroke-width="2.8" stroke-linecap="round"/></g></svg>
           </div>
-          <h1>Fishing Lab</h1><div class="gold-divider">◆</div><p>FISHING CARD GAMES</p>
+          <h1>Fishing Lab</h1>
         </div>
         <div class="launch-actions">
-          ${hasSavedMatch ? `<button class="launch-primary" data-action="resume-game"><b>Resume Game</b><small>${game.players.length===2?'vs Bot 1':game.players.length+' players · vs Bots'} · ${escapeHtml(game.rules.name)} · Hand ${game.round}</small></button>` : ''}
-          <button class="launch-outlined" data-action="setup-new-game"><b>New Game</b></button>
-          <button class="launch-outlined" disabled><b>Local Multiplayer</b><small>Coming later</small></button>
-          <button class="launch-outlined" disabled><b>Online Multiplayer</b><small>Coming later</small></button>
+          ${hasSavedMatch ? `<button class="launch-primary" data-action="resume-game"><b>Resume Game</b><small>${escapeHtml(game.rules.name)} · ${game.players.length} players · Hand ${game.round}</small></button>` : ''}
+          <button class="${hasSavedMatch?'launch-outlined':'launch-primary'}" data-action="setup-new-game"><b>New Game</b></button>
+          <button class="launch-outlined launch-settings" data-action="settings"><span aria-hidden="true">⚙</span><b>Settings</b></button>
         </div>
-        <div class="launch-tiles">
-          <button data-action="settings" class="launch-tile"><span>⚙</span><b>Game Variations</b></button>
-          <button data-action="toggle-sound" class="launch-tile"><span>♫</span><b>Sound: ${prefs.sound ? 'On' : 'Off'}</b></button>
-          <button data-action="toggle-animations" class="launch-tile"><span>✦</span><b>Animations: ${prefs.animations ? 'On' : 'Off'}</b></button>
-          <button data-action="open-soundboard" class="launch-tile"><span>♫</span><b>Soundboard</b></button>
-        </div>
-        <p class="launch-foot">Play against bots · v${APP_VERSION} · Offline-ready</p>
+        <p class="launch-foot">v${APP_VERSION}</p>
       </div>
       ${modal ? renderModal() : ''}
     </main>`;
@@ -11791,7 +11794,7 @@ html,body,#app{background:#005d0b;color:#fff}
   }
   function closeSoundboard(){
     stopSoundboard();
-    modal=screen==='game'?'menu':'';
+    modal='menu';
     render('overlay');
     applyPendingUpdate();
   }
@@ -13812,13 +13815,13 @@ html,body,#app{background:#005d0b;color:#fff}
       const previous=available?game.rules.name+' · '+game.rules.playerCount+' players':hasSavedMatch?'Previous rules need attention':'No previous game yet';
       content='<div class="new-game-menu">'+newGameMenuRow('new-game-previous','Use Previous Rules','',previous,!available)+newGameMenuRow('new-game-customize','Customize')+'</div>'+(dealFailure?'<p class="deal-failure" role="alert">'+escapeHtml(dealFailure)+'</p>':'');
     }else if(stage==='customize'){
-      content='<div class="new-game-menu">'+NEW_GAME_CATEGORIES.map(([key,label])=>newGameMenuRow('new-game-category',label,key,key==='preset'?(presetPickerEntries().find(p=>p.id===draftPreset)?.label||'Custom rules'):'')).join('')+'</div>';
+      content='<div class="new-game-menu">'+NEW_GAME_CATEGORIES.map(([key,label])=>newGameMenuRow('new-game-category',label,key,key==='preset'?(presetPickerEntries().find(p=>p.id===draftPreset)?.label||'Custom rules'):'')).join('')+'</div><button type="button" class="rules-reset new-game-lab" data-action="new-game-lab">Rules Lab</button>';
     }else if(stage==='preset'){
       content=renderPresetPicker();
     }else if(category){
       content=renderAllRules();
     }
-    if(!choice){
+    if(!choice&&!(category&&rulesSection==='lab')){
       const reset='<button type="button" class="rules-reset new-game-reset" data-action="reset-defaults" data-value="'+(stage==='customize'?'all':stage==='preset'?'preset':rulesSection)+'" '+(category&&draft.presetBlocker?'disabled':'')+'>Reset to default</button>';
       content=stage==='customize'?content+reset:reset+content;
     }
@@ -13835,21 +13838,22 @@ html,body,#app{background:#005d0b;color:#fff}
   }
 
   function renderMenu() {
-    const general=menuSection!=='troubleshooting';
+    const home=typeof screen!=='undefined'&&screen==='home',general=menuSection!=='troubleshooting';
     return `<div class="dialog-head"><div><h2>Settings</h2></div><button data-action="close" class="icon-close" aria-label="Close settings">×</button></div>
       <div class="dialog-content menu-list">
         <div class="menu-tabs" role="tablist" aria-label="Settings categories">${[['general','General'],['troubleshooting','Troubleshooting']].map(([key,label])=>`<button type="button" id="menu-tab-${key}" class="rules-tab ${(general?key==='general':key==='troubleshooting')?'selected':''}" role="tab" data-action="menu-tab" data-value="${key}" aria-controls="menu-area-${key}" aria-selected="${general?key==='general':key==='troubleshooting'}" tabindex="${(general?key==='general':key==='troubleshooting')?0:-1}">${label}</button>`).join('')}</div>
         <section id="menu-area-general" class="menu-tab-panel" role="tabpanel" aria-labelledby="menu-tab-general" ${general?'':'hidden'}>
-        <button data-action="close" class="menu-row"><span>▶</span><b>Continue playing</b></button>
+        ${home?'':`<button data-action="close" class="menu-row"><span>▶</span><b>Continue playing</b></button>
         <button data-action="rules" class="menu-row"><span>?</span><b>Current rules</b></button>
-        <button data-action="history" class="menu-row"><span>☷</span><b>Move history</b></button>
+        <button data-action="history" class="menu-row"><span>☷</span><b>Move history</b></button>`}
         <button data-action="toggle-sound" class="menu-row"><span>${prefs.sound ? '♫' : '♪'}</span><b>Sound effects</b><em>${prefs.sound ? 'On' : 'Off'}</em></button>
+        ${home?`<button data-action="toggle-animations" class="menu-row" aria-pressed="${prefs.animations}"><span>✦</span><b>Animations</b><em>${prefs.animations?'On':'Off'}</em></button>`:''}
         <button data-action="open-soundboard" class="menu-row" ${busy||dealing||turnInMotion?'disabled':''}><span>♫</span><b>Soundboard</b></button>
         <button data-action="toggle-undo" class="menu-row" aria-pressed="${prefs.undo}"><span>↶</span><b>Undo button</b><em>${prefs.undo ? 'On' : 'Off'}</em></button>
-        <button data-action="new-match" class="menu-row danger-row"><span>↻</span><b>Restart game</b></button>
+        ${home?'':`<button data-action="new-match" class="menu-row danger-row"><span>↻</span><b>Restart game</b></button>`}
         </section>
         <section id="menu-area-troubleshooting" class="menu-tab-panel" role="tabpanel" aria-labelledby="menu-tab-troubleshooting" ${general?'hidden':''}>${renderCpuPlaytestOptions()}</section>
-      </div><div class="dialog-actions"><button data-action="home" class="action-btn primary">Exit to menu</button></div>`;
+      </div>${home?'':`<div class="dialog-actions"><button data-action="home" class="action-btn primary">Exit to menu</button></div>`}`;
   }
   function selectMenuTab(key){
     if(!['general','troubleshooting'].includes(key))return;
@@ -14882,6 +14886,7 @@ html,body,#app{background:#005d0b;color:#fff}
       if(action==='new-game-previous')return startPreviousRules();
       if(action==='new-game-customize')return navigateNewGame('customize');
       if(action==='new-game-back')return backNewGame();
+      if(action==='new-game-lab')return navigateNewGame('category','lab');
       if(action==='new-game-category'){
         const key=node.dataset.value;
         if(!NEW_GAME_CATEGORIES.some(([id])=>id===key))return;
@@ -14956,7 +14961,7 @@ html,body,#app{background:#005d0b;color:#fff}
     }
     if (action === 'setup-difficulty' && modal === 'settings') { draft.difficulty=node.dataset.value; render('overlay'); return; }
     if (action === 'menu') { modal = 'menu'; sound('tap'); render('overlay'); return; }
-    if (action === 'settings' && screen === 'home') return openSettings(screen);
+    if (action === 'settings' && screen === 'home') {menuSection='general';modal='menu';render('overlay');return;}
     if (action === 'history'||action==='rules') { modal = action; render('overlay'); return; }
     if (action === 'toggle-sound') { prefs.sound = !prefs.sound; savePrefs(); if (prefs.sound) sound('tap'); render('overlay'); return; }
     if (action === 'toggle-animations' && screen === 'home') { prefs.animations = !prefs.animations; savePrefs(); render('overlay'); return; }

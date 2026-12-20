@@ -76,3 +76,40 @@ test('Exit confirmation supports restart, keep playing and save-and-exit',()=>{
  assert.match(app,/if \(action === 'new-match'\) return startNewMatch\(game.rules, true\)/);
  assert.match(app,/confirm\('Start a new match\? Your current match will be replaced\.'\)/);
 });
+
+test('The simplified home menu offers only available main actions',()=>{
+ const source=app.slice(app.indexOf('  function renderHome()'),app.indexOf('  // The six original audition recordings'));
+ const home=new Function('hasSavedMatch','game','APP_VERSION','modal','escapeHtml',source+'return renderHome();');
+ const game={rules:{name:'Classic Cassino'},players:[{},{}],round:3};
+ const saved=home(true,game,'0.13.6','',String);
+ const actions=html=>[...html.matchAll(/data-action="([^"]+)"/g)].map(m=>m[1]);
+ assert.deepEqual(actions(saved),['resume-game','setup-new-game','settings']);
+ assert.match(saved,/Classic Cassino · 2 players · Hand 3/);
+ assert.doesNotMatch(saved,/FISHING CARD GAMES|Coming later|Multiplayer|Game Variations|Offline-ready|vs Bot/);
+ assert.match(saved,/launch-logo-art/);
+ assert.match(saved,/v0\.13\.6/);
+ const fresh=home(false,game,'0.13.6','',String);
+ assert.deepEqual(actions(fresh),['setup-new-game','settings']);
+ assert.match(fresh,/class="launch-primary" data-action="setup-new-game"/);
+});
+
+test('Home Settings contains preferences and testing tools but not in-game actions',()=>{
+ const source=app.slice(app.indexOf('  function renderCpuPlaytestOptions()'),app.indexOf('  function renderRules()'));
+ const render=new Function('prefs','busy','dealing','turnInMotion','menuSection','screen',source+'return renderMenu();');
+ const prefs={sound:true,undo:true,animations:false,cpuPlaytest:{noCapture:true}};
+ const html=render(prefs,false,false,false,'general','home');
+ for(const action of ['toggle-sound','toggle-animations','open-soundboard','toggle-undo'])assert.ok(html.includes('data-action="'+action+'"'),action);
+ assert.doesNotMatch(html,/data-action="(?:rules|history|new-match|home)"|Continue playing/);
+ assert.match(html,/id="menu-tab-troubleshooting"/);
+ const tools=render(prefs,false,false,false,'troubleshooting','home');
+ assert.match(tools,/id="menu-tab-troubleshooting"[^>]*aria-selected="true"/);
+ assert.match(tools,/data-action="toggle-cpu-playtest" data-key="noCapture" aria-pressed="true"/);
+});
+
+test('Closing the Soundboard returns to Settings',()=>{
+ const source=app.slice(app.indexOf('  function closeSoundboard()'),app.indexOf('  // Reconcile mounted dialogs'));
+ const run=new Function('stopSoundboard','render','applyPendingUpdate','let modal="soundboard";'+source+'closeSoundboard();return modal;');
+ const calls=[];
+ assert.equal(run(()=>calls.push('stop'),area=>calls.push(area),()=>calls.push('update')),'menu');
+ assert.deepEqual(calls,['stop','overlay','update']);
+});

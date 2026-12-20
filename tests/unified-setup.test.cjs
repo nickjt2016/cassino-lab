@@ -104,3 +104,13 @@ test('A cross-category issue links to the individual conflicting rule and focuse
   h.jump('build','builds');assert.equal(h.stage(),'category');assert.equal(h.section(),'build');
   assert.equal(sought,'[data-rule-key="builds"]');assert.ok(focused&&scrolled);
 });
+
+test('The simplified main menu still provides access to the Rules Lab and saved variants through Customize',()=>{
+ const h=harness();h.open('newgame','choice');h.navigate('customize');
+ assert.match(h.html(),/data-action="new-game-lab"/);
+ h.navigate('category','lab');
+ assert.match(h.html(),/data-action="run-rules-lab"/);
+ assert.doesNotMatch(h.html(),/data-action="(?:reset-defaults|apply-settings)"/);
+ h.back();assert.match(h.html(),/data-action="new-game-lab"/);
+ h.navigate('preset');assert.match(h.html(),/data-action="save-variant-as"/);
+});

@@ -1023,3 +1023,13 @@
 .rules-content input[type="range"]::-moz-range-thumb{width:20px;height:20px;background:#205740;border:2px solid #fffdf7;border-radius:50%;}
 .rules-content input[type="number"]{appearance:textfield;-moz-appearance:textfield;}
 .rules-content input[type="number"]::-webkit-inner-spin-button,.rules-content input[type="number"]::-webkit-outer-spin-button{appearance:none;-webkit-appearance:none;margin:0;}
+
+/* Simplified main menu: three actions, preserving the existing logo and palette. */
+.launch-screen .launch-scroll{box-sizing:border-box;min-height:100%;gap:clamp(16px,3dvh,30px);padding:clamp(24px,7dvh,60px) 22px 18px;}
+.launch-screen .launch-brand{gap:12px;padding-top:0;}
+.launch-screen .launch-actions{margin-top:clamp(10px,3dvh,28px);gap:12px;}
+.launch-screen .launch-actions .launch-settings{flex-direction:row;gap:9px;color:#f3d984;}
+.launch-screen .launch-settings span{font-size:1.35rem;line-height:1;}
+.launch-screen .launch-foot{margin-top:auto;padding-top:12px;color:#a7ceac;}
+@media(max-height:520px){.launch-screen .launch-scroll{gap:12px;padding-top:12px;}.launch-screen .launch-brand{gap:4px;}.launch-screen .launch-actions{margin-top:4px;gap:8px;}}
+.new-game-content .new-game-lab{display:block;width:100%;min-height:44px;margin-top:12px;}

@@ -9,6 +9,7 @@ Once GitHub Pages is enabled, open **https://nickjt2016.github.io/cassino-lab/**
 Current release: **v0.13.5**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
 
 ## Unreleased v0.13.6 — consistent customization graphics
+- Simplified the home screen to Resume Game (when saved), New Game and Settings; hide unimplemented multiplayer. Move global preferences and troubleshooting into Settings, and retain Rules Lab in Customize and saved variants in Choose Preset.
 - Opponents are named Bot 1 through Bot 5, including resumed matches and undo.
 - All rule choice lists use the game's cream-and-green controls instead of platform-native pickers; clipboard fallback uses an in-game text panel.
 - Deck presets have concise names. Deck edits update the current customization draft immediately; Back returns to Deck without a separate Apply or Cancel. The top-level Start Game remains the only game-commit action.
