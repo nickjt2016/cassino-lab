@@ -1736,7 +1736,6 @@
   font:700 14px sans-serif; box-shadow:none;
 }
 .deal-pack svg,.deal-flight svg { width:100%; display:block; }
-body > .deal-flight { position:fixed; top:0; left:0; z-index:2147483646; pointer-events:none; width:48px; margin:0; }
 .opening-deal-popup .dialog .visual-deal-toolbar .deal-reset {
   margin-left:auto; color:var(--menu-gold); background:transparent; border:none; font-size: .84rem; padding:8px 2px;
 }
@@ -1803,3 +1802,8 @@ body > .deal-flight { position:fixed; top:0; left:0; z-index:2147483646; pointer
 .opening-deal-popup .dialog > .dialog-head { display:flex; align-items:center; justify-content:space-between; }
 .opening-deal-popup .dialog > .dialog-head .icon-close { position:static; flex:none; }
 .opening-deal-popup #opening-deal-popup-title:focus { outline:none; }
+
+.opening-deal-popup .visual-deal-editor:has(.deal-flight-layer) { position:relative; isolation:isolate; }
+.deal-flight-layer { position:absolute; inset:0; z-index:10; pointer-events:none; }
+.deal-flight-layer .deal-flight { position:absolute; top:0; left:0; width:48px; }
+.opening-deal-popup .visual-deal-toolbar .deal-pack { position:relative; z-index:11; transform:translateZ(0); }
