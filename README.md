@@ -13,6 +13,7 @@ Current release: **v0.13.7**. Choose from 147 playable preset entries covering 8
 - Remove the embedded Players panel and duplicate section heading; place player count and teams side by side, retain real warnings, and remove redundant help buttons. Keep the seating graphic compact.
 - Changing the number of players resets teams to individual competition (1 vs. 1 or FFA) and retains the existing reset of custom opening assignments. Choosing a preset still applies that preset's teams.
 - Improve text contrast in difficulty explanations and other secondary menu labels; use warm-white or gold on forest and dark ink on gold selections. Keep the shared card-cell art unchanged.
+- Remove decorative embedded panel borders, fills and redundant inset padding across rule categories, opening steps and the deal editor, preset filtering and results, card editors, help, settings and soundboard. Use subtle dividers on the forest page; retain distinct controls, card cells, true task dialogs, and error states.
 
 ## v0.13.7 — Forest & Gold navigation and simplified customization
 
@@ -27,7 +28,7 @@ Current release: **v0.13.7**. Choose from 147 playable preset entries covering 8
 
 - Use flat dark forest-green menu backgrounds, warm-white text, gold outlines and gold blocks with dark text for primary actions and meaningful selections. Keep cream on playing-card faces and preserve meaningful gameplay colors. Avoid gradients and decorative shadows; reserve warning/error colors for genuine warnings and conflicts. Check normal, selected, disabled, and expanded-help text against its actual background; aim for at least 4.5:1 text contrast.
 - Reduce redundant headings, descriptions, success messages and buttons. Use straightforward English and useful setting summaries only when they reduce the need to navigate. Keep help available on demand.
-- Prefer one coherent settings surface with thin dividers, comfortable touch targets (at least 44px), and minimal visual borders. Keep one clear primary action, text-style secondary actions, and scrolling only when needed.
+- Prefer one continuous, borderless menu surface for structural sections and expanded help, with thin dividers, comfortable touch targets (at least 44px), and outlines reserved for actual controls, task dialogs, cards and meaningful warnings. Keep one clear primary action, text-style secondary actions, and scrolling only when needed.
 - Preserve a shared card-cell appearance, consistent, full-screen top-aligned customization pages, Back-only navigation, smooth transitions and reduced-motion support; reserve popups for smaller tasks. Do not use native platform pickers or confirmations.
 - Maintain draft-only release workflow: no publication without explicit instructions.
 

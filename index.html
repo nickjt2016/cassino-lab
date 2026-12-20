@@ -3381,6 +3381,110 @@ html,body,#app{background:#005d0b;color:#fff}
 .overlay .dialog .rules-content .sequence-requirement-heading .rules-reset { color: var(--menu-error); }
 .overlay .dialog .deck-customizer-footer > p { color: var(--menu-white); }
 
+/* One continuous menu surface. Structural groups organize content; they
+   are not embedded windows. Keep real inputs, choices, cards, task dialog
+   frames and conflict states visibly distinct. */
+.overlay .dialog .rules-content :is(
+  .rules-group, .player-setup-group, .custom-value-editor, .card-point-editor,
+  .deck-checklist, .variant-editor, .preset-filter-options, .preset-results,
+  .inline-setting-info, .rule-option-help, .difficulty-explanations,
+  .rules-lab-result, .sequence-calculation, .sequence-step, .sequence-refill,
+  .sequence-requirement, .sequence-allocation, .sequence-card-source,
+  .sequence-requirements, .sequence-legacy-settings, .sequence-add,
+  .rules-accordion, .variation-card
+):not(.has-rule-conflict):not(.rule-error) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding-inline: 0;
+}
+.overlay .dialog .rules-content :is(.rules-subheading,.sequence-section-heading) {
+  color: var(--menu-gold-text);
+}
+.overlay .dialog .rules-content .rules-group { margin-bottom: 0; }
+.overlay .dialog .rules-content .rules-group > .rules-setting:last-child {
+  border-bottom: 0;
+}
+.overlay .dialog .rules-content :is(.custom-value-editor,.card-point-editor,.variant-editor):not(.has-rule-conflict) {
+  margin-block: 4px 8px;
+  padding-block: 6px 8px;
+}
+.overlay .dialog .rules-content :is(.inline-setting-info,.rule-option-help,.difficulty-explanations) {
+  padding-block: 4px;
+}
+.overlay .dialog .rules-content :is(.rule-option-help p + p,.difficulty-explanations > div) {
+  border-color: var(--menu-line);
+}
+/* Presets remain a bounded, scrollable list, without a second frame. */
+.overlay .dialog .rules-content .preset-results .preset-option {
+  border-radius: 0;
+  border-bottom-color: var(--menu-line);
+}
+.overlay .dialog .rules-content .preset-results .preset-option:last-child { border-bottom: 0; }
+
+/* Opening steps read as a linear list, not a stack of inset cards. */
+.overlay .dialog .rules-content :is(.sequence-step,.sequence-requirement,.rules-accordion):not(.has-rule-conflict) {
+  border-bottom: 1px solid var(--menu-line);
+}
+.overlay .dialog .rules-content :is(.sequence-allocation,.sequence-requirements,.sequence-card-source,.sequence-legacy-settings):not(.has-rule-conflict) {
+  border-top: 1px solid var(--menu-line);
+}
+.overlay .dialog .rules-content :is(.sequence-step-heading,.sequence-refill details[open] > summary,.rules-accordion-head[aria-expanded="true"]) {
+  background: transparent;
+  border-radius: 0;
+}
+.overlay .dialog .rules-content :is(.sequence-step-toggle,.sequence-refill summary,.sequence-step-body,.sequence-allocation-options,
+  .sequence-requirement,.sequence-card-source > summary,.sequence-requirements > summary,.sequence-allocation > summary,
+  .sequence-legacy-settings > summary,.rules-accordion-head,.rules-accordion-body) {
+  padding-inline: 0;
+}
+.overlay .dialog .rules-content .sequence-step-actions { margin-right: 0; }
+.overlay .dialog .rules-content .sequence-step { margin-bottom: 3px; }
+.overlay .dialog .rules-content .sequence-step-body { padding-block: 6px 10px; }
+.overlay .dialog .rules-content .sequence-allocation-options { border-top-color: var(--menu-line); }
+.overlay .dialog .rules-content .sequence-add > summary {
+  border: 1px solid var(--menu-gold-border);
+  border-radius: 8px;
+  background: var(--menu-field);
+  color: var(--menu-gold-text);
+}
+.overlay .dialog .rules-content .sequence-add > div { padding: 0; }
+.overlay .dialog .rules-content .sequence-add button:not(:last-child) { border-bottom: 1px solid var(--menu-line); }
+
+/* The Deal cards task itself retains its window and interactive counters,
+   but the arrangement diagram and allocation toolbar share its surface. */
+.overlay .dialog :is(.visual-deal-map,.visual-deal-toolbar) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding-inline: 0;
+}
+.overlay .dialog .visual-deal-toolbar { border-bottom: 1px solid var(--menu-line); }
+.overlay .dialog .visual-deal-map { padding-block: 4px; }
+
+/* Settings, sound tests and the current-rules overview use the same
+   borderless grouping. Buttons and the selected state stay recognizable. */
+.overlay .dialog :is(.cpu-playtest-options,.soundboard-category,.soundboard-status,.soundboard-summary,.rules-points) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding-inline: 0;
+  color: var(--menu-white);
+}
+.overlay .dialog .cpu-playtest-options { margin: 0; padding-block: 0; }
+.overlay .dialog .cpu-playtest-options h3 { color: var(--menu-gold-text); }
+.overlay .dialog .cpu-playtest-options p { color: var(--menu-muted); }
+.overlay .dialog .cpu-playtest-options .cpu-test-toggle[aria-pressed="true"] {
+  background: var(--menu-gold); color: var(--menu-dark-ink); border-color: var(--menu-gold-border);
+}
+.overlay .dialog .cpu-playtest-options .cpu-test-toggle[aria-pressed="true"] em { color: var(--menu-dark-ink); }
+.overlay .dialog .soundboard-category { padding-block: 4px 8px; border-bottom: 1px solid var(--menu-line); }
+.overlay .dialog .soundboard-status { color: var(--menu-muted); }
+.overlay .dialog .soundboard-summary { color: var(--menu-muted); border-top: 1px solid var(--menu-line); }
+
 </style></head><body><div id="app"></div>
 <script>/* Fishing Lab — dependency-free, deterministic rules engine.
    This file is shared by the browser and the Node.js test suite. */
