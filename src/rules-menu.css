@@ -988,9 +988,9 @@
    opening assignments. Actual playing-card faces retain the paper artwork. */
 :root {
   --cell-red-ink: #ffb3a6;
-  --cell-excluded-ink: #c2c6b7;
-  --cell-excluded-red: #dba49d;
-  --cell-excluded-border: #907f51;
+  --cell-excluded-ink: #98a699;
+  --cell-excluded-red: #c89992;
+  --cell-excluded-border: #5f684e;
   --cell-count-background: #315a45;
 }
 .card-cell-grid:is(.deck-count-grid,.value-card-grid){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-items:stretch;min-width:0;}
@@ -1554,3 +1554,35 @@
 .overlay .dialog .soundboard-category { padding-block: 4px 8px; border-bottom: 1px solid var(--menu-line); }
 .overlay .dialog .soundboard-status { color: var(--menu-muted); }
 .overlay .dialog .soundboard-summary { color: var(--menu-muted); border-top: 1px solid var(--menu-line); }
+
+/* Field-width dropdowns: anchored to Players and Teams, never modal. */
+.rules-content .player-setup-controls .rules-setting.has-rule-conflict {
+  padding: 0; background: transparent; box-shadow: none;
+}
+.rules-content .player-setup-controls .rules-select-control:has(.themed-inline-options) { z-index: 8; }
+.rules-content .player-setup-controls .rules-select-control:has([aria-expanded="true"])::after { transform: translateY(-50%) rotate(180deg); }
+.rules-content .player-setup-controls .rules-select-control:has(select:disabled)::after { display: none; }
+.rules-content .player-setup-controls .themed-inline-options {
+  position: absolute; top: calc(100% + 4px); left: -1px; right: -1px;
+  box-sizing: border-box; padding: 3px; border-radius: 8px;
+  border: 1px solid var(--menu-gold-border); background: var(--menu-forest);
+  animation: themed-choice-appear .16s ease both;
+}
+.rules-content .themed-inline-options .themed-choice-option {
+  min-height: 44px; padding: 8px; gap: 4px; font-size: .875rem;
+}
+.rules-content .themed-inline-options .themed-choice-option span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.rules-content .player-setup-controls .rules-select-value { padding-right: 30px; }
+.rules-content .player-setup-controls .rules-select-control:has(select:disabled) .rules-select-value { padding-right: 12px; }
+@media(prefers-reduced-motion:reduce){.rules-content .player-setup-controls .themed-inline-options{animation:none;}}
+/* Compact direct bulk quantities; excluded cards recede without losing their labels. */
+.deck-customizer-content .deck-customizer-toolbar { display: grid; gap: 6px; }
+.deck-customizer-content .deck-bulk-options { display: grid; grid-template-columns: 1fr repeat(3,minmax(44px,1fr)); align-items: center; gap: 6px; color: var(--menu-white); }
+.deck-customizer-content .deck-bulk-options > span { font-weight: 600; }
+.overlay .dialog .deck-customizer-content .deck-bulk-options .deck-bulk-button {
+  display: grid; place-items: center; min-height: 44px; min-width: 0; padding: 6px; font-weight: 650; text-align: center;
+}
+.overlay .dialog .deck-customizer-content .deck-bulk-options .deck-bulk-button[aria-pressed="true"] {
+  background: var(--menu-gold); color: var(--menu-dark-ink);
+}
+.card-cell-grid .card-cell.is-excluded .card-cell-jester { opacity: .65; }

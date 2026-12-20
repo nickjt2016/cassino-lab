@@ -7,7 +7,7 @@ function harness(){
  const scroll=app.slice(app.indexOf('  function rememberVariationsScroll('),app.indexOf('  function restoreVariationsScroll('));
  const markup=app.slice(app.indexOf('  const SETTING_INFO = {'),app.indexOf('  function renderMenu()'));
  const state=app.slice(app.indexOf('  function openSettings('),app.indexOf("  app.addEventListener('change'"));
- return new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+artwork+scroll+markup+state+"return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,popup:renderOpeningDealPopup,steps:openingSteps,preview:openingPreview,act:(action,data)=>openingEditorAction('opening-visual-'+action,{dataset:data}),info:key=>{detailSetting=key;},difficultyInfo:()=>{difficultyInfoOpen=true;},rules:()=>({...draft}),effective:effectiveDraftRules,deck:updateDeckCards,card:updateOneDeckCard,openDeck:openDeckCustomizer,closeDeck:closeDeckCustomizer,cycleCard:cycleDeckCard,cycleAll:cycleAllDeckCards,values:updateCardValue,picker:()=>{valuePickerOpen=true;},selectCard:k=>{valueCardKey=k;}};")(E);
+ return new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+artwork+scroll+markup+state+"return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,popup:renderOpeningDealPopup,steps:openingSteps,preview:openingPreview,act:(action,data)=>openingEditorAction('opening-visual-'+action,{dataset:data}),info:key=>{detailSetting=key;},difficultyInfo:()=>{difficultyInfoOpen=true;},rules:()=>({...draft}),effective:effectiveDraftRules,deck:updateDeckCards,card:updateOneDeckCard,openDeck:openDeckCustomizer,closeDeck:closeDeckCustomizer,cycleCard:cycleDeckCard,cycleAll:cycleAllDeckCards,setAll:setAllDeckCards,summary:deckCompositionSummary,values:updateCardValue,picker:()=>{valuePickerOpen=true;},selectCard:k=>{valueCardKey=k;}};")(E);
 }
 test('Named decks have the requested ranks and legacy Italian decks migrate intact',()=>{
  for(const mode of ['40','52','54']){const r=E.rulesFor('classic',{deckMode:mode});assert.equal(E.makeDeck(r).length,Number(mode));assert.equal(E.validateRules(r).playable,true);}
@@ -83,4 +83,20 @@ test('Build requirements use clear table-card terminology without changing saved
  assert.match(h.html(),/A new build must include any existing stacks at the same value/);
  h.set('absorbMatching',true);assert.equal(h.rules().absorbMatching,true);
  h.set('mergeSameValue',true);assert.equal(h.rules().mergeSameValue,true);
+});
+
+test('Direct bulk quantities and duplicate copy totals reflect the deck composition',()=>{
+ const h=harness();h.open('newgame');h.openDeck();
+ assert.equal(h.summary(),'52 cards · 0 copies');
+ assert.equal((h.html().match(/data-action="deck-count-all"/g)||[]).length,3);
+ for(const [count,total,copies] of [[2,116,58],[0,0,0],[1,58,0]]){
+  h.setAll(count);
+  assert.equal(h.summary(),total+' cards · '+copies+' copies');
+  assert.ok(Object.values(E.deckComposition(h.rules())).every(n=>n===count));
+  assert.match(h.html(),new RegExp('data-action="deck-count-all" data-value="'+count+'"[^>]*aria-pressed="true"'));
+ }
+ h.cycleCard('S1');
+ assert.equal(h.summary(),'59 cards · 1 copy');
+ assert.match(h.html(),/<b>59 cards<\/b><span>1 copy<\/span>/);
+ h.setAll(0);h.cycleCard('H2');assert.equal(h.summary(),'1 card · 0 copies');
 });

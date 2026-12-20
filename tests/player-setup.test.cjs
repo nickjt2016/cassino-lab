@@ -31,10 +31,10 @@ test('Player Setup exposes all counts; Custom seats and team choices follow ever
    assert.equal((html.match(/data-seat="/g)||[]).length,n);
    assert.match(html,/data-seat="0" data-team="none" data-seat-x="160\.00" data-seat-y="190\.00"/);
    assert.equal(h.maximum(),Math.floor(52/n));
-   const control=html.match(/<button[^>]*id="rule-teamMode"[\s\S]*?<\/button>/)[0];
-   assert.match(control,/data-action="cycle-team-mode"/);
+   const control=html.match(/<button[^>]*id="rule-teamMode-trigger"[\s\S]*?<\/button>/)[0];
+   assert.match(control,/data-action="themed-select"/);
    assert.equal(/\bdisabled\b/.test(control),n!==4&&n!==6);
-   assert.doesNotMatch(html,/<select id="rule-teamMode"/);
+   assert.match(html,/<select[^>]*id="rule-teamMode"[^>]*>/);
    assert.doesNotMatch(html,/setup-seat-legend/);
  }
  h.set('teamMode','pairs');html=h.html();assert.match(html,/data-seat="3" data-team="0"/);assert.doesNotMatch(html,/setup-seat-legend|>Team 3</);
@@ -60,7 +60,7 @@ test('Legacy partnerships migrate; every competitive arrangement is playable',()
  assert.equal(E.validateRules(E.rulesFor('classic',{teamMode:'pairs'})).playable,false);
  const h=harness();h.open('newgame');h.set('teamMode','pairs');
  assert.equal(h.rules().teamMode,'freeForAll');
- assert.match(h.html(),/<button[^>]*id="rule-teamMode"[^>]*disabled[^>]*><span>1 vs\. 1<\/span>/);
+ assert.match(h.html(),/<button[^>]*id="rule-teamMode-trigger"[^>]*disabled[^>]*><span class="rules-select-value">1 vs\. 1<\/span>/);
  h.set('playerCount',4);h.set('teamMode','pairs');assert.equal(h.rules().teamMode,'pairs');
  assert.doesNotMatch(h.html(),/data-action="apply-settings"[^>]*disabled/);
  h.set('playerCount',2);assert.equal(h.rules().teamMode,'freeForAll');assert.equal(E.validateRules(h.effective()).playable,true);
@@ -104,10 +104,12 @@ test('Arrangement labels match the selected player count without redundant help'
  for(let n=2;n<=6;n++){
   h.set('playerCount',n);
   assert.deepEqual(h.teams(n).map(row=>row[1]),expected[n]);
+  const select=h.html().match(/<select[^>]*id="rule-teamMode"[^>]*>([\s\S]*?)<\/select>/)[1];
+  assert.deepEqual([...select.matchAll(/<option[^>]*>([^<]+)<\/option>/g)].map(m=>m[1]),expected[n]);
   const labels=[];
   for(let i=0;i<expected[n].length;i++){
-   const html=h.html(),control=html.match(/<button[^>]*id="rule-teamMode"[\s\S]*?<\/button>/)[0];
-   labels.push(control.match(/<span>([^<]+)<\/span>/)[1]);
+   const html=h.html(),control=html.match(/<button[^>]*id="rule-teamMode-trigger"[\s\S]*?<\/button>/)[0];
+   labels.push(control.match(/<span class="rules-select-value">([^<]+)<\/span>/)[1]);
    h.cycle();
   }
   assert.deepEqual(labels,expected[n]);
@@ -119,7 +121,7 @@ test('Arrangement labels match the selected player count without redundant help'
  h.set('teamMode','pairs');assert.equal(h.summary(),'6 players · 2 vs. 2 vs. 2');
  h.set('playerCount',4);assert.equal(h.summary(),'4 players · FFA');
  h.set('playerCount',2);assert.equal(h.summary(),'2 players · 1 vs. 1');
- const fixed=h.html().match(/<button[^>]*id="rule-teamMode"[^>]*>/)[0];assert.match(fixed,/disabled/);
+ const fixed=h.html().match(/<button[^>]*id="rule-teamMode-trigger"[^>]*>/)[0];assert.match(fixed,/disabled/);
 });
 
 test('Team cycle wraps, preserves color assignments, and is fixed for 2, 3 and 5 players',()=>{
@@ -131,7 +133,7 @@ test('Team cycle wraps, preserves color assignments, and is fixed for 2, 3 and 5
  h.cycle();assert.equal(h.rules().teamMode,'freeForAll');
  h.set('playerCount',6);
  for(const mode of ['pairs','triples','freeForAll']){h.cycle();assert.equal(h.rules().teamMode,mode);}
- assert.match(app,/control\.outerHTML=teamCycleControl\(preview\)/);
+ assert.match(app,/control\.outerHTML=teamDropdownControl\(preview\)/);
  assert.match(app,/action==='cycle-team-mode'&&modal==='settings'/);
 });
 
@@ -144,14 +146,13 @@ test('Two-player seating preview has blue and red; multiplayer FFA CPUs are grey
  }
 });
 
-test('Fixed team options retain the same left alignment as cycling controls',()=>{
- const css=fs.readFileSync(path.join(__dirname,'../src/compact.css'),'utf8');
- assert.match(css,/\.rules-setting \.team-cycle-control\{[^}]*padding:6px 9px;[^}]*text-align:left/);
- assert.match(css,/\.rules-setting \.team-cycle-control:disabled\{[^}]*justify-content:flex-start/);
+test('Fixed team options retain the same alignment as player dropdowns',()=>{
+ const css=fs.readFileSync(path.join(__dirname,'../src/rules-menu.css'),'utf8');
+ assert.match(css,/\.player-setup-controls \.rules-select-control:has\(select:disabled\)::after \{ display: none;/);
  const h=harness();h.open('newgame');
  for(const n of [2,3,5]){
   h.set('playerCount',n);
-  const control=h.html().match(/<button[^>]*id="rule-teamMode"[\s\S]*?<\/button>/)[0];
+  const control=h.html().match(/<button[^>]*id="rule-teamMode-trigger"[\s\S]*?<\/button>/)[0];
   assert.match(control,/\bdisabled\b/);assert.doesNotMatch(control,/<svg/);
   assert.match(control,n===2?/>1 vs\. 1<\/span>/:/>FFA<\/span>/);
  }

@@ -182,6 +182,6 @@ test('Players category is borderless, uses paired controls, and does not repeat 
  assert.match(html,/id="rule-teamMode"/);
  assert.match(html,/data-action="difficulty-info"/);
  h.set('playerCount',6);h.set('teamMode','pairs');h.set('playerCount',5);
- assert.match(h.html(),/id="rule-teamMode"[^>]*disabled[^>]*><span>FFA<\/span>/);
+ assert.match(h.html(),/id="rule-teamMode-trigger"[^>]*disabled[^>]*><span class="rules-select-value">FFA<\/span>/);
  assert.equal(h.rules().teamMode,'freeForAll');
 });
