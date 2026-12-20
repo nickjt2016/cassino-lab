@@ -961,3 +961,65 @@
 .dialog:has(.rules-content) .rules-issue-links button small { font-size: .6875rem; font-weight: 500; color: var(--rules-muted); }
 .rules-content .card-point-editor .value-picker-scroll { grid-column: 1 / -1; min-width: 0; }
 .rules-content .card-point-editor .value-picker-button { width: 100%; }
+
+/* v0.13.6 — App-rendered choice lists, never an Android native picker. */
+.dialog:has(.themed-select-trigger),.dialog:has(.themed-choice-shade){position:relative;}
+.rules-content .rules-select-control > select[hidden]{display:none!important;pointer-events:none;}
+.rules-content .themed-select-trigger {display:flex;align-items:center;justify-content:flex-start;flex:1;min-width:0;width:100%;min-height:46px;padding:0;background:transparent;border:0;border-radius:8px;color:inherit;text-align:left;cursor:pointer;}
+.rules-content .themed-select-trigger:disabled{color:inherit;cursor:not-allowed;background:transparent;}
+.rules-content .themed-select-trigger .rules-select-value{pointer-events:none;}
+.rules-content .build-bound-combo .rules-select-control{flex:0 0 78px;width:78px;}
+.rules-content .build-bound-combo .rules-select-value{padding:10px 25px 10px 8px;}
+.rules-content .build-bound-combo .rules-select-control::after{right:9px;width:12px;}
+.themed-choice-shade{position:absolute;inset:0;z-index:30;display:grid;place-items:center;padding:14px;background:#17392d80;animation:themed-choice-appear .16s ease both;}
+@keyframes themed-choice-appear{from{opacity:0}to{opacity:1}}
+.themed-choice-sheet{width:100%;max-height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #c9c4ae;border-radius:16px;background:#f6f2e6;color:#27392b;box-shadow:0 12px 30px #122a2455;}
+.themed-choice-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid #d7d0bd;color:#205740;font-size:1.05rem;}
+.themed-choice-close{min-width:44px;min-height:44px;border:1px solid #d2cbb8;border-radius:9px;background:#f3eddf;color:#205740;font-size:1.6rem;}
+.themed-choice-list{overflow:auto;overscroll-behavior:contain;min-height:0;padding:6px;}
+.themed-choice-option{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;width:100%;min-height:48px;padding:10px 12px;border:1px solid transparent;border-bottom-color:#ded8c7;border-radius:6px;background:transparent;color:#35392c;font:500 1rem/1.4 system-ui,sans-serif;}
+.themed-choice-option[aria-selected="true"]{background:#e0ebd9;border-color:#b2c7a9;color:#205740;font-weight:650;}
+.themed-choice-option:disabled{opacity:.48;cursor:not-allowed;}
+.themed-choice-mark{color:#205740;font-size:1.25rem;font-weight:700;}
+.themed-choice-option:focus-visible,.themed-choice-close:focus-visible{outline:3px solid #a47a34;outline-offset:-3px;}
+.themed-copy-sheet textarea{margin:12px;min-height:160px;max-height:45dvh;background:#fffcf4;color:#27392b;border:1px solid #c9c4ae;border-radius:8px;padding:10px;resize:vertical;font:inherit;}
+@media(prefers-reduced-motion:reduce){.themed-choice-shade{animation:none;}}
+/* One grid and cell face used for composition, values, points and opening assignments. */
+.card-cell-grid:is(.deck-count-grid,.value-card-grid){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-items:stretch;min-width:0;}
+:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell {
+  min-width:0;min-height:56px;display:flex;align-items:center;justify-content:center;gap:3px;position:relative;padding:6px 4px;
+  border:1px solid #c9c4ae;border-radius:7px;background:#fffdf7;color:#272a23;box-shadow:0 1px 1px #4d3c1710;opacity:1;
+}
+:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell.red-card{color:#a52c31;}
+:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell .deck-cell-face{font:700 clamp(16px,4.6vw,22px)/1.15 Georgia,serif;white-space:nowrap;}
+:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell-joker.card-cell-wide .deck-cell-face{font:650 .82rem/1.2 system-ui,sans-serif;white-space:normal;}
+:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell .deck-cell-count{font:650 .72rem/1 system-ui,sans-serif;padding:4px 3px;min-width:0;border-radius:4px;background:#e4eadb;color:#205740;box-shadow:none;}
+:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell.is-excluded{background:#e9e6dc;border-color:#cfccbf;color:#77796c!important;box-shadow:none;opacity:1;}
+:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell.is-excluded .deck-cell-count{color:#666b5c;background:#dad7cd;}
+:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell:is(.selected,.is-current){border-color:#205740;background:#e0ebd9;box-shadow:inset 0 0 0 1px #205740;}
+:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell[data-count="2"]{border-color:#5e8061;}
+:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell[data-count="2"] .deck-cell-count{background:#205740;color:#fffdf7;}
+.card-cell-grid .card-cell-wide{grid-column:span 2;}
+.deck-customizer-head .new-game-back{border:0;background:transparent;color:#205740;padding:4px 0;min-height:32px;font:650 .9rem/1.3 system-ui,sans-serif;}
+@media(max-width:350px){.card-cell-grid:is(.deck-count-grid,.value-card-grid){gap:4px;}}
+/* State accents are layered on top of the identical shared card face. */
+:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell.is-assigned{box-shadow:inset 0 0 0 2px #ba9344;}
+:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell.is-reserved{box-shadow:inset 0 0 0 2px #5489c4;}
+:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell.is-current{box-shadow:inset 0 0 0 3px #3b9c76;}
+/* Explicitly style the remaining browser controls; native keyboards are only
+   used for actual text/number entry. The existing toggle switch stays intact. */
+.rules-content :is(input[type="checkbox"],input[type="radio"]):not(.var-toggle input){
+  appearance:none;-webkit-appearance:none;position:relative;display:inline-grid;place-items:center;width:20px;height:20px;min-height:20px;flex:none;margin:0;border:1.5px solid #9eaa93;border-radius:4px;background:#fffdf7;color:#fff;cursor:pointer;
+}
+.rules-content input[type="radio"]:not(.var-toggle input){border-radius:50%;}
+.rules-content :is(input[type="checkbox"],input[type="radio"]):not(.var-toggle input):checked{background:#205740;border-color:#205740;}
+.rules-content input[type="checkbox"]:not(.var-toggle input):checked::after{content:"";width:10px;height:6px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:translateY(-1px) rotate(-45deg);}
+.rules-content input[type="radio"]:checked::after{content:"";width:8px;height:8px;border-radius:50%;background:#fff;}
+.rules-content :is(input[type="checkbox"],input[type="radio"]):disabled{opacity:.5;cursor:not-allowed;}
+.rules-content input[type="range"]{appearance:none;-webkit-appearance:none;background:transparent;height:44px;}
+.rules-content input[type="range"]::-webkit-slider-runnable-track{height:6px;background:#d8dcca;border-radius:8px;}
+.rules-content input[type="range"]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;background:#205740;border:2px solid #fffdf7;border-radius:50%;box-shadow:0 0 0 1px #205740;}
+.rules-content input[type="range"]::-moz-range-track{height:6px;background:#d8dcca;border-radius:8px;}
+.rules-content input[type="range"]::-moz-range-thumb{width:20px;height:20px;background:#205740;border:2px solid #fffdf7;border-radius:50%;}
+.rules-content input[type="number"]{appearance:textfield;-moz-appearance:textfield;}
+.rules-content input[type="number"]::-webkit-inner-spin-button,.rules-content input[type="number"]::-webkit-outer-spin-button{appearance:none;-webkit-appearance:none;margin:0;}

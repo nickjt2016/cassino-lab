@@ -7,10 +7,10 @@ function setupUI(){
   const markup=section('  const SETTING_INFO = {','  function renderMenu()');
   const state=section('  function openSettings(',"  app.addEventListener('change'");
   return new Function('E',`let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;
-    let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String,isRed=c=>c.suit==='H'||c.suit==='D'||c.jokerColor==='red';
+    let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},rememberVariationsScroll=()=>{},escapeHtml=String,isRed=c=>c.suit==='H'||c.suit==='D'||c.jokerColor==='red';
     ${markup}${state}
     return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,effective:effectiveDraftRules,rules:()=>draft,
-      point:updateCardPoints,pointCard:key=>pointCardKey=key,openPickers:()=>{pointPickerOpen=true;valuePickerOpen=true;},info:key=>detailSetting=key};`)(E);
+      point:updateCardPoints,pointCard:key=>pointCardKey=key,openDeck:openDeckCustomizer,closeDeck:closeDeckCustomizer,cycleCard:cycleDeckCard,cycleAll:cycleAllDeckCards,openPickers:()=>{pointPickerOpen=true;valuePickerOpen=true;},info:key=>detailSetting=key};`)(E);
 }
 test('Complete new profiles are selectable with their actual scoring and capture options',()=>{
   const h=setupUI();h.open('newgame');
@@ -125,4 +125,31 @@ test('Tuxedo explains its heart-and-diamond claim without implying yellow cards 
   const option=E.PROFILE_RULE_OPTIONS.find(o=>o.key==='orangeClaims');
   assert.match(option.label,/Heart-and-diamond/);assert.match(option.description,/one heart and one diamond/);
   assert.doesNotMatch(option.description,/yellow|orange/i);
+});
+
+test('Deck edits update the customization draft immediately and share the plain card-cell grid',()=>{
+ const h=setupUI();h.open('newgame');h.openDeck();
+ let html=h.html();assert.match(html,/class="deck-count-grid card-cell-grid"/);
+ assert.doesNotMatch(html,/DECK COMPOSITION|Apply deck|>Cancel<\/button>|card-grid-suit/);
+ assert.match(html,/data-action="deck-count" data-id="S1" data-count="1"/);
+ assert.match(html,/data-action="deck-count" data-id="X1" data-count="0"/);
+ h.cycleCard('S1');assert.equal(E.deckComposition(h.rules()).S1,2);
+ assert.match(h.html(),/data-action="deck-count" data-id="S1" data-count="2"/);
+ h.closeDeck();assert.equal(E.deckComposition(h.rules()).S1,2);
+ assert.match(h.html(),/104 — 2 standard decks/);
+});
+test('All customization selects are hidden data controls with themed triggers',()=>{
+ const h=setupUI();h.open('newgame');h.set('customizeCardValues',true);h.set('buildRange','custom');
+ const html=h.html();
+ assert.ok((html.match(/<select hidden tabindex="-1" aria-hidden="true"/g)||[]).length>20);
+ assert.equal((html.match(/<select[ >]/g)||[]).length,(html.match(/<select hidden tabindex="-1" aria-hidden="true"/g)||[]).length);
+ assert.equal((html.match(/<select[ >]/g)||[]).length,(html.match(/data-action="themed-select" role="combobox"/g)||[]).length);
+ assert.match(html,/data-action="themed-select" role="combobox" aria-haspopup="listbox"/);
+ assert.doesNotMatch(app,/window\.prompt/);
+});
+test('All new opponents are named Bot 1 through Bot 5',()=>{
+ for(let n=2;n<=6;n++){
+  const match=E.newMatch(E.rulesFor('classic',{playerCount:n,remainderMode:'uneven'}));
+  assert.deepEqual(match.players.map(p=>p.name),['You',...Array.from({length:n-1},(_,i)=>'Bot '+(i+1))]);
+ }
 });

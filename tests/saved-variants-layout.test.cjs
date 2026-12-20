@@ -17,7 +17,7 @@ function harness(storage,current=E.rulesFor(),old=null){
 test('Multiple named variants persist independently, including custom decks and card values',()=>{
  const store=memory(),h=harness(store);h.open('newgame');
  h.openDeck();h.cycleAll();for(const id of ['S1','H1','D1','C1','S2','H2','D2','C2','X1','X2'])h.cycleCard(id);
- h.cycleCard('X1');h.cycleCard('S1');h.closeDeck(true);
+ h.cycleCard('X1');h.cycleCard('S1');h.closeDeck();
  h.set('initialTableSize',0);h.set('handSize',2);h.set('customizeCardValues',true);h.selectCard('X1');h.values('primaryValue','30');h.values('secondaryValue','20');h.selectCard('X2');h.values('primaryValue','17');h.difficulty('expert');
  const first=h.save('My Joker Rules');assert.equal(first.ok,true);const snapshot=h.rules();
  h.set('builds',false);const second=h.save('No Builds');assert.equal(second.ok,true);assert.notEqual(first.id,second.id);

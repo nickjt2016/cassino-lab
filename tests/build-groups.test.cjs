@@ -38,7 +38,7 @@ test('Toolbar puts score in freed center space between the two control clusters'
   const right=html.slice(html.indexOf('class="header-actions"'));
   assert.match(left,/data-action="home"[\s\S]*data-action="menu"/);
   assert.match(right,/data-action="hint"[\s\S]*data-action="undo"/);
-  assert.match(html,/Computer · 12 pts/);
+  assert.match(html,/Bot 1 · 12 pts/);
   assert.equal((app.match(/class="opponent-tag"/g)||[]).length,1);
 });
 test('New and extended builds fade the new panel only after the cards land',()=>{

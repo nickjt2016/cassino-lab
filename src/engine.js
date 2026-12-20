@@ -1275,7 +1275,7 @@
     "id": "african",
     "name": "African Casino (Swazi)",
     "group": "Major variations",
-    "note": "Jonathan Dushoff’s Swazi account; multi-action turns, shared partnership piles and top-card augmentation. Computer opponents insist on complete captures and available friendly-build augmentation.",
+    "note": "Jonathan Dushoff’s Swazi account; multi-action turns, shared partnership piles and top-card augmentation. Bot opponents insist on complete captures and available friendly-build augmentation.",
     "status": "playable",
     "partial": false,
     "source": "https://www.pagat.com/fishing/african_casino.html"
@@ -3931,7 +3931,7 @@
     dealer=dealer==null?(rules.turnDirection===-1?1:n-1):((dealer%n)+n)%n;
     const state = {
       rules: { ...rules }, players: Array.from({length:n},(_,i)=>({
-        name:i===0?'You':n===2?'Computer':'CPU '+i,
+        name:i===0?'You':'Bot '+i,
         hand:[],captured:[],sweeps:0,captureBonuses:{sameSuit:0,largeCapture:0,previousCard:0,identical:0,sweepSetup:0},score:scores[i]||0,...(rules.seepRules?{sweepPoints:0}:{})
       })), table: [], stock: shuffle(makeDeck(rules), random),
       dealer, turn: seatAfter(rules,dealer), lastCapture: null, nextId: 1, extraTurnFor: null, lastActor: null, unclaimed: [],
@@ -6007,7 +6007,7 @@
     if(!options.length){
       const fallback=legalActions(state,()=>false,false,limits).next();
       if(!fallback.done)return fallback.value;
-      throw new Error('CPU playtest restrictions leave no legal move. Change the temporary restrictions in Settings to continue.');
+      throw new Error('Bot playtest restrictions leave no legal move. Change the temporary restrictions in Settings to continue.');
     }
     let best=options[0],bestScore=-Infinity;
     for(const move of options){

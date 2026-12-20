@@ -116,7 +116,7 @@ test('Arrangement labels and information match the selected player count',()=>{
   const info=html.match(/<div class="inline-setting-info rule-option-help"[^>]*>([\s\S]*?)<\/div>/)[1];
   assert.deepEqual([...info.matchAll(/<p><b>([^<]+)<\/b>/g)].map(m=>m[1]),expected[n]);
   assert.doesNotMatch(info,/Inactive:/);
-  if(n===2)assert.match(info,/one CPU opponent/);
+  if(n===2)assert.match(info,/one bot opponent/);
   else assert.match(info,new RegExp('all '+n+' players compete independently'));
   if(n===4)assert.match(info,/Two teams of two/);
   if(n===6){assert.match(info,/Three teams of two/);assert.match(info,/Two teams of three/);}
