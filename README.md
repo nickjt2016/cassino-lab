@@ -6,7 +6,16 @@ A single-player browser card game based on classic **Cassino**, designed as the 
 
 Once GitHub Pages is enabled, open **https://nickjt2016.github.io/cassino-lab/** on Android, desktop, or another modern browser. This is a hosted browser app: updates to `index.html` will be published at the same URL.
 
-Current release: **v0.13.8**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
+Current release: **v0.13.9**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
+
+## v0.13.9 — Forest & Gold card selectors and compact customization
+
+- Use the same green and gold cells for deck composition, card values, scoring cards, and opening allocations, distinguishing excluded, single-copy and double-copy states with muted and gold count treatments. Keep actual playing-card faces unchanged.
+- Excluded (0×) cells fade further into the forest background; choose all-card quantities directly with 0×, 1×, and 2× buttons. Display total cards and extra duplicate copies instead of distinct cards.
+- Players and Teams open custom, field-width dropdowns directly below their controls, without a backdrop or separate dialog. Fixed team arrangements remain disabled.
+- Keep Players and Teams labels and fields aligned even when a conflict applies to one or both; show the shared error explanation once beneath the full row.
+- Expand blocking issues and warnings to their natural height using available menu space. Keep the disclosure and Start Game (on Customize only) visible; longer lists scroll only when necessary. Preserve direct links to the affected settings.
+- Restore the existing jester emblem and star index for the black and red jokers instead of spelling out their names. Keep accessible names and suit-specific joker symbols.
 
 ## v0.13.8 — flat menus, readable text and compact player setup
 
@@ -26,7 +35,7 @@ Current release: **v0.13.8**. Choose from 147 playable preset entries covering 8
 
 ### UI conventions for future menus
 
-- Use flat dark forest-green menu backgrounds, warm-white text, gold outlines and gold blocks with dark text for primary actions and meaningful selections. Keep cream on playing-card faces and preserve meaningful gameplay colors. Avoid gradients and decorative shadows; reserve warning/error colors for genuine warnings and conflicts. Check normal, selected, disabled, and expanded-help text against its actual background; aim for at least 4.5:1 text contrast.
+- Use flat dark forest-green menu backgrounds, warm-white text, gold outlines and gold blocks with dark text for primary actions and meaningful selections. Keep cream on gameplay card faces; selection cells use the Forest & Gold menu palette. Preserve meaningful gameplay colors. Avoid gradients and decorative shadows; reserve warning/error colors for genuine warnings and conflicts. Check normal, selected, disabled, and expanded-help text against its actual background; aim for at least 4.5:1 text contrast.
 - Reduce redundant headings, descriptions, success messages and buttons. Use straightforward English and useful setting summaries only when they reduce the need to navigate. Keep help available on demand.
 - Prefer one continuous, borderless menu surface for structural sections and expanded help, with thin dividers, comfortable touch targets (at least 44px), and outlines reserved for actual controls, task dialogs, cards and meaningful warnings. Keep one clear primary action, text-style secondary actions, and scrolling only when needed.
 - Preserve a shared card-cell appearance, consistent, full-screen top-aligned customization pages, Back-only navigation, smooth transitions and reduced-motion support; reserve popups for smaller tasks. Do not use native platform pickers or confirmations.

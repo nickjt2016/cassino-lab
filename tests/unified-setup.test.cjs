@@ -182,6 +182,42 @@ test('Players category is borderless, uses paired controls, and does not repeat 
  assert.match(html,/id="rule-teamMode"/);
  assert.match(html,/data-action="difficulty-info"/);
  h.set('playerCount',6);h.set('teamMode','pairs');h.set('playerCount',5);
- assert.match(h.html(),/id="rule-teamMode"[^>]*disabled[^>]*><span>FFA<\/span>/);
+ assert.match(h.html(),/id="rule-teamMode-trigger"[^>]*disabled[^>]*><span class="rules-select-value">FFA<\/span>/);
  assert.equal(h.rules().teamMode,'freeForAll');
+});
+
+test('Expanded issue review contains every affected control and no submenu Start Game action',()=>{
+ const h=harness();h.open('newgame','choice');h.navigate('customize');h.navigate('category','players');
+ h.set('handSize',26);
+ assert.match(h.html(),/status-blocked/);
+ assert.doesNotMatch(h.html(),/id="rules-issues"/);
+ h.issues();let html=h.html();
+ const details=html.slice(html.indexOf('id="rules-issues"'));
+ assert.match(details,/role="region" aria-label="Rule issues" tabindex="0"/);
+ assert.match(html,/aria-expanded="true" aria-controls="rules-issues"/);
+ for(const [area,key] of [['players','playerCount'],['deck','deckCounts'],['deal','openingSequence'],['deal','replenishment']])
+   assert.match(details,new RegExp('data-action="rules-jump" data-value="'+area+'" data-key="'+key+'"'));
+ assert.doesNotMatch(details,/data-action="apply-settings"/);
+ h.back();h.issues();html=h.html();
+ assert.match(html,/id="rules-issues"/);
+ assert.match(html,/data-action="apply-settings"[^>]*disabled/);
+ h.navigate('category','players');h.set('handSize',4);h.back();
+ assert.doesNotMatch(h.html(),/data-action="rules-issues"/);
+});
+
+test('Player setup conflicts remain associated with both controls but display one full-row explanation',()=>{
+ const h=harness();h.open('newgame','choice');h.navigate('customize');h.navigate('category','players');
+ h.set('handSize',26);let html=h.html();
+ const controls=html.slice(html.indexOf('class="player-setup-controls"'),html.indexOf('class="rule-conflict-message player-setup-issues"'));
+ assert.match(controls,/id="rule-playerCount-trigger"[^>]*aria-invalid="true"|aria-invalid="true"[^>]*id="rule-playerCount-trigger"/);
+ assert.match(controls,/aria-describedby="rule-issues-player-setup"/);
+ assert.doesNotMatch(controls,/class="rule-conflict-message"/);
+ assert.match(html,/<\/div><\/div><div class="rule-conflict-message player-setup-issues" id="rule-issues-player-setup"/);
+ assert.equal((html.match(/id="rule-issues-player-setup"/g)||[]).length,1);
+ h.set('handSize',4);html=h.html();assert.doesNotMatch(html,/rule-issues-player-setup/);
+ h.set('scoreMode','basra');h.set('playerCount',3);html=h.html();
+ const note=html.match(/<div class="rule-conflict-message player-setup-issues"[^>]*>([\s\S]*?)<\/div>/)?.[1];
+ assert.ok(note);assert.equal((note.match(/Basra scoring is verified for two players/g)||[]).length,1);
+ const sharedControls=html.slice(html.indexOf('class="player-setup-controls"'),html.indexOf('class="rule-conflict-message player-setup-issues"'));
+ assert.equal((sharedControls.match(/aria-describedby="rule-issues-player-setup"/g)||[]).length,4);
 });

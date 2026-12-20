@@ -1195,7 +1195,7 @@ html,body,#app{background:#005d0b;color:#fff}
 .rules-status-line.status-blocked{color:#9b342d}
 .rules-status-line.status-warning{color:#865a1f}
 .rules-status-button{font:inherit;color:inherit;background:transparent;border:0;padding:5px 0;text-align:left;min-height:30px}
-.rules-issues{max-height:min(132px,22dvh);overflow-y:auto;border-top:1px solid #dfd4ba}
+.rules-issues{min-height:0;overflow-y:auto;border-top:1px solid #dfd4ba}
 .rules-issue{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #e4d9c1;font-size:11px;line-height:1.4}
 .rules-issue button{flex:none;border:0;background:transparent;color:#19583f;font-size:11px;font-weight:750;padding:5px 0}
 .rules-footer .rule-error,.rules-lab-result .rule-error{color:#98372c}

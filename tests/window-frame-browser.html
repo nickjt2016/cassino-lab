@@ -64,11 +64,61 @@ async function run(){
       click('[data-action="new-game-category"][data-value="'+key+'"]');await settle();check(key,bounds(),hub);
       if(['deck','turn','values','capture','build','score'].includes(key)){flat('.rules-group');results.push('Flat '+key+' groups');}
       if(key==='players'){
-       const count=app.querySelector('#rule-playerCount-trigger'),teams=app.querySelector('#rule-teamMode');
+       const count=app.querySelector('#rule-playerCount-trigger'),teams=app.querySelector('#rule-teamMode-trigger');
        const a=count.getBoundingClientRect(),b=teams.getBoundingClientRect();
        if(Math.abs(a.top-b.top)>1||a.right>b.left||Math.min(a.height,b.height)<43.5)throw Error('Player count and teams must share one row with touch-size controls');
        if(app.querySelector('.rules-group.player-setup-group,.player-setup-controls .rules-info,.new-game-rule-section .rules-page-heading'))throw Error('Redundant player setup framing or help');
        results.push('Borderless Players page and paired controls');
+       const openDropdown=id=>{
+        click('#'+id+'-trigger');const trigger=app.querySelector('#'+id+'-trigger'),list=app.querySelector('#'+id+'-options');
+        if(!list||app.querySelector('.themed-choice-shade'))throw Error('Expected anchored dropdown '+id);
+        const field=trigger.closest('.rules-select-control').getBoundingClientRect(),r=list.getBoundingClientRect();
+        if(Math.abs(r.width-field.width)>1||Math.abs(r.left-field.left)>1||r.top<field.bottom||r.top-field.bottom>6)throw Error('Dropdown not aligned with field '+id+': '+JSON.stringify([r.toJSON(),field.toJSON()]));
+        return list;
+       };
+       let playerOptions=openDropdown('rule-playerCount');
+       if(playerOptions.querySelectorAll('[role="option"]').length!==5)throw Error('Missing player options');
+       playerOptions.querySelectorAll('[role="option"]')[2].click();await settle();
+       let teamOptions=openDropdown('rule-teamMode');
+       if(teamOptions.querySelectorAll('[role="option"]').length!==2)throw Error('Missing four-player team options');
+       teamOptions.querySelectorAll('[role="option"]')[1].click();await settle();
+       if(draft.teamMode!=='pairs')throw Error('Team selection not saved');
+       playerOptions=openDropdown('rule-playerCount');playerOptions.querySelectorAll('[role="option"]')[0].click();await settle();
+       if(draft.teamMode!=='freeForAll'||draft.playerCount!==2||!app.querySelector('#rule-teamMode-trigger').disabled)throw Error('Team selection did not reset');
+       results.push('Field-width Players and Teams dropdowns and team reset');
+       updateDraftSetting('handSize',26);await settle();
+       const warnedCount=app.querySelector('#rule-playerCount-trigger').getBoundingClientRect(),warnedTeams=app.querySelector('#rule-teamMode-trigger').getBoundingClientRect();
+       const labels=[...app.querySelectorAll('.player-setup-controls .rules-setting-label')].map(el=>el.getBoundingClientRect());
+       const note=app.querySelector('.player-setup-issues')?.getBoundingClientRect(),row=app.querySelector('.player-setup-controls').getBoundingClientRect();
+       if(Math.abs(warnedCount.top-warnedTeams.top)>1||Math.abs(warnedCount.width-warnedTeams.width)>1||Math.abs(warnedCount.height-warnedTeams.height)>1||Math.abs(labels[0].top-labels[1].top)>1)throw Error('Warning distorted Players and Teams alignment');
+       if(!note||note.top<row.bottom||Math.abs(note.left-row.left)>1||Math.abs(note.width-row.width)>1)throw Error('Player issue not full width beneath both controls');
+       results.push('Player conflict preserves equal field geometry and full-width explanation');
+       const review=()=>{
+        click('[data-action="rules-issues"]');
+        const list=app.querySelector('#rules-issues'),footer=list.closest('.rules-footer'),header=app.querySelector('.rules-header');
+        if(!list||getComputedStyle(list).maxHeight!=='none')throw Error('Issue list still has an artificial height cap');
+        if(footer.getBoundingClientRect().bottom>innerHeight+1||footer.getBoundingClientRect().top<header.getBoundingClientRect().bottom-1)throw Error('Expanded issues overflow the page');
+        const links=[...list.querySelectorAll('[data-action="rules-jump"]')];
+        if(links.length<4)throw Error('Missing affected setting links');
+        if(innerHeight>=720&&list.scrollHeight>list.clientHeight+1)throw Error('Issue review needlessly scrolls on a tall screen');
+        list.scrollTop=list.scrollHeight;
+        const last=links.at(-1).getBoundingClientRect(),lb=list.getBoundingClientRect();
+        if(last.bottom>lb.bottom+1||last.top<lb.top-1)throw Error('Last affected setting cannot be reached');
+        return list;
+       };
+       let issues=review();check('Expanded issue review keeps the frame fixed',bounds(),hub);
+       if(app.querySelector('[data-action="apply-settings"]'))throw Error('Start Game leaked into submenu');
+       click('[data-action="rules-issues"]');if(app.querySelector('#rules-issues'))throw Error('Issues did not collapse');
+       click('[data-action="new-game-back"]');await settle();
+       issues=review();const start=app.querySelector('[data-action="apply-settings"]');
+       if(!start.disabled||start.getBoundingClientRect().bottom>innerHeight+1)throw Error('Start Game is not visibly blocked while reviewing issues');
+       const playerLink=issues.querySelector('[data-action="rules-jump"][data-key="playerCount"]');
+       playerLink.scrollIntoView({block:'nearest'});playerLink.click();await settle();
+       if(app.querySelector('#rules-issues')||rulesSection!=='players'||document.activeElement.id!=='rule-playerCount-trigger')throw Error('Issue link did not close the review and jump to Players');
+       updateDraftSetting('handSize',4);await settle();
+       if(app.querySelector('[data-action="rules-issues"]'))throw Error('Resolved issue remains visible');
+       results.push('Issue review expands to fit all links, scrolls if necessary, and jumps to exact setting');
+
        click('[data-action="difficulty-info"]');await settle();
        const help=app.querySelector('.difficulty-explanations'),heads=[...help.querySelectorAll('b')];
        const lum=rgb=>rgb.match(/[0-9.]+/g).slice(0,3).map(Number).map(n=>n/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);
@@ -81,7 +131,24 @@ async function run(){
        results.push('Difficulty labels and help text meet 4.5:1 contrast');
        click('[data-action="difficulty-info"]');await settle();
       }
-      if(key==='deck'){click('[data-action="customize-deck"]');await settle();check('Deck editor',bounds(),hub);click('[data-action="deck-editor-back"]');await settle();}
+      if(key==='deck'){
+       click('[data-action="customize-deck"]');await settle();check('Deck editor',bounds(),hub);
+       for(const [n,total,copies] of [[0,0,0],[1,58,0],[2,116,58],[1,58,0]]){
+        click('[data-action="deck-count-all"][data-value="'+n+'"]');const summary=app.querySelector('.deck-customizer-footer').textContent;
+        if(!summary.includes(total+' cards')||!summary.includes(copies+' copies')||app.querySelector('[data-action="deck-count-all"][data-value="'+n+'"]').getAttribute('aria-pressed')!=='true')throw Error('Incorrect bulk count or copy summary: '+summary);
+       }
+       for(const id of ['X1','X2','X3','X4','X5','X6']){click('[data-action="deck-count"][data-id="'+id+'"]');click('[data-action="deck-count"][data-id="'+id+'"]');}
+       results.push('Direct bulk options and duplicate-copy count');
+       const ace=()=>app.querySelector('[data-action="deck-count"][data-id="S1"]');
+       for(const [count,bg,badge] of [[1,'rgb(27, 73, 53)','rgb(49, 90, 69)'],[2,'rgb(27, 73, 53)','rgb(233, 204, 120)'],[0,'rgb(18, 59, 43)','rgba(0, 0, 0, 0)']]){
+        const el=ace(),face=getComputedStyle(el),number=getComputedStyle(el.querySelector('.deck-cell-count'));
+        if(Number(el.dataset.count)!==count||face.backgroundColor!==bg||number.backgroundColor!==badge)throw Error('Incorrect green selector state '+count);
+        click('[data-action="deck-count"][data-id="S1"]');await settle();
+       }
+       for(const id of ['X1','X2'])if(!app.querySelector('[data-id="'+id+'"] .card-cell-jester .joker-emblem'))throw Error('Joker emblem missing');
+       results.push('Green card cells distinguish 0, 1 and 2 copies with symbolic jokers');
+       click('[data-action="deck-editor-back"]');await settle();
+      }
       if(key==='deal'){flat('.sequence-step');flat('.sequence-refill');click('[data-action="opening-visual-open"]');await settle();const edit=bounds('.opening-deal-popup .dialog');if(edit[0]<0||edit[1]>innerHeight+1||edit[2]<=0)throw Error('Deal card popup escaped viewport');flat('.visual-deal-map');flat('.visual-deal-toolbar');results.push('Deal cards editor is an in-bounds task popup without nested frames');click('[data-action="opening-visual-close"]');await settle();}
       if(key==='values'){click('#rule-customizeCardValues');await settle();flat('.custom-value-editor');click('#rule-customizeCardValues');await settle();results.push('Flat card value editor');}
       if(key==='score'){click('#rule-customizeCardPoints');await settle();flat('.card-point-editor');click('#rule-customizeCardPoints');await settle();results.push('Flat card point editor');}
