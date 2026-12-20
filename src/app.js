@@ -3636,15 +3636,16 @@
   }
   // Draw the bent index and fingertips behind the card, then the thumb in front.
   const gripStyle=' fill="#efce79" stroke="#14382c" stroke-width=".85" stroke-linejoin="round" stroke-linecap="round"';
-  const dealFingers='<g class="deal-fingers" transform="translate(1.8 3) scale(.83)"'+gripStyle+'>'+
-    '<path d="M6 20Q5 24 4 26Q3 29 7 28L7 30Q7 32 10 32L17 32L20 17L16 12Z"/></g>';
-  const dealGrip='<g class="deal-grip" transform="translate(1.8 3) scale(.83)"'+gripStyle+'>'+
-    '<path d="M18.2 13Q20 11 21.5 13.2L25 18.2Q26.8 20.5 26.5 24L26.3 29L27 33L15 35L14 32Q10 30 9.7 26L6 17.7Q4.5 13.1 8 12.3Q10.9 11.8 12.5 15L16 21.5Q18.5 22.3 19.3 24.5L20 21L18.2 18.5Z"/></g>';
-  const dealQuiet='<g class="deal-quiet" transform="translate(0 4)" stroke="white" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round">'+
-    '<path d="M-.5 11A11 11 0 1 1 10.2 4"/>'+
-    '<g fill="white" stroke="none"><circle cx="-4" cy="-2.5" r="1.25"/><circle cx="4" cy="-2.5" r="1.25"/></g>'+
-    '<ellipse cy="2.6" rx="2.2" ry="2.6" stroke-width="1.35"/>'+
-    '<path fill="white" stroke="none" d="M4 15L1 10Q.3 8.3 2 7.5L1 4.1C.5 2.1 3 1.3 3.7 3.2L5.2 7.5Q6 6.1 7.5 6.6L10 7.6Q11.5 8.3 11 10L10 15Z"/></g>';
+  const dealFingers='<g class="deal-fingers"'+gripStyle+'>'+
+    '<path d="M6 21L16 13Q18 11 20 14L22.6 18Q24 20 23.6 24L23.5 28L24 31L14 32.5L13 30Q10 30 9 28Q5 29 5 26Z"/></g>';
+  const dealGrip='<g class="deal-grip"'+gripStyle+'>'+
+    '<path d="M13 30Q10.5 28.5 9.8 24.5L6.6 17Q5.3 13.3 8.5 12.8Q10.6 12.5 12 15.4L15 21.4Q18 23.3 18.6 26L18.5 29.5" stroke="none"/>'+
+    '<path d="M13 30Q10.5 28.5 9.8 24.5L6.6 17Q5.3 13.3 8.5 12.8Q10.6 12.5 12 15.4L15 21.4Q18 23.3 18.6 26" fill="none"/></g>';
+  const dealQuiet=color=>'<g class="deal-quiet" color="'+color+'" transform="translate(0 4)" stroke="white" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round">'+
+    '<path d="M-3.6 10.4A11 11 0 1 1 8.8 6.6"/>'+
+    '<g fill="white" stroke="none"><circle cx="-4" cy="-2.5" r="1.25"/><circle cx="4" cy="-2.5" r="1.25"/>'+
+    '<circle cy="3.4" r="2" fill="none" stroke="white" stroke-width="1.15"/>'+
+    '<path stroke="currentColor" stroke-width=".55" d="M-1.45 12V.5a1.45 1.45 0 0 1 2.9 0V6H4a1.48 1.48 0 0 1 0 2.96H2.5H4.6a1.42 1.42 0 0 1 0 2.84H2.5H4Q6 12 4.7 14L4 15H-.3Z"/></g></g>';
   function dealCardArt(slot,color,card){
     const suit=card&&(suitGlyph[card.jokerSuit||card.suit]||'');
     const rank=card?(card.suit==='X'?'★':rankLabel(card.rank)):'?';
@@ -3653,7 +3654,7 @@
     const corner='<text x="-10" y="-11" font-size="'+(rank==='10'?11:14)+'">'+rank+'</text><text x="-10" y="1" font-size="13">'+(suit||'')+'</text>';
     const tag='<g class="deal-assignment" fill="white"><text x="-15" y="-12" text-anchor="start" font-size="13">'+rank+suit+'</text></g>';
     const marks=face?corner+(held?'':'<g transform="rotate(180)">'+corner+'</g>'):
-      card?tag+dealQuiet:'<g transform="scale(1.1)">'+dealFish+'</g>';
+      card?tag+dealQuiet(color):'<g transform="scale(1.1)">'+dealFish+'</g>';
     return '<g color="white" fill="'+ink+'">'+(held?dealFingers:'')+
       '<rect x="-18" y="-25" width="36" height="50" rx="3" fill="'+(face?'#fff9ed':color)+'" stroke="#14382c" stroke-width="2"/><rect x="-18" y="-25" width="36" height="50" rx="3" fill="none" stroke="white" stroke-width=".8"/>'+marks+(held?dealGrip:'')+'</g>';
   }
