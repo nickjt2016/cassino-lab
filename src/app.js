@@ -2152,7 +2152,7 @@
     if(!markup){
       if(popup){const snapshot=windowSnapshot(popup);popup.remove();fadeWindowOut(snapshot);}
       if(parent?.hasAttribute('data-deal-popup-parent')){
-        parent.inert=false;parent.removeAttribute('data-deal-popup-parent');parent.removeAttribute('aria-hidden');parent.setAttribute('aria-modal','true');
+        parent.inert=false;parent.removeAttribute('data-deal-popup-parent');parent.removeAttribute('aria-hidden');if(root.classList.contains('setup-page'))parent.removeAttribute('aria-modal');else parent.setAttribute('aria-modal','true');
       }
       return;
     }
@@ -2167,7 +2167,7 @@
       animateWindowResize(panel,previous);
       if(change){fadeWindowOut(snapshot);fadeWindowIn(panel);}
     }
-    if(parent){parent.inert=true;parent.setAttribute('data-deal-popup-parent','');parent.setAttribute('aria-hidden','true');parent.setAttribute('aria-modal','false');}
+    if(parent){parent.inert=true;parent.setAttribute('data-deal-popup-parent','');parent.setAttribute('aria-hidden','true');if(!root.classList.contains('setup-page'))parent.setAttribute('aria-modal','false');}
     syncSetupFocus();
   }
   function render(mode = 'full') {
@@ -3157,7 +3157,7 @@
     const cards=E.allCards(draft);
     const counts=cards.map(card=>deckEditorCounts[card.id]||0),total=counts.reduce((sum,n)=>sum+n,0);
     const uniform=counts.every(n=>n===counts[0])?counts[0]:null,next=uniform===null?0:(uniform+1)%3;
-    return '<div class="dialog-head deck-customizer-head"><div><button type="button" class="new-game-back" data-action="deck-editor-back">‹ Back</button><h2 id="deck-customizer-title">Customize deck</h2></div><button type="button" data-action="deck-editor-back" class="icon-close" aria-label="Close deck customization">×</button></div>'+
+    return '<div class="dialog-head deck-customizer-head"><div><button type="button" class="new-game-back" data-action="deck-editor-back">‹ Back</button><h2 id="deck-customizer-title">Customize deck</h2></div>'+(newGameStage?'':'<button type="button" data-action="deck-editor-back" class="icon-close" aria-label="Close deck customization">×</button>')+'</div>'+
       '<div class="dialog-content deck-customizer-content"><div class="deck-customizer-toolbar"><p>Tap a card to cycle<br><b>0× → 1× → 2×</b></p><button type="button" class="deck-bulk-button" data-action="deck-count-all" aria-label="All cards: '+(uniform===null?'mixed quantities':uniform+' copies')+'. Set every card to '+next+' copies"><span>All cards</span><b>'+(uniform===null?'Mixed':uniform+'×')+'</b><small>Tap for '+next+'×</small></button></div>'+
       '<div class="deck-count-grid card-cell-grid" role="group" aria-label="Copies of each card">'+cardCellGrid(cards,deckCountCell)+'</div></div>'+
       '<div class="deck-customizer-footer"><p role="status" aria-live="polite"><b>'+total+' cards</b><span>'+counts.filter(n=>n>0).length+' distinct cards</span></p></div>';
@@ -3927,7 +3927,7 @@
   function renderNewGameMenu(){
     const stage=newGameStage,choice=stage==='choice',category=stage==='category';
     const title=choice?'New Game':stage==='customize'?'Customize':stage==='preset'?'Choose Preset':NEW_GAME_CATEGORIES.find(([key])=>key===rulesSection)?.[1]||RULE_TABS.find(([key])=>key===rulesSection)?.[1]||'Rules';
-    const back=choice?'':'<button type="button" class="new-game-back" data-action="new-game-back">‹ Back</button>';
+    const back='<button type="button" class="new-game-back" data-action="new-game-back">‹ Back</button>';
     let content='';
     if(choice){
       const available=hasSavedMatch&&E.validateRules(game.rules).playable;
@@ -3944,8 +3944,8 @@
       const reset='<button type="button" class="rules-reset new-game-reset" data-action="reset-defaults" data-value="'+(stage==='preset'?'preset':rulesSection)+'" '+(category&&draft.presetBlocker?'disabled':'')+'>Reset to default</button>';
       content=reset+content;
     }
-    return '<div class="dialog-head rules-header"><div>'+back+'<h2 id="setup-dialog-title" tabindex="-1">'+escapeHtml(title)+'</h2></div><button type="button" data-action="close" class="icon-close" aria-label="Close game setup">×</button></div>'+
-      '<div class="dialog-content variations-content unified-setup rules-content new-game-content'+(stage==='customize'?' customize-hub':'')+'" data-setup-frame="'+(choice?'compact':'fixed')+'">'+content+'</div>'+(choice?'':rulesFooter(stage==='customize'));
+    return '<div class="dialog-head rules-header"><div>'+back+'<h2 id="setup-dialog-title" tabindex="-1">'+escapeHtml(title)+'</h2></div></div>'+
+      '<div class="dialog-content variations-content unified-setup rules-content new-game-content'+(stage==='customize'?' customize-hub':choice?' new-game-choice':'')+'" data-setup-frame="fixed">'+content+'</div>'+(choice?'':rulesFooter(stage==='customize'));
   }
   function renderSettings(){
     if(!draft)draft=E.normalizeRules(game.rules);
@@ -4098,7 +4098,10 @@
   }
   function renderModal() {
     const body=renderDialogBody();
-    return `<div class="overlay" role="presentation"><section class="dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(modal==='menu'?'Settings':modal)}">${body}</section></div>`;
+    const setupPage=modal==='settings'&&!!newGameStage;
+    // A full-screen setup destination owns the viewport; the original screen
+    // stays mounted/inert only to preserve game state and return focus.
+    return `<div class="overlay${setupPage?' setup-page':''}" role="presentation"><section class="dialog" role="${setupPage?'region':'dialog'}"${setupPage?'':' aria-modal="true"'} aria-label="${escapeHtml(modal==='menu'?'Settings':modal)}">${body}</section></div>`;
   }
   function showExitConfirm() {
     exitReturnModal = modal === 'menu' ? 'menu' : '';
@@ -4393,6 +4396,7 @@
   function backNewGame(){
     if(newGameStage==='customize')navigateNewGame('choice');
     else if(newGameStage==='category'||newGameStage==='preset')navigateNewGame('customize');
+    else if(newGameStage==='choice'){newGameStage='';modal='';draft=null;render('overlay');if(app.ownerDocument){syncSetupFocus();applyPendingUpdate();}}
   }
   function startPreviousRules(){
     if(!hasSavedMatch||!E.validateRules(game.rules).playable)return;
@@ -5212,7 +5216,7 @@
     if (ev.key === 'Escape' && modal) {
       if(modal==='settings'&&openingDealPopupId){ev.preventDefault();return closeOpeningDealPopup();}
       if(modal==='settings'&&deckEditorCounts){ev.preventDefault();return closeDeckCustomizer();}
-      if(modal==='settings'&&newGameStage&&newGameStage!=='choice'){ev.preventDefault();return backNewGame();}
+      if(modal==='settings'&&newGameStage){ev.preventDefault();return backNewGame();}
       if(modal==='soundboard')return closeSoundboard();
       if (modal === 'exit-confirm') { cancelExit(); return; }
       modal = ''; render('overlay'); applyPendingUpdate(); if(screen==='game'&&!busy&&game.phase==='playing'&&game.turn!==0){toast='';botTurn();} return;

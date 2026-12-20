@@ -76,3 +76,19 @@ test('The flat palette preserves signature gold without disguising disabled acti
  assert.match(css,/\.overlay \.dialog:has\(> \.customize-hub\) > \.rules-footer \.dialog-actions > \.action-btn\.primary:not\(:disabled\) \{\s*background: var\(--menu-gold\); border-color: var\(--menu-gold-border\); color: var\(--rules-ink\)/);
  assert.match(css,/\.overlay \.dialog \.dialog-actions \.action-btn\.primary:disabled \{ background: #dedfd2/);
 });
+
+test('The setup flow fills the viewport instead of retaining a centered popup',()=>{
+ assert.match(app,/const setupPage=modal==='settings'&&!!newGameStage/);
+ assert.match(app,/setupPage\?' setup-page':''/);
+ assert.match(app,/setupPage\?'region':'dialog'/);
+ assert.match(css,/\.overlay\.setup-page > \.dialog:has\(> \.new-game-content\[data-setup-frame="fixed"\]\),[\s\S]*?width: 100%; max-width: none; height: 100dvh; max-height: 100dvh;[\s\S]*?border: 0; border-radius: 0/);
+ assert.match(css,/\.overlay\.setup-page > \.dialog > \.dialog-content \{ flex: 1 1 auto; min-height: 0; overflow-y: auto; \}/);
+});
+test('Forest and Gold is shared across menus and choice sheets; card art and errors remain distinct',()=>{
+ assert.match(css,/--menu-forest: #123b2b;/);
+ assert.match(css,/--rules-paper: var\(--menu-forest\);[\s\S]*?--rules-ink: var\(--menu-white\);[\s\S]*?--rules-error: var\(--menu-error\)/);
+ assert.match(css,/\.overlay \.dialog \.customize-hub \.new-game-preset-row \{\s*background: var\(--menu-gold\);/);
+ assert.match(css,/\.overlay \.themed-choice-sheet \{ background: var\(--menu-forest\); color: var\(--menu-white\);/);
+ assert.match(css,/\.overlay \.dialog \.menu-row\.danger-row \{ background: var\(--menu-error-panel\)/);
+ assert.match(css,/\.card-cell-grid \.card-cell \{[\s\S]*?background:#fffdf7;color:#272a23/);
+});

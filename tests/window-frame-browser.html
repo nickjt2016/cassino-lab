@@ -32,11 +32,12 @@ async function run(){
     const check=(name,got,expected)=>{if(got.some((n,i)=>Math.abs(n-expected[i])>1))throw Error(name+': '+got+' vs '+expected);results.push(name);};
     try{
      click('[data-action="setup-new-game"]');await settle();
-     const compact=bounds();click('[data-action="new-game-customize"]');
+     const entry=bounds();
+     if(Math.abs(entry[0])>1||Math.abs(entry[2]-innerHeight)>1||Math.abs(entry[3]-innerWidth)>1)throw Error('New Game did not fill the viewport');
+     click('[data-action="new-game-customize"]');
      const hubPanel=app.querySelector('.overlay > .dialog');
-     if(windowMotionEnabled() && hubPanel.animate && !windowSizeAnimations.has(hubPanel))throw Error('Expected a smooth resize from the compact entry screen');
-     await settle();const hub=bounds();
-     if(!(hub[2]>compact[2]))throw Error('Customize did not expand beyond the entry screen');
+     await settle();const hub=bounds();check('Full-screen New Game and Customize share page size',hub,entry);
+     if(hubPanel.querySelector('.icon-close'))throw Error('Full-screen navigation should only have Back');
      const content=hubPanel.querySelector('.customize-hub');
      if(innerWidth>=350&&innerHeight>=720&&content.scrollHeight>content.clientHeight+1)throw Error('Compact Customize requires scrolling at a typical phone size');
      if([...content.querySelectorAll('.customize-category-row,.new-game-utilities button')].some(row=>row.getBoundingClientRect().height<43.5))throw Error('Touch target shorter than 44px');
@@ -51,9 +52,11 @@ async function run(){
      for(const key of ['players','deck','deal','turn','values','capture','build','score']){
       click('[data-action="new-game-category"][data-value="'+key+'"]');await settle();check(key,bounds(),hub);
       if(key==='deck'){click('[data-action="customize-deck"]');await settle();check('Deck editor',bounds(),hub);click('[data-action="deck-editor-back"]');await settle();}
-      if(key==='deal'){click('[data-action="opening-visual-open"]');await settle();check('Deal cards editor',bounds('.opening-deal-popup .dialog'),hub);click('[data-action="opening-visual-close"]');await settle();}
+      if(key==='deal'){click('[data-action="opening-visual-open"]');await settle();const edit=bounds('.opening-deal-popup .dialog');if(edit[0]<0||edit[1]>innerHeight+1||edit[2]<=0)throw Error('Deal card popup escaped viewport');results.push('Deal cards editor is an in-bounds task popup');click('[data-action="opening-visual-close"]');await settle();}
       click('[data-action="new-game-back"]');await settle();
      }
+     click('[data-action="new-game-back"]');await settle();check('Back to full-screen entry',bounds(),entry);
+     click('[data-action="new-game-back"]');await settle();if(app.querySelector('.setup-page'))throw Error('Back did not return to home');results.push('Return to home');
      parent.postMessage({kind:'frame-checks',passed:results},'*');
     }catch(error){parent.postMessage({kind:'frame-checks',passed:results,error:String(error.stack||error)},'*');}
    },0);

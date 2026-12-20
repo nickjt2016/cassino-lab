@@ -64,6 +64,7 @@ test('New Game offers a direct restart and an ordered customization hub',()=>{
  assert.match(h.html(),/id="rules-area-deal"/);assert.doesNotMatch(h.html(),/id="rules-area-score"/);
  h.set('handSize',6);h.back();h.navigate('category','deal');assert.equal(h.rules().handSize,6);
  h.back();h.back();assert.match(h.html(),/Use Previous Rules/);
+ h.back();assert.equal(h.stage(),'');
 });
 
 test('Only the customization hub has game actions; all main submenus have their own reset',()=>{
@@ -71,7 +72,8 @@ test('Only the customization hub has game actions; all main submenus have their 
   assert.match(h.html(),/data-action="reset-defaults" data-value="all"/);
   assert.equal((h.html().match(/data-action="apply-settings"/g)||[]).length,1);
   assert.doesNotMatch(h.html(),/>Cancel<\/button>/);
-  assert.match(h.html(),/data-action="close"[^>]*aria-label="Close game setup"/);
+  assert.match(h.html(),/data-action="new-game-back"/);
+  assert.doesNotMatch(h.html(),/aria-label="Close game setup"/);
   for(const key of ['preset','players','deck','deal','turn','values','capture','build','score']){
     h.navigate(key==='preset'?'preset':'category',key);
     const html=h.html();
@@ -119,7 +121,7 @@ test('The simplified main menu still provides access to the Rules Lab and saved 
 
 test('Every customization page uses a fixed frame, including open and closed preset results',()=>{
  const h=harness();h.open('newgame','choice');
- assert.match(h.html(),/data-setup-frame="compact"/);
+ assert.match(h.html(),/new-game-choice" data-setup-frame="fixed"/);
  h.navigate('customize');assert.match(h.html(),/data-setup-frame="fixed"/);
  h.navigate('preset');
  assert.match(h.html(),/data-setup-frame="fixed"/);
