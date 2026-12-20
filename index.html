@@ -3003,7 +3003,7 @@ html,body,#app{background:#005d0b;color:#fff}
 .launch-screen .launch-actions .launch-settings { color: #f8f4e6; }
 .launch-screen .launch-actions button:focus-visible { outline: 3px solid var(--menu-gold-text); outline-offset: 3px; }
 .overlay, .overlay.opening-deal-popup { background: #122a2499; backdrop-filter: none; }
-.overlay .dialog { background: var(--menu-cream); border: 1px solid var(--menu-outline); border-radius: 18px; box-shadow: none; }
+.overlay .dialog { background: var(--menu-cream); border: 1px solid var(--menu-gold-border); border-radius: 18px; box-shadow: none; }
 .overlay .dialog-head { border-bottom: 1px solid #e2dac7; }
 .overlay .dialog .icon-close { background: var(--menu-control); border: 1px solid var(--menu-outline); color: var(--menu-green); border-radius: 9px; }
 .overlay .dialog .dialog-actions .action-btn { background: var(--menu-paper); border: 1px solid var(--menu-outline); color: #35432e; border-radius: 9px; box-shadow: none; }
@@ -3095,6 +3095,12 @@ html,body,#app{background:#005d0b;color:#fff}
   background: var(--rules-paper); border-top: 1px solid var(--rules-divider);
 }
 .dialog:has(> .customize-hub) > .rules-footer .dialog-actions > .action-btn.primary { flex: 1 1 100%; }
+
+/* Gold is a signature brand color, not a warning color. Match the home
+   screen's flat primary action while leaving secondary controls green. */
+.overlay .dialog:has(> .customize-hub) > .rules-footer .dialog-actions > .action-btn.primary:not(:disabled) {
+  background: var(--menu-gold); border-color: var(--menu-gold-border); color: var(--rules-ink);
+}
 
 </style></head><body><div id="app"></div>
 <script>/* Fishing Lab — dependency-free, deterministic rules engine.

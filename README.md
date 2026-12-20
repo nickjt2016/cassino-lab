@@ -13,11 +13,12 @@ Current release: **v0.13.6**. Choose from 147 playable preset entries covering 8
 - Use the same viewport-bounded frame for Customize, Choose Preset, Players, all remaining rule categories, the deck editor and the opening deal editor. The preset list opens and scrolls without resizing or recentering the window.
 - Smoothly animate any content-driven dialog size change, including the transition from the compact New Game entry screen, respecting reduced-motion preferences.
 - Simplify Customize into flat, divider-separated navigation rows. Highlight the active preset, show only useful player and card-count summaries, use secondary text actions for Reset and Rules Lab, and keep Start Game as the sole footer action. Hide healthy validation status; preserve actual warnings and exact conflict links.
+- Preserve visible signature gold: use the home-screen gold for Start Game and the shared gold outline for dialog frames. Keep selection highlights sage and disabled actions neutral.
 - Release policy: keep changes on a draft branch; merge and deploy only upon explicit user request.
 
 ### UI conventions for future menus
 
-- Use flat cream and forest-green surfaces, pale sage for meaningful selections, and the existing restrained gold accent. Reserve warning/error colors for genuine warnings and conflicts; avoid decorative gradients and shadows.
+- Use flat cream and forest-green surfaces, pale sage for meaningful selections, and signature gold as a visible, intentional part of the palette (flat primary launch/game actions, fine dialog outlines, and existing gameplay accents). Do not replace gold with gray, beige or green in the name of minimalism. Reserve warning/error colors for genuine warnings and conflicts; avoid decorative gradients and shadows.
 - Reduce redundant headings, descriptions, success messages and buttons. Use straightforward English and useful setting summaries only when they reduce the need to navigate. Keep help available on demand.
 - Prefer one coherent settings surface with thin dividers, comfortable touch targets (at least 44px), and minimal visual borders. Keep one clear primary action, text-style secondary actions, and scrolling only when needed.
 - Preserve a shared card-cell appearance, consistent top-aligned customization frames, smooth transitions and reduced-motion support. Do not use native platform pickers or confirmations.

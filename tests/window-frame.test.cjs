@@ -70,3 +70,9 @@ test('The flat hub retains touch targets, subtle dividers and a full-width prima
  assert.match(css,/\.rules-content\.customize-hub \.new-game-utilities \.rules-reset \{[\s\S]*?min-height: 44px;[\s\S]*?border: 0;[\s\S]*?background: transparent/);
  assert.match(css,/\.dialog:has\(> \.customize-hub\) > \.rules-footer \.dialog-actions > \.action-btn\.primary \{ flex: 1 1 100%; \}/);
 });
+
+test('The flat palette preserves signature gold without disguising disabled actions',()=>{
+ assert.match(css,/\.overlay \.dialog \{ background: var\(--menu-cream\); border: 1px solid var\(--menu-gold-border\)/);
+ assert.match(css,/\.overlay \.dialog:has\(> \.customize-hub\) > \.rules-footer \.dialog-actions > \.action-btn\.primary:not\(:disabled\) \{\s*background: var\(--menu-gold\); border-color: var\(--menu-gold-border\); color: var\(--rules-ink\)/);
+ assert.match(css,/\.overlay \.dialog \.dialog-actions \.action-btn\.primary:disabled \{ background: #dedfd2/);
+});
