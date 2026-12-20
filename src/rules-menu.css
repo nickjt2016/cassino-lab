@@ -12,8 +12,8 @@
   --rules-green: #195b40;
   --rules-green-soft: #e8efe2;
   --rules-focus: #195b40;
-  --rules-error: #a12f2b;
-  --rules-error-soft: #fff0ea;
+  --rules-error: var(--menu-error);
+  --rules-error-soft: var(--menu-error-panel);
   --rules-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'%3E%3Cpath d='m3 3 5 4 5-4' fill='none' stroke='%233d5747' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   position: relative;
   width: min(100%, 540px);
@@ -680,7 +680,6 @@
 .deck-customizer-content .deck-cell-face { font-size: 1.25rem; }
 .deck-customizer-content .deck-cell-count { font-size: .8125rem; padding: 4px 3px; min-width: 24px; }
 .deck-customizer-content .deck-count-cell[data-count="2"] { border-color: var(--rules-green); }
-.deck-customizer-content .deck-count-cell[data-count="2"] .deck-cell-count { background: var(--rules-green); }
 .deck-customizer-content .deck-count-cell.is-excluded { background: #e9e6dc; border-color: #cfccbf; color: #77796c !important; }
 .deck-customizer-content .deck-count-cell.is-excluded .deck-cell-count { background: #dad7cd; color: #666b5c; }
 .deck-customizer-content .deck-count-wide { min-height: 70px; }
@@ -723,7 +722,7 @@
 }
 .dialog:has(.rules-content) .rules-replace-note { margin: 0 0 3px; color: var(--rules-muted); font-size: .75rem; line-height: 1.4; }
 .dialog:has(.rules-content) .rules-issue { align-items: flex-start; gap: 8px; padding: 10px 0; font-size: .8125rem; line-height: 1.45; }
-.dialog:has(.rules-content) .rules-issue button { min-height: 44px; padding: 8px; font-size: .8125rem; border: 1px solid #b8bda3; border-radius: 7px; }
+.dialog:has(.rules-content) .rules-issue button { min-height: 44px; padding: 8px; font-size: .8125rem; border: 1px solid var(--menu-gold-border); border-radius: 7px; }
 .dialog:has(.rules-content) .rules-issue-links { flex-basis: 112px; gap: 6px; }
 .dialog:has(.deck-customizer-content) .deck-customizer-footer > p { margin: 5px 0 0; font-size: .8125rem; color: var(--rules-muted); }
 .rules-content .rules-test { min-height: 48px; background: var(--rules-green); color: #fffdf6; border-color: var(--rules-green); font-size: .9375rem; }
@@ -734,8 +733,8 @@
 .rules-content .cpu-playtest-options .cpu-test-toggle[aria-pressed="true"] { border-color: #a36b27; background: #f8e6bf; }
 .rules-content .rule-conflict-icon { width: 18px; height: 18px; border-color: var(--rules-error); color: var(--rules-error); }
 .rules-content .rules-tab.has-rule-conflict { background: var(--rules-error-soft); border-color: var(--rules-error); color: var(--rules-error); box-shadow: inset 0 0 0 1px var(--rules-error); }
-.rules-content .rules-tab.selected.has-rule-conflict { background: var(--rules-error); border-color: var(--rules-error); color: #fffaf4; box-shadow: inset 0 -3px 0 #6f211e; }
-.rules-content .rules-tab.selected.has-rule-conflict .rule-conflict-icon { background: #fffaf4; border-color: #fffaf4; color: var(--rules-error); }
+.rules-content .rules-tab.selected.has-rule-conflict { background: var(--menu-raised); border-color: var(--rules-error); color: var(--menu-error); box-shadow: inset 0 -3px 0 #6f211e; }
+.rules-content .rules-tab.selected.has-rule-conflict .rule-conflict-icon { background: var(--menu-forest); border-color: var(--menu-error); color: var(--rules-error); }
 .rules-content .rules-setting.has-rule-conflict { background: var(--rules-error-soft); border-bottom-color: #dda298; box-shadow: inset 3px 0 var(--rules-error); padding-inline: 9px; }
 .rules-content .rules-setting.has-rule-conflict :is(.rules-label, .rules-setting-label small) { color: var(--rules-error); }
 .rules-content .has-rule-conflict .rules-select-control,
@@ -749,7 +748,7 @@
 @media (hover: hover) {
   .rules-content :is(.rules-info, .rules-reset, .sequence-step-actions > summary):hover:not(:disabled),
   .rules-content .rules-tab:not(.selected):not(.has-rule-conflict):hover { background: var(--rules-green-soft); color: var(--rules-green); border-color: #829478; }
-  .rules-content .rules-tab.has-rule-conflict:not(.selected):hover { background: #ffe5dd; border-color: var(--rules-error); color: var(--rules-error); }
+  .rules-content .rules-tab.has-rule-conflict:not(.selected):hover { background: var(--menu-raised); border-color: var(--rules-error); color: var(--rules-error); }
 }
 @media (max-width: 400px) {
   .rules-content .rules-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -975,7 +974,6 @@
    opening assignments. Actual playing-card faces retain the paper artwork. */
 :root {
   --cell-red-ink: #ffb3a6;
-  --cell-burgundy: #761d22;
   --cell-excluded-ink: #98a699;
   --cell-excluded-red: #c89992;
   --cell-excluded-border: #5f684e;
@@ -1018,11 +1016,21 @@
 [data-count="0"] .quantity-dots { color:var(--cell-excluded-ink); }
 [data-count="1"] .quantity-dots i:first-child,
 [data-count="2"] .quantity-dots i { background:currentColor; }
-.deck-customizer-content .deck-count-grid .card-cell[data-count="2"] {
-  background:var(--menu-gold); border-color:var(--menu-gold); color:var(--menu-dark-ink);
+/* Keep both copy indicators inside the cell so the grid never shifts. */
+.deck-customizer-content .deck-count-grid .deck-count-cell.card-cell[data-count="2"] {
+  background: var(--menu-field);
+  border: 2px solid var(--menu-gold);
+  padding-block: 5px;
+  box-shadow: none;
 }
-.deck-customizer-content .deck-count-grid .card-cell.red-card[data-count="2"] { color:var(--cell-burgundy)!important; }
-[data-count="2"] .quantity-dots { color:inherit; }
+.deck-customizer-content .deck-count-grid .deck-count-cell.card-cell[data-count="2"]::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 1px solid var(--menu-gold);
+  border-radius: 3px;
+  pointer-events: none;
+}
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell:disabled:not(.is-excluded){background:var(--menu-field);color:var(--menu-muted)!important;border-color:var(--cell-excluded-border);}
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell:disabled.red-card:not(.is-excluded){color:var(--cell-excluded-red)!important;}
 .card-cell-grid .card-cell-wide{grid-column:span 2;}
@@ -1091,7 +1099,7 @@
 .overlay .dialog .dialog-actions .action-btn.primary:disabled { background: #dedfd2; border-color: #c8c9ba; color: #727867; opacity: 1; }
 .overlay .dialog .menu-row { background: var(--menu-paper); border-color: var(--menu-outline); }
 .overlay .dialog .menu-row :is(span,em) { color: var(--menu-green); }
-.overlay .dialog .menu-row.danger-row { background: #fff0ea; border-color: #d8bbae; }
+.overlay .dialog .menu-row.danger-row { background: var(--menu-error-panel); border-color: var(--menu-error); }
 .overlay .dialog .menu-row.danger-row span { color: #a12f2b; }
 .overlay .dialog :is(.pill-choice,.rules-tab,.rules-nav button).selected { box-shadow: none; }
 .overlay .dialog .rules-tab.selected.has-rule-conflict { box-shadow: inset 0 0 0 1px #6f211e; }
@@ -1183,7 +1191,7 @@
   --menu-line: #66734d;
   --menu-warning: #f6cc8c;
   --menu-error: #ffb9b0;
-  --menu-error-panel: #512e2b;
+  --menu-error-panel: var(--menu-field);
   --menu-disabled: #344c3e;
   --menu-disabled-ink: #a9b5a6;
 }
@@ -1689,12 +1697,33 @@
 .overlay .dialog .rules-content .hand-size-number:focus:not(:focus-visible) { outline:none; }
 .overlay .dialog :is(button,input,select,summary):focus-visible,
 .overlay .dialog .rules-content .hand-size-number:focus-visible { outline-offset:-3px; }
-.deck-customizer-content .deck-count-grid .deck-count-cell.card-cell[data-count="2"] {
-  border: 3px double var(--menu-gold);
-  background-clip: padding-box;
-  padding-block: 4px;
-}
 .overlay .dialog .deck-customizer-content .deck-count-grid .deck-count-cell.card-cell[data-count="2"]:focus-visible {
-  outline: 3px solid var(--menu-dark-ink);
-  outline-offset: -5px;
+  outline: 3px solid var(--menu-gold);
+  outline-offset: -3px;
+  background: var(--menu-raised);
 }
+
+/* Shared issue UI also appears outside the rules panel, including deal popups. */
+.rule-conflict-icon, .overlay .dialog .rules-content .rule-conflict-icon {
+  background: var(--menu-forest);
+  border-color: var(--menu-error);
+  color: var(--menu-error);
+}
+.overlay .dialog .rules-issues, .overlay .dialog .rules-issue {
+  background: var(--menu-forest);
+  border-color: var(--menu-line);
+}
+.overlay .dialog .rules-issues :is(.rules-reset, .rules-issue-links button) {
+  background: var(--menu-field);
+  border-color: var(--menu-gold-border);
+  color: var(--menu-gold);
+}
+.overlay .dialog .rules-issues .rules-issue-links button small { color: var(--menu-muted); }
+.overlay .dialog .rules-content :is(.sequence-step,.sequence-refill,.deck-checklist).has-rule-conflict,
+.overlay .dialog .rules-content .customize-deck-setting.has-rule-conflict .customize-deck-button {
+  background: var(--menu-error-panel);
+  border-color: var(--menu-error);
+}
+.overlay .dialog .rules-content :is(.rule-conflict-message,.variant-error,.visual-orphaned,.rule-error),
+.overlay .dialog .rules-footer .rule-error { color: var(--menu-error); }
+.overlay .dialog .rules-footer .rule-warning { color: var(--menu-warning); }

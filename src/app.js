@@ -13,7 +13,7 @@
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.11';
+  const APP_VERSION = '0.13.12';
   let backNavigation=null;
   let availableUpdate = null;
   let updateReloading = false;
@@ -4674,6 +4674,7 @@
     const layout=app.querySelector('#player-seating-preview .setup-seat-layout');
     if(!layout||!previous||layout===previous||!windowMotionEnabled())return;
     const adding=to>from, start=performance.now();
+    layout.seatMotion=frame;
     const bots=Array.from(layout.querySelectorAll('.setup-seat:not(.human-seat)'),seat=>{
       const id=Number(seat.dataset.seat),old=previous.querySelector('[data-seat="'+id+'"]');
       const angle=Math.PI/2+2*Math.PI*id/to;
@@ -4692,7 +4693,7 @@
       layout.append(leaving);
     }
     function frame(now){
-      if(!layout.isConnected)return;
+      if(!layout.isConnected||layout.seatMotion!==frame)return;
       const t=Math.max(0,Math.min(1,(now-start)/220));
       const progress=adding?1-(1-t)**3*(1+3*t):t*t*(3-2*t);
       for(const {seat,path,label,angle,initial,enter} of bots){
@@ -4710,6 +4711,7 @@
         if(t>=.45)leaving.remove();
       }
       if(t<1)requestAnimationFrame(frame);
+      else layout.seatMotion=null;
     }
     frame(start);
   }
@@ -4717,7 +4719,10 @@
     if(!draft||draft.presetBlocker||![-1,1].includes(delta))return false;
     const next=draft.playerCount+delta;
     if(next<2||next>6)return false;
-    const previous=app.querySelector("#player-seating-preview .setup-seat-layout");
+    // Settings reconciles the SVG in place. Preserve the visible geometry before it changes.
+    const current=app.querySelector('#player-seating-preview .setup-seat-layout');
+    const previous=current?.cloneNode(true);
+    if(current)current.seatMotion=null;
     updateDraftSetting('playerCount',next);
     if(previous)animatePlayerSeats(previous,next-delta,next);
     return true;
