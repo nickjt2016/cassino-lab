@@ -14,7 +14,7 @@
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.5';
+  const APP_VERSION = '0.13.6';
   let availableUpdate = null;
   let updateReloading = false;
   let checkingForUpdate = false;
@@ -309,7 +309,7 @@
       // the vacated slots, never recentering the whole row.
       const isTableCard = node.dataset.action === 'table';
       // Wait until the captured cards are visibly leaving before closing
-      // the gaps. The CPU first spends 335 ms turning its card face-up.
+      // the gaps. The Bot first spends 335 ms turning its card face-up.
       const delay=motion==='capture' && isTableCard && node.classList.contains('table-item')
         ? (byComputer?495:160) : 0;
       recordShift(node,from,isTableCard,delay);
@@ -879,7 +879,7 @@
     }
     (async()=>{
       try {
-        // Begin the panel fade with the move, even before a CPU card flips.
+        // Begin the panel fade with the move, even before a Bot card flips.
         const labelsFaded=Promise.all(fadingLabels.map(ghost=>animate(ghost,
           [{opacity:1},{opacity:0}],{duration:130,easing:'ease-out'}).then(()=>ghost.remove())));
         // Compute all landing geometry and start native tracks together.
@@ -1018,10 +1018,14 @@
   }
   const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 
+  function updateBotNames(state){
+    if(state?.players)state.players.forEach((player,i)=>{if(i>0&&/^(Computer|CPU \d+)$/.test(player.name))player.name='Bot '+i;});
+    return state;
+  }
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
     if (saved && saved.game && saved.game.players && saved.game.rules) {
-      game = saved.game;
+      game = updateBotNames(saved.game);
       game.rules = E.normalizeRules(game.rules);
       checkpoint = saved.checkpoint || null;
       hasSavedMatch = true;
@@ -1101,7 +1105,7 @@
       groupOffset+=group.length;
     }
     const owners=typeof E.buildOwners==='function'?E.buildOwners(element):[element.owner];
-    const ownerName=owners.map(owner=>owner===0?'You':(typeof game!=='undefined'&&game.players[owner]?.name)||'Computer').join(' + ');
+    const ownerName=owners.map(owner=>owner===0?'You':(typeof game!=='undefined'&&game.players[owner]?.name)||'Bot 1').join(' + ');
     const panelValue = buildPanelValue(element.value,element.signedValue);
     const layers=cards.map((card,i)=>`<span class="build-layer${groupStarts.has(i)?' build-group-start':''}" style="--layer:${i}">${renderCard(card,false,selected)}${i===cards.length-1?`<span class="build-value ${selected?'card-selected':''}"><span class="build-value-owner">${escapeHtml(ownerName)}</span><strong class="build-value-number">${panelValue}</strong></span>`:''}</span>`).join('');
     return `<button type="button" class="build-item ${selected ? 'selected' : ''}" data-action="table" data-id="${element.id}" aria-pressed="${selected}" aria-label="Select ${element.groups.length>1?'multiple ':''}${element.signedValue??element.value} build${element.signedValue<0?' (capture value '+element.value+')':''} owned by ${escapeHtml(ownerName)}, ${cards.length} cards" ${active?'':'disabled'}>
@@ -1602,7 +1606,7 @@
         <button class="game-back" data-action="home" aria-label="Return to main menu">×</button>
         <button class="game-help" data-action="menu" aria-label="Open game menu">☰</button>
       </div>
-      <div class="opponent-tag" ${multiplayerLabel?'':`style="--seat-color:${gameSeatColor(1)}"`} aria-label="${multiplayerLabel?escapeHtml(multiplayerLabel):`Computer has ${computerScore} points`}">${multiplayerLabel?escapeHtml(multiplayerLabel):`Computer · ${computerScore} pts`}</div>
+      <div class="opponent-tag" ${multiplayerLabel?'':`style="--seat-color:${gameSeatColor(1)}"`} aria-label="${multiplayerLabel?escapeHtml(multiplayerLabel):`Bot 1 has ${computerScore} points`}">${multiplayerLabel?escapeHtml(multiplayerLabel):`Bot 1 · ${computerScore} pts`}</div>
       <div class="header-actions">
         ${renderHandSortToggle(active)}
         <button class="game-help" data-action="hint" aria-label="Suggest a move" title="Hint" ${active?'':'disabled'}>✧</button>
@@ -1730,7 +1734,7 @@
     return game.players.length+' players · Hand '+game.round;
   }
   function renderCpuSeats(){
-    return '<div class="multi-cpu-seats" aria-label="Computer seats">'+game.players.slice(1).map((p,i)=>{
+    return '<div class="multi-cpu-seats" aria-label="Bot seats">'+game.players.slice(1).map((p,i)=>{
       const seat=i+1,active=game.phase==='playing'&&game.turn===seat;
       return '<div class="multi-cpu-seat'+(active?' current-seat':'')+'" data-cpu-seat="'+seat+'" style="--seat-color:'+gameSeatColor(seat)+'" '+(active?'aria-current="true"':'')+'>'+
         '<div class="multi-seat-caption" data-seat-score="'+seat+'"><b>'+escapeHtml(p.name)+'</b><span>'+p.score+' pts</span></div>'+
@@ -1755,21 +1759,14 @@
           <div class="launch-logo-art" aria-hidden="true">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Fishing Lab emblem"><rect width="192" height="192" rx="37" fill="#143c33"/><g transform="rotate(-17 72 95)"><rect x="31" y="26" width="80" height="132" rx="10" fill="#204f42" stroke="#d9b96b" stroke-width="3"/><path d="M71 54c-8 9-17 15-17 23a10 10 0 0 0 17 7l-3 9h6l-3-9a10 10 0 0 0 17-7c0-8-9-14-17-23Z" fill="#e4c680"/></g><g transform="rotate(12 115 97)"><rect x="70" y="24" width="91" height="140" rx="10" fill="#fff9ea" stroke="#d9b96b" stroke-width="3"/><path d="M85 35l6 9-6 9-6-9Z M145 135l6 9-6 9-6-9Z" fill="#aa3d36"/><path d="M80 95c15-20 38-22 52-8l18-12v40l-18-12c-14 14-37 12-52-8Z" fill="#24634f"/><path d="M109 82l7-14 10 17M108 107l8 13 10-17" fill="#24634f"/><circle cx="95" cy="92" r="4" fill="#f0ce78"/><path d="M104 94c7-5 17-5 24 0" fill="none" stroke="#f0ce78" stroke-width="2.8" stroke-linecap="round"/></g></svg>
           </div>
-          <h1>Fishing Lab</h1><div class="gold-divider">◆</div><p>FISHING CARD GAMES</p>
+          <h1>Fishing Lab</h1>
         </div>
         <div class="launch-actions">
-          ${hasSavedMatch ? `<button class="launch-primary" data-action="resume-game"><b>Resume Game</b><small>${game.players.length===2?'vs Computer':game.players.length+' players · vs CPUs'} · ${escapeHtml(game.rules.name)} · Hand ${game.round}</small></button>` : ''}
-          <button class="launch-outlined" data-action="setup-new-game"><b>New Game</b></button>
-          <button class="launch-outlined" disabled><b>Local Multiplayer</b><small>Coming later</small></button>
-          <button class="launch-outlined" disabled><b>Online Multiplayer</b><small>Coming later</small></button>
+          ${hasSavedMatch ? `<button class="launch-primary" data-action="resume-game"><b>Resume Game</b><small>${escapeHtml(game.rules.name)} · ${game.players.length} players · Hand ${game.round}</small></button>` : ''}
+          <button class="${hasSavedMatch?'launch-outlined':'launch-primary'}" data-action="setup-new-game"><b>New Game</b></button>
+          <button class="launch-outlined launch-settings" data-action="settings"><span aria-hidden="true">⚙</span><b>Settings</b></button>
         </div>
-        <div class="launch-tiles">
-          <button data-action="settings" class="launch-tile"><span>⚙</span><b>Game Variations</b></button>
-          <button data-action="toggle-sound" class="launch-tile"><span>♫</span><b>Sound: ${prefs.sound ? 'On' : 'Off'}</b></button>
-          <button data-action="toggle-animations" class="launch-tile"><span>✦</span><b>Animations: ${prefs.animations ? 'On' : 'Off'}</b></button>
-          <button data-action="open-soundboard" class="launch-tile"><span>♫</span><b>Soundboard</b></button>
-        </div>
-        <p class="launch-foot">Play against the CPU · v${APP_VERSION} · Offline-ready</p>
+        <p class="launch-foot">v${APP_VERSION}</p>
       </div>
       ${modal ? renderModal() : ''}
     </main>`;
@@ -1865,7 +1862,7 @@
   }
   function closeSoundboard(){
     stopSoundboard();
-    modal=screen==='game'?'menu':'';
+    modal='menu';
     render('overlay');
     applyPendingUpdate();
   }
@@ -2357,13 +2354,13 @@
   let valueCardKey='S1',pointCardKey='S1',valuePickerOpen=false,pointPickerOpen=false,deckChecklistScroll=0;
   let deckEditorCounts=null;
   const DECK_PRESETS=[
-    ['40-numbers','40 - A–10','A through 10 in every suit; no court cards or jokers.'],
-    ['40-courts','40 - A–7, J, Q, K','A through 7 plus J, Q and K in every suit; no jokers.'],
-    ['52','52 - Standard','One of every standard card, A through K in all four suits.'],
-    ['54','54 - 52, plus 2 Jokers','A standard pack plus one black joker and one red joker.'],
-    ['55','55 - 52, plus 3 Jokers','A standard pack plus black, red and spade jokers. Card values remain separately configurable.'],
-    ['104','104 - 52 × 2','Two of every standard card; no jokers.'],
-    ['108','108 - 54 × 2','Two of every standard card, two black jokers and two red jokers.']
+    ['40-numbers','40 — A–10','A through 10 in every suit; no court cards or jokers.'],
+    ['40-courts','40 — A–7, J–K','A through 7 plus J, Q and K in every suit; no jokers.'],
+    ['52','52 — Standard','One of every standard card, A through K in all four suits.'],
+    ['54','54 — Standard + 2 jokers','A standard pack plus one black joker and one red joker.'],
+    ['55','55 — Standard + 3 jokers','A standard pack plus black, red and spade jokers. Card values remain separately configurable.'],
+    ['104','104 — 2 standard decks','Two of every standard card; no jokers.'],
+    ['108','108 — 2 decks with jokers','Two of every standard card, two black jokers and two red jokers.']
   ];
   const SCORE_MODES=[['cassino','Classic Cassino'],['spade','Spade Cassino'],['wippen','Wippen'],['diloti','Diloti'],['kontsina','Kontsina'],['tablic','Tablić / Tabinet'],['scopa','Scopa'],['northeast','Connecticut / New York'],['swedish','Swedish Kasino'],['overspader','Överspader'],['hurrikan','Hurrikan'],['escoba','Escoba'],['basra','Basra'],['pasur','Pâsur'],['cicera','Cicera'],['seep','Seep'],['skwitz','Skwitz · confirmed card points']];
   for(const pair of EXTRA_RULE_OPTIONS.filter(option=>option.key==='scoreProfile').flatMap(option=>option.options||[])){
@@ -2851,7 +2848,7 @@
   ]
 };
   function helpFor(key,options=[],rules=draft){
-    if(key==='deckPreset')return DECK_PRESETS.map(([,label,description])=>[label,description]).concat([['Custom composition','Open Customize deck to choose zero, one or two of each card.']]);
+    if(key==='deckPreset')return DECK_PRESETS.map(([,label,description])=>[label,description]).concat([['Custom','Open Customize deck to choose zero, one or two of each card.']]);
     if(key==='biddingMode')return [['No bidding','Use the ordinary dealing method selected in Opening.'],['Seep opening bid','The bidder receives four cards and bids 9–13 using a value in that hand. Four concealed table cards are then revealed. The bidder must build at the bid value or play a card of that value. This protocol requires the documented Seep deal, house and scoring rules; select a Seep game variation to load a complete profile.']];
     if(key==='rankCapturePolicy')return [['One matching card','A rank-only face card captures one matching face card.'],['Odd number of matching cards','Capture one, three or another odd number of matching rank-only face cards.'],['Any number of matching cards','One or more matching rank-only face cards can be captured together. Direct-match priority and the capture-extent rules still apply.']];
     if(key==='matchLengthMode'||key==='matchLengthCount')return [['Target score','Continue until the active victory rules award the match.'],['Total deals','Play a fixed number of deals, regardless of the player count.'],['Deals per player','Give each player the selected number of deals as dealer. The total changes with the number of players. Only one match-length rule applies at a time.']];
@@ -2945,7 +2942,10 @@
       '</select>',selectedLabel)+ruleIssueNote(key)+ruleExplanation(key,options)+'</div>';
   }
   function ruleSelectControl(control,label){
-    return '<div class="rules-select-control">'+control+'<span class="rules-select-value" aria-hidden="true">'+escapeHtml(label??'')+'</span></div>';
+    const disabled=/^<select[^>]*\sdisabled(?:\s|>)/.test(control),name=control.match(/aria-label="([^"]*)"/)?.[1]||'Choose an option';
+    const id=control.match(/<select[^>]*\bid="([^"]*)"/)?.[1];
+    const attrs=(control.match(/<select[^>]*\baria-describedby="([^"]*)"/)?.[1]||'');
+    return '<div class="rules-select-control">'+control.replace('<select','<select hidden tabindex="-1" aria-hidden="true"')+'<button type="button" class="themed-select-trigger" data-action="themed-select" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="'+name+'" '+(attrs?'aria-describedby="'+attrs+'" ':'')+(control.includes('aria-invalid="true"')?'aria-invalid="true" ':'')+(id?'id="'+id+'-trigger" ':'')+(disabled?'disabled':'')+'><span class="rules-select-value">'+escapeHtml(label??'')+'</span></button></div>';
   }
   function ruleGroup(title,content){
     return '<h4 class="rules-subheading">'+title+'</h4><div class="rules-group">'+content+'</div>';
@@ -2986,8 +2986,8 @@
       const choices=buildBoundChoices(key),val=draft[key]??'';
       return '<div '+ruleRowAttributes(key,'build-bound')+'><label for="range-'+key+'" class="rules-label">'+ruleLabel(key,title)+'</label><div class="build-bound-combo">'+
         '<input id="range-'+key+'" type="number" inputmode="numeric" step="1" min="'+(choices[0]??1)+'" max="'+(choices[choices.length-1]??30)+'" data-setting="buildBoundText" data-bound="'+key+'" aria-label="Type '+title.toLowerCase()+' build value" value="'+escapeHtml(val)+'" '+(locked?'disabled':'')+ruleControlAttributes(key)+'>'+
-        '<select data-setting="buildBoundChoice" data-bound="'+key+'" aria-label="Choose '+title.toLowerCase()+' build value" '+(locked?'disabled':'')+ruleControlAttributes(key)+'>'+
-        choices.map(v=>'<option value="'+v+'" '+(v===val?'selected':'')+'>'+v+'</option>').join('')+'</select></div>'+ruleIssueNote(key)+'</div>';
+        ruleSelectControl('<select data-setting="buildBoundChoice" data-bound="'+key+'" aria-label="Choose '+title.toLowerCase()+' build value" '+(locked?'disabled':'')+ruleControlAttributes(key)+'>'+
+        choices.map(v=>'<option value="'+v+'" '+(v===val?'selected':'')+'>'+v+'</option>').join('')+'</select>',val)+'</div>'+ruleIssueNote(key)+'</div>';
     };
     return '<div class="build-range-editor'+(locked?' is-inactive':'')+'">'+field('buildMin','Minimum')+field('buildMax','Maximum')+
       '<small>'+(vals.length?'Only values available in this deck can be used.':'No numerical card values are available.')+'</small></div>';
@@ -3014,7 +3014,7 @@
   }
   function playerTeamHelp(count){
     return playerTeamOptions(count).map(([mode,label])=>[label,
-      mode==='freeForAll'?(count===2?'You compete against one CPU opponent. Each player has an individual score.':'Free for all: all '+count+' players compete independently, each with their own captured cards and score.'):
+      mode==='freeForAll'?(count===2?'You compete against one bot opponent. Each player has an individual score.':'Free for all: all '+count+' players compete independently, each with their own captured cards and score.'):
       mode==='pairs'?(count===6?'Three teams of two compete. Partners sit opposite one another and share captured cards and a team score.':'Two teams of two compete. Partners sit opposite one another and share captured cards and a team score.'):
       'Two teams of three compete. Teammates alternate around the table and share captured cards and a team score.'
     ]);
@@ -3023,7 +3023,7 @@
     return rules.playerCount+' players · '+playerTeamLabel(rules.playerCount,rules.teamMode);
   }
   function playerHeader(rules=draft){
-    return 'FISHING LAB · '+rules.playerCount+' PLAYERS · VS '+(rules.playerCount===2?'COMPUTER':'CPUs');
+    return 'FISHING LAB · '+rules.playerCount+' PLAYERS · VS '+(rules.playerCount===2?'BOT':'BOTS');
   }
   function playerCountSetting(){
     const n=draft.playerCount,counts=[2,3,4,5,6],disabled=!!draft.presetBlocker,presetCounts=draftPlayerCounts();
@@ -3046,12 +3046,12 @@
     const colors=['#346da8','#ac4847','#367c55'];
     const free=mode==='freeForAll';
     const fillFor=s=>free?(s.human?colors[0]:n===2?colors[1]:'#777b73'):colors[s.team];
-    const labels=seats.map(s=>(s.human?'You':'CPU '+s.seat)+(free?'':', team '+(s.team+1)));
+    const labels=seats.map(s=>(s.human?'You':'Bot '+s.seat)+(free?'':', team '+(s.team+1)));
     const cx=160,cy=110,inner=60,outer=100,halfAngle=22*Math.PI/180,labelRadius=(inner+outer)/2;
     const groups=seats.map(s=>{
       const angle=Math.PI/2+2*Math.PI*s.seat/n;
       const xPos=(cx+labelRadius*Math.cos(angle)).toFixed(2),yPos=(cy+labelRadius*Math.sin(angle)).toFixed(2);
-      const label=s.human?'You':'CPU '+s.seat;
+      const label=s.human?'You':'Bot '+s.seat;
       return '<g class="setup-seat'+(s.human?' human-seat':'')+'" data-seat="'+s.seat+'" data-team="'+(s.team===null?'none':s.team)+'" data-seat-x="'+xPos+'" data-seat-y="'+yPos+'"><title>'+escapeHtml(labels[s.seat])+(s.human?' (south seat)':'')+'</title>'+
         '<path class="polar-seat" d="'+polarSeatPath(cx,cy,inner,outer,angle,halfAngle)+'" fill="'+fillFor(s)+'" stroke="'+(s.human?'#193b60':fillFor(s))+'" stroke-width="1.6" stroke-linejoin="round"/>'+
         '<text x="'+xPos+'" y="'+yPos+'" dominant-baseline="central" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700">'+label+'</text></g>';
@@ -3101,25 +3101,34 @@
     return total+' cards · '+faces+' distinct cards';
   }
   function renderDeckControls(){
-    return '<div class="rules-group deck-options">'+ruleSelect('deckPreset','Deck presets',DECK_PRESETS.map(([key,label])=>[key,label]).concat([['custom','Custom composition']]))+
+    return '<div class="rules-group deck-options">'+ruleSelect('deckPreset','Deck presets',DECK_PRESETS.map(([key,label])=>[key,label]).concat([['custom','Custom']]))+
       '<div '+ruleRowAttributes('deckCounts','customize-deck-setting')+'><button type="button" class="customize-deck-button" data-action="customize-deck" aria-haspopup="dialog" '+(draft.presetBlocker?'disabled ':'')+ruleControlAttributes('deckCounts')+'><span><b class="rules-label">'+ruleLabel('deckCounts','Customize deck')+'</b><small>'+escapeHtml(deckCompositionSummary())+'</small></span><span aria-hidden="true">›</span></button>'+ruleIssueNote('deckCounts')+'</div></div>';
   }
+  // One visual identity for every card selection screen. A badge is
+  // contextual (copies, allocation, etc.), not a different card design.
+  function cardCellClasses(card,wide=false){
+    return 'card-cell'+(isRed(card)?' red-card':'')+(card.suit==='X'?' card-cell-joker':'')+(wide?' card-cell-wide deck-count-wide':'');
+  }
+  function cardCellContent(card,badge=''){
+    const face=card.suit==='X'?(suitGlyph[card.jokerSuit]?'★'+suitGlyph[card.jokerSuit]:E.cardName(card)):rankLabel(card.rank)+suitGlyph[card.suit];
+    return '<span class="deck-cell-face">'+escapeHtml(face)+'</span>'+(badge!==''?'<span class="deck-cell-count" aria-hidden="true">'+escapeHtml(badge)+'</span>':'');
+  }
+  function cardCellGrid(cards,cell){
+    const byId=Object.fromEntries(cards.map(card=>[E.cardKey(card),card]));
+    return rankOrder.flatMap(rank=>suitOrder.map(s=>cell(byId[s+rank],false))).join('')+['X1','X2'].map(id=>cell(byId[id],true)).join('')+['X3','X4','X5','X6'].map(id=>cell(byId[id],false)).join('');
+  }
   function deckCountCell(card,wide=false){
-    const count=deckEditorCounts[card.id]||0,joker=card.suit==='X',red=isRed(card);
-    const label=joker?E.cardName(card):rankLabel(card.rank)+suitGlyph[card.suit];
-    const index=joker?'★'+prettySuit(card):rankLabel(card.rank)+suitGlyph[card.suit];
-    return '<button type="button" class="deck-count-cell'+(red?' red-card':'')+(count===0?' is-excluded':'')+(wide?' deck-count-wide':'')+(joker?' deck-count-joker':'')+'" data-action="deck-count" data-id="'+card.id+'" data-count="'+count+'" aria-label="'+escapeHtml(label)+': '+count+' '+(count===1?'copy':'copies')+'. Tap for '+((count+1)%3)+'" aria-pressed="'+(count>0)+'"><span class="deck-cell-face" aria-hidden="true">'+index+'</span>'+
-      (joker?'<span class="deck-cell-jester" aria-hidden="true">'+jokerEmblem()+'</span>':'')+'<span class="deck-cell-count" aria-hidden="true">'+count+'×</span></button>';
+    const count=deckEditorCounts[card.id]||0,label=E.cardName(card);
+    return '<button type="button" class="deck-count-cell '+cardCellClasses(card,wide)+(count===0?' is-excluded':'')+'" data-action="deck-count" data-id="'+card.id+'" data-count="'+count+'" aria-label="'+escapeHtml(label)+': '+count+' '+(count===1?'copy':'copies')+'. Tap for '+((count+1)%3)+'" aria-pressed="'+(count>0)+'">'+cardCellContent(card,count+'×')+'</button>';
   }
   function renderDeckCustomizer(){
-    const cards=E.allCards(draft),byId=Object.fromEntries(cards.map(card=>[card.id,card]));
+    const cards=E.allCards(draft);
     const counts=cards.map(card=>deckEditorCounts[card.id]||0),total=counts.reduce((sum,n)=>sum+n,0);
     const uniform=counts.every(n=>n===counts[0])?counts[0]:null,next=uniform===null?0:(uniform+1)%3;
-    return '<div class="dialog-head deck-customizer-head"><div><p class="rules-eyebrow">DECK COMPOSITION</p><h2 id="deck-customizer-title">Customize deck</h2></div><button type="button" data-action="deck-editor-cancel" class="icon-close" aria-label="Close deck customization">×</button></div>'+
+    return '<div class="dialog-head deck-customizer-head"><div><button type="button" class="new-game-back" data-action="deck-editor-back">‹ Back</button><h2 id="deck-customizer-title">Customize deck</h2></div><button type="button" data-action="deck-editor-back" class="icon-close" aria-label="Close deck customization">×</button></div>'+
       '<div class="dialog-content deck-customizer-content"><div class="deck-customizer-toolbar"><p>Tap a card to cycle<br><b>0× → 1× → 2×</b></p><button type="button" class="deck-bulk-button" data-action="deck-count-all" aria-label="All cards: '+(uniform===null?'mixed quantities':uniform+' copies')+'. Set every card to '+next+' copies"><span>All cards</span><b>'+(uniform===null?'Mixed':uniform+'×')+'</b><small>Tap for '+next+'×</small></button></div>'+
-      '<div class="deck-count-grid" role="group" aria-label="Copies of each card">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'" aria-label="'+({S:'Spades',H:'Hearts',C:'Clubs',D:'Diamonds'})[s]+'">'+suitGlyph[s]+'</b>').join('')+
-      rankOrder.flatMap(rank=>suitOrder.map(s=>deckCountCell(byId[s+rank]))).join('')+['X1','X2'].map(id=>deckCountCell(byId[id],true)).join('')+['X3','X4','X5','X6'].map(id=>deckCountCell(byId[id])).join('')+'</div></div>'+
-      '<div class="deck-customizer-footer"><p role="status" aria-live="polite"><b>'+total+' cards</b><span>'+counts.filter(n=>n>0).length+' distinct cards</span></p><div class="dialog-actions"><button type="button" class="action-btn" data-action="deck-editor-cancel">Cancel</button><button type="button" class="action-btn primary" data-action="deck-editor-apply">Apply deck</button></div></div>';
+      '<div class="deck-count-grid card-cell-grid" role="group" aria-label="Copies of each card">'+cardCellGrid(cards,deckCountCell)+'</div></div>'+
+      '<div class="deck-customizer-footer"><p role="status" aria-live="polite"><b>'+total+' cards</b><span>'+counts.filter(n=>n>0).length+' distinct cards</span></p></div>';
   }
   function currentValueCard(){
     const deck=E.makeDeck(draft);
@@ -3128,10 +3137,11 @@
   function renderCardPicker(card,kind='value'){
     if(!(kind==='point'?pointPickerOpen:valuePickerOpen))return '';
     const included=new Set(E.makeDeck(draft).map(E.cardKey)),current=card?E.cardKey(card):'';
-    const cell=(key,label,red)=>'<button type="button" class="value-card-choice'+(red?' red-card':'')+(current===key?' selected':'')+'" data-action="'+kind+'-card" data-value="'+key+'" aria-pressed="'+(current===key)+'" '+(included.has(key)&&!draft.presetBlocker?'':'disabled')+'>'+label+'</button>';
-    return '<div class="value-picker-scroll" id="'+kind+'-card-options"><div class="value-card-grid" role="group" aria-label="Select a card for '+(kind==='point'?'scoring points':'value assignment')+'">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'">'+suitGlyph[s]+'</b>').join('')+
-      rankOrder.flatMap(rank=>suitOrder.map(s=>cell(s+rank,rankLabel(rank)+suitGlyph[s],s==='H'||s==='D'))).join('')+
-      '<div class="value-joker-row">'+E.allCards(draft).filter(card=>card.suit==='X').map(joker=>cell(E.cardKey(joker),escapeHtml(E.cardName(joker)),isRed(joker))).join('')+'</div></div></div>';
+    const cell=(entry,wide)=>{
+      const key=E.cardKey(entry),available=included.has(key)&&!draft.presetBlocker;
+      return '<button type="button" class="value-card-choice '+cardCellClasses(entry,wide)+(current===key?' selected':'')+(!included.has(key)?' is-excluded':'')+'" data-action="'+kind+'-card" data-value="'+key+'" aria-pressed="'+(current===key)+'" aria-label="'+escapeHtml(E.cardName(entry))+'" '+(available?'':'disabled')+'>'+cardCellContent(entry)+'</button>';
+    };
+    return '<div class="value-picker-scroll" id="'+kind+'-card-options"><div class="value-card-grid card-cell-grid" role="group" aria-label="Select a card for '+(kind==='point'?'scoring points':'value assignment')+'">'+cardCellGrid(E.allCards(draft),cell)+'</div></div>';
   }
   function renderValuePicker(card){return renderCardPicker(card,'value');}
   function renderValueEditor(){
@@ -3294,9 +3304,9 @@
   }
   function renderDifficulty(){
     const levels=E.DIFFICULTY_INFO;
-    return '<div class="difficulty-heading"><h3>DIFFICULTY</h3><button type="button" class="var-info" data-action="difficulty-info" aria-label="Explain all CPU difficulty levels" aria-expanded="'+difficultyInfoOpen+'"'+(difficultyInfoOpen?' aria-controls="difficulty-explanations"':'')+'>ⓘ</button></div>'+
+    return '<div class="difficulty-heading"><h3>DIFFICULTY</h3><button type="button" class="var-info" data-action="difficulty-info" aria-label="Explain all bot difficulty levels" aria-expanded="'+difficultyInfoOpen+'"'+(difficultyInfoOpen?' aria-controls="difficulty-explanations"':'')+'>ⓘ</button></div>'+
       '<div class="pill-row diff-row">'+levels.map(([key,title])=>'<button type="button" class="pill-choice '+(draft.difficulty===key?'selected':'')+'" data-action="setup-difficulty" data-value="'+key+'" aria-pressed="'+(draft.difficulty===key)+'">'+title+'</button>').join('')+'</div>'+
-      (difficultyInfoOpen?'<div class="difficulty-explanations" id="difficulty-explanations">'+levels.map(([key,title,desc])=>'<div class="'+(key===draft.difficulty?'current':'')+'"><b>'+title+'</b><p>'+escapeHtml(desc)+'</p></div>').join('')+'<p class="difficulty-footnote">CPU uses its hand and public information, not the actual hidden human hand or future stock order. '+(E.captureFamilyEnabled?.(draft)?'For this family, Hard and Expert currently use tactical move scoring. Multi-turn search is available in the ordinary capture and building families.':'Search may stop early to keep the app responsive.')+'</p></div>':'');
+      (difficultyInfoOpen?'<div class="difficulty-explanations" id="difficulty-explanations">'+levels.map(([key,title,desc])=>'<div class="'+(key===draft.difficulty?'current':'')+'"><b>'+title+'</b><p>'+escapeHtml(desc)+'</p></div>').join('')+'<p class="difficulty-footnote">Bot uses its hand and public information, not the actual hidden human hand or future stock order. '+(E.captureFamilyEnabled?.(draft)?'For this family, Hard and Expert currently use tactical move scoring. Multi-turn search is available in the ordinary capture and building families.':'Search may stop early to keep the app responsive.')+'</p></div>':'');
   }
   function activeRulesTab(){return RULE_TABS.some(([key])=>key===rulesSection)?rulesSection:'players';}
   function renderRuleTabs(){
@@ -3325,7 +3335,7 @@
         labResult.failures.slice(0,3).map(f=>'<p class="rule-error">Seed '+f.seed+': '+escapeHtml(f.reason)+'</p>').join('')+
         (labResult.failures.length?'<button type="button" class="action-btn" data-action="copy-lab-report">Copy diagnostic report</button>':'')+'</div>';
     }
-    return '<p class="rules-description">Test 10 seeded deals with every seat controlled by a CPU. Failures retain the seed, board and move log. Passing is not proof of universal playability.</p>'+
+    return '<p class="rules-description">Test 10 seeded deals with every seat controlled by a bot. Failures retain the seed, board and move log. Passing is not proof of universal playability.</p>'+
       '<button type="button" class="action-btn rules-test" data-action="run-rules-lab" '+(E.validateRules(effectiveDraftRules()).playable?'':'disabled')+'>Simulate 10 deals</button>'+results;
   }
   const OPENING_ALLOCATIONS=[
@@ -3418,7 +3428,7 @@
   }
   function visualGroupLabel(group,model){
     if(group==='table')return 'Table';
-    const i=Number(group),seat=model.order[i];return (seat===0?'You':'CPU '+seat);
+    const i=Number(group),seat=model.order[i];return (seat===0?'You':'Bot '+seat);
   }
   function visualAssignments(sequence){
     const assignments=new Map(),deck=E.makeDeck(draft);
@@ -3477,16 +3487,16 @@
     const deck=E.makeDeck(draft),assignments=visualAssignments(sequence),slot=model.slots.find(s=>s.key===slotKey);
     // The old fixed-source representation is rendered as assigned card slots too.
     const stepNumber=sequence.findIndex(s=>s.id===step.id)+1,current=slot?.card,byBase=Object.fromEntries(E.allCards(draft).map(c=>[c.id,c]));
-    const tile=(id,wide=false)=>{
-      const card=byBase[id],copies=deck.filter(c=>E.cardKey(c)===id),used=copies.filter(c=>assignments.has(c.id)),available=copies.filter(c=>!assignments.has(c.id)||c.id===current);
-      const label=E.cardName(card),details=used.map(c=>(assignments.get(c.id).number>stepNumber?'Reserved for step ':'Dealt by step ')+assignments.get(c.id).number).join(', '),face=card.suit==='X'?'★'+prettySuit(card):rankLabel(card.rank)+suitGlyph[card.suit];
-      return visualDealButton(step,'assign','<span class="deck-cell-face">'+escapeHtml(face)+'</span><span class="deck-cell-count">'+used.length+'/'+copies.length+'</span>','data-card="'+id+'" title="'+escapeHtml(details||label)+'" aria-label="'+escapeHtml(label+': '+used.length+' assigned of '+copies.length+(details?' ('+details+')':''))+'"',!slot||!available.length,'deck-count-cell visual-stock-cell'+(isRed(card)?' red-card':'')+(wide?' deck-count-wide':'')+(!copies.length?' is-excluded':'')+(used.some(c=>assignments.get(c.id).number<=stepNumber)?' is-assigned':used.length?' is-reserved':'')+(copies.some(c=>c.id===current)?' is-current':''));
+    const tile=(card,wide=false)=>{
+      const id=E.cardKey(card),copies=deck.filter(c=>E.cardKey(c)===id),used=copies.filter(c=>assignments.has(c.id)),available=copies.filter(c=>!assignments.has(c.id)||c.id===current);
+      const label=E.cardName(card),details=used.map(c=>(assignments.get(c.id).number>stepNumber?'Reserved for step ':'Dealt by step ')+assignments.get(c.id).number).join(', ');
+      return visualDealButton(step,'assign',cardCellContent(card,used.length+'/'+copies.length),'data-card="'+id+'" title="'+escapeHtml(details||label)+'" aria-label="'+escapeHtml(label+': '+used.length+' assigned of '+copies.length+(details?' ('+details+')':''))+'"',!slot||!available.length,'deck-count-cell visual-stock-cell '+cardCellClasses(card,wide)+(!copies.length?' is-excluded':'')+(used.some(c=>assignments.get(c.id).number<=stepNumber)?' is-assigned':used.length?' is-reserved':'')+(copies.some(c=>c.id===current)?' is-current':''));
     };
     const assigned=Array.from(assignments.entries()).map(([id,entry])=>{const card=deck.find(c=>c.id===id);return '<span>'+escapeHtml((card?E.cardName(card):id)+(card?.copy===2?' @2':'')+(entry.number>stepNumber?' · reserved for step ':' · dealt by step ')+entry.number)+'</span>';}).join('');
     return '<div class="visual-detail-head">'+visualDealButton(step,'back-deck','‹ Back','aria-label="Back from deck"',false,'visual-deal-nav')+'<b>'+(slot?'Assign card':'Opening deck')+'</b><span>'+Math.max(0,model.left)+' left</span></div>'+
       '<p class="sequence-help">'+(slot?'Tap an available card to assign it to this slot.':'Gold = specified cards dealt by this step. Blue = reserved for a later step. Random cards have no fixed identity.')+' Counts show assigned copies / deck copies.</p>'+
       (slot?visualDealButton(step,'random','Use a random card','data-slot="'+slot.key+'"',!slot.card,'visual-deal-nav'):'')+
-      '<div class="deck-count-grid visual-stock-grid">'+suitOrder.map(s=>'<b class="card-grid-suit'+(s==='H'||s==='D'?' red-card':'')+'">'+suitGlyph[s]+'</b>').join('')+rankOrder.flatMap(rank=>suitOrder.map(s=>tile(s+rank))).join('')+['X1','X2'].map(id=>tile(id,true)).join('')+['X3','X4','X5','X6'].map(id=>tile(id)).join('')+'</div>'+
+      '<div class="deck-count-grid visual-stock-grid card-cell-grid">'+cardCellGrid(E.allCards(draft),tile)+'</div>'+
       '<div class="visual-assignment-list"><b>Specified cards ('+assignments.size+')</b>'+(assigned||'<span>None</span>')+'</div>';
   }
   function renderVisualDealOptions(step,index,model){
@@ -3856,8 +3866,8 @@
   function renderCpuPlaytestOptions(){
     const options=typeof prefs!=='undefined'?prefs.cpuPlaytest||{}:{};
     const locked=(typeof busy!=='undefined'&&busy)||(typeof dealing!=='undefined'&&dealing)||(typeof turnInMotion!=='undefined'&&turnInMotion);
-    const names=[['noCapture','No CPU captures'],['noBuild','No CPU builds'],['noMultiBuild','No CPU multi builds']];
-    return '<section class="cpu-playtest-options"><h3>CPU playtesting (temporary)</h3><p>These switches restrict computers only, not the game rules. Turn them off if a CPU has no allowed legal move.</p>'+
+    const names=[['noCapture','No Bot captures'],['noBuild','No Bot builds'],['noMultiBuild','No Bot multi builds']];
+    return '<section class="cpu-playtest-options"><h3>Bot playtesting (temporary)</h3><p>These switches restrict bots only, not the game rules. Turn them off if a bot has no allowed legal move.</p>'+
       names.map(([key,label])=>'<button type="button" class="cpu-test-toggle menu-row" data-action="toggle-cpu-playtest" data-key="'+key+'" aria-pressed="'+!!options[key]+'" '+(locked?'disabled':'')+'><b>'+label+'</b><em>'+(options[key]?'On':'Off')+'</em></button>').join('')+'</section>';
   }
   function newGameMenuRow(action,label,value='',description='',disabled=false){
@@ -3873,13 +3883,13 @@
       const previous=available?game.rules.name+' · '+game.rules.playerCount+' players':hasSavedMatch?'Previous rules need attention':'No previous game yet';
       content='<div class="new-game-menu">'+newGameMenuRow('new-game-previous','Use Previous Rules','',previous,!available)+newGameMenuRow('new-game-customize','Customize')+'</div>'+(dealFailure?'<p class="deal-failure" role="alert">'+escapeHtml(dealFailure)+'</p>':'');
     }else if(stage==='customize'){
-      content='<div class="new-game-menu">'+NEW_GAME_CATEGORIES.map(([key,label])=>newGameMenuRow('new-game-category',label,key,key==='preset'?(presetPickerEntries().find(p=>p.id===draftPreset)?.label||'Custom rules'):'')).join('')+'</div>';
+      content='<div class="new-game-menu">'+NEW_GAME_CATEGORIES.map(([key,label])=>newGameMenuRow('new-game-category',label,key,key==='preset'?(presetPickerEntries().find(p=>p.id===draftPreset)?.label||'Custom rules'):'')).join('')+'</div><button type="button" class="rules-reset new-game-lab" data-action="new-game-lab">Rules Lab</button>';
     }else if(stage==='preset'){
       content=renderPresetPicker();
     }else if(category){
       content=renderAllRules();
     }
-    if(!choice){
+    if(!choice&&!(category&&rulesSection==='lab')){
       const reset='<button type="button" class="rules-reset new-game-reset" data-action="reset-defaults" data-value="'+(stage==='customize'?'all':stage==='preset'?'preset':rulesSection)+'" '+(category&&draft.presetBlocker?'disabled':'')+'>Reset to default</button>';
       content=stage==='customize'?content+reset:reset+content;
     }
@@ -3896,21 +3906,22 @@
   }
 
   function renderMenu() {
-    const general=menuSection!=='troubleshooting';
+    const home=typeof screen!=='undefined'&&screen==='home',general=menuSection!=='troubleshooting';
     return `<div class="dialog-head"><div><h2>Settings</h2></div><button data-action="close" class="icon-close" aria-label="Close settings">×</button></div>
       <div class="dialog-content menu-list">
         <div class="menu-tabs" role="tablist" aria-label="Settings categories">${[['general','General'],['troubleshooting','Troubleshooting']].map(([key,label])=>`<button type="button" id="menu-tab-${key}" class="rules-tab ${(general?key==='general':key==='troubleshooting')?'selected':''}" role="tab" data-action="menu-tab" data-value="${key}" aria-controls="menu-area-${key}" aria-selected="${general?key==='general':key==='troubleshooting'}" tabindex="${(general?key==='general':key==='troubleshooting')?0:-1}">${label}</button>`).join('')}</div>
         <section id="menu-area-general" class="menu-tab-panel" role="tabpanel" aria-labelledby="menu-tab-general" ${general?'':'hidden'}>
-        <button data-action="close" class="menu-row"><span>▶</span><b>Continue playing</b></button>
+        ${home?'':`<button data-action="close" class="menu-row"><span>▶</span><b>Continue playing</b></button>
         <button data-action="rules" class="menu-row"><span>?</span><b>Current rules</b></button>
-        <button data-action="history" class="menu-row"><span>☷</span><b>Move history</b></button>
+        <button data-action="history" class="menu-row"><span>☷</span><b>Move history</b></button>`}
         <button data-action="toggle-sound" class="menu-row"><span>${prefs.sound ? '♫' : '♪'}</span><b>Sound effects</b><em>${prefs.sound ? 'On' : 'Off'}</em></button>
+        ${home?`<button data-action="toggle-animations" class="menu-row" aria-pressed="${prefs.animations}"><span>✦</span><b>Animations</b><em>${prefs.animations?'On':'Off'}</em></button>`:''}
         <button data-action="open-soundboard" class="menu-row" ${busy||dealing||turnInMotion?'disabled':''}><span>♫</span><b>Soundboard</b></button>
         <button data-action="toggle-undo" class="menu-row" aria-pressed="${prefs.undo}"><span>↶</span><b>Undo button</b><em>${prefs.undo ? 'On' : 'Off'}</em></button>
-        <button data-action="new-match" class="menu-row danger-row"><span>↻</span><b>Restart game</b></button>
+        ${home?'':`<button data-action="new-match" class="menu-row danger-row"><span>↻</span><b>Restart game</b></button>`}
         </section>
         <section id="menu-area-troubleshooting" class="menu-tab-panel" role="tabpanel" aria-labelledby="menu-tab-troubleshooting" ${general?'hidden':''}>${renderCpuPlaytestOptions()}</section>
-      </div><div class="dialog-actions"><button data-action="home" class="action-btn primary">Exit to menu</button></div>`;
+      </div>${home?'':`<div class="dialog-actions"><button data-action="home" class="action-btn primary">Exit to menu</button></div>`}`;
   }
   function selectMenuTab(key){
     if(!['general','troubleshooting'].includes(key))return;
@@ -4016,10 +4027,10 @@
       const value=p[player][key]??0,other=p[1-player][key]??0,leading=game.rules.reverseObjective?value<other:value>other;
       return `<td class="${leading?'round-leading':''}">${leading?`<strong>${value}</strong>`:value}</td>`;
     };
-    return `<div class="dialog-head"><div><span class="eyebrow">${game.result.claimed?'MATCH CLAIMED':'HAND '+game.result.finishedRound+' COMPLETE'}</span><h2>${ended ? (winner === null ? 'Match tied' : winner === 0 ? 'You win the match!' : 'Computer wins the match') : 'Hand results'}</h2><p>${resultNote}</p></div><button data-action="close" class="icon-close">×</button></div>
-      <div class="dialog-content"><p class="hand-winner-message">${game.result.wrongClaim?(winner===0?'You win':'Computer wins')+' after an incorrect claim':game.result.winReason==='completeSuit'?(winner===0?'You completed':'Computer completed')+' the winning suit':lead<0?'Hand tied':(lead===0?'You':'Computer')+(game.result.claimed?' lead':' won this hand')}</p>
+    return `<div class="dialog-head"><div><span class="eyebrow">${game.result.claimed?'MATCH CLAIMED':'HAND '+game.result.finishedRound+' COMPLETE'}</span><h2>${ended ? (winner === null ? 'Match tied' : winner === 0 ? 'You win the match!' : 'Bot wins the match') : 'Hand results'}</h2><p>${resultNote}</p></div><button data-action="close" class="icon-close">×</button></div>
+      <div class="dialog-content"><p class="hand-winner-message">${game.result.wrongClaim?(winner===0?'You win':'Bot wins')+' after an incorrect claim':game.result.winReason==='completeSuit'?(winner===0?'You completed':'Computer completed')+' the winning suit':lead<0?'Hand tied':(lead===0?'You':'Bot 1')+(game.result.claimed?' lead':' won this hand')}</p>
       <div class="results-scores"><div class="${lead===0?'round-winner':''}"><small>YOU</small><b>${scores[0]}</b><span>${signed(p[0].total)} ${game.result.claimed?'captured':'this hand'}</span></div><div class="result-vs">VS</div><div class="${lead===1?'round-winner':''}"><small>COMPUTER</small><b>${scores[1]}</b><span>${signed(p[1].total)} ${game.result.claimed?'captured':'this hand'}</span></div></div>
-      <table class="result-table"><thead><tr><th>Category</th><th>You</th><th>Computer</th></tr></thead><tbody>${heads.map((name,i) => `<tr class="${i === heads.length-1 ? 'totals-row' : ''}"><td>${name}</td>${scoreCell(keys[i],0)}${scoreCell(keys[i],1)}</tr>`).join('')}</tbody></table>
+      <table class="result-table"><thead><tr><th>Category</th><th>You</th><th>Bot 1</th></tr></thead><tbody>${heads.map((name,i) => `<tr class="${i === heads.length-1 ? 'totals-row' : ''}"><td>${name}</td>${scoreCell(keys[i],0)}${scoreCell(keys[i],1)}</tr>`).join('')}</tbody></table>
       <p class="smallnote">Cards captured: ${p[0].cardCount}–${p[1].cardCount}. Spades captured: ${p[0].spadeCount}–${p[1].spadeCount}.</p></div>
       <div class="dialog-actions">${prefs.undo?`<button data-action="undo" class="action-btn" ${!checkpoint ? 'disabled' : ''}>Undo last turn</button>`:''}<button data-action="${ended ? 'new-match' : 'next-hand'}" class="action-btn primary">${ended ? 'New match' : 'Next hand'} →</button></div>`;
   }
@@ -4134,14 +4145,14 @@
     const stillCurrent=()=>screen==='game'&&busy&&game===startedGame&&generation===motionGeneration&&game.phase==='playing'&&game.turn===actor&&game.moveNumber===startedMove&&turnStateKey(game)===startedKey;
     const fail=error=>{
       if(!stillCurrent())return;
-      busy=false;turnInMotion=false;toast=`Computer move error: ${error.message}`;render();
+      busy=false;turnInMotion=false;toast=`Bot move error: ${error.message}`;render();
     };
     const prepared=prepareComputerTurn();
     const commitMove=move=>{
       if(!stillCurrent()||!move)return;
       try{
         const limits=typeof prefs==='undefined'?{}:prefs.cpuPlaytest||{};
-        if(Object.values(limits).some(Boolean)&&!E.cpuPlaytestAllowed(game,move,limits))throw new Error('CPU playtest move was restricted. Change the temporary restrictions in Settings to continue.');
+        if(Object.values(limits).some(Boolean)&&!E.cpuPlaytestAllowed(game,move,limits))throw new Error('Bot playtest move was restricted. Change the temporary restrictions in Settings to continue.');
         const stockBefore = game.stock.length;
         const preHuman=game.players[0].hand.map(c=>c.id),preCpu=game.players[1].hand.map(c=>c.id);
     const preSeats=game.players.map(p=>p.hand.map(c=>c.id));
@@ -4159,7 +4170,7 @@
         persist(); render();
         playMotion(before, () => completeTurn(cardsDealt));
         if(game.players.length>2)prepareComputerTurn();
-      }catch(error){if(game===startedGame&&generation===motionGeneration){busy=false;turnInMotion=false;toast='Computer move error: '+error.message;render();}}
+      }catch(error){if(game===startedGame&&generation===motionGeneration){busy=false;turnInMotion=false;toast='Bot move error: '+error.message;render();}}
     };
     // Only the presentation pause starts after the player's animation.
     // Analysis was already running. At 600 ms, take the final result or the
@@ -4234,6 +4245,7 @@
     if (pendingBot !== null) { clearTimeout(pendingBot); pendingBot = null; }
     busy = false;
     game = JSON.parse(checkpoint);
+    if(typeof updateBotNames==='function')updateBotNames(game);
     game.rules=E.normalizeRules(game.rules);
     checkpoint = null;
     modal = '';
@@ -4261,7 +4273,7 @@
     });
   }
   function startNewMatch(rules = game.rules, ask = true) {
-    if (ask && game.phase === 'playing' && !confirm('Start a new match? Your current match will be replaced.')) return;
+    if (ask && game.phase === 'playing') return showThemedConfirmation('Restart game?', 'Your current match will be replaced.', 'Restart', ()=>startNewMatch(rules, false));
     let next;
     try{next=E.newMatch(rules);}catch(error){dealFailure='Could not complete the opening: '+error.message;toast=dealFailure;render(modal?'overlay':'full');return false;}
     if (pendingBot !== null) { clearTimeout(pendingBot); pendingBot = null; }
@@ -4409,21 +4421,28 @@
     const area=app.querySelector('.deck-customizer-content');if(area)area.scrollTop=0;
     app.querySelector('[data-action="deck-count-all"]')?.focus({preventScroll:true});
   }
-  function closeDeckCustomizer(apply=false){
+  function closeDeckCustomizer(){
     if(!deckEditorCounts)return;
-    const counts=deckEditorCounts;deckEditorCounts=null;
-    if(apply)applyDeckCounts(counts);else render('overlay');
+    deckEditorCounts=null;render('overlay');
     app.querySelector('[data-action="customize-deck"]')?.focus({preventScroll:true});
+  }
+  function editDeckCounts(counts){
+    deckEditorCounts=counts;
+    draft.deckCounts={...counts};draft.deckMode='custom';draft.deckCards=Object.keys(counts).filter(id=>counts[id]>0);
+    // Preserve unrelated settings during temporary invalid deck sizes. The
+    // customization hub's validation will block a genuinely invalid deck.
+    draft=E.normalizeRules(draft);valuePickerOpen=false;pointPickerOpen=false;
+    dealFailure='';labResult=null;markCustomDraft();render('overlay');
   }
   function cycleDeckCard(id){
     if(!deckEditorCounts||!Object.hasOwn(deckEditorCounts,id))return;
-    deckEditorCounts={...deckEditorCounts,[id]:(deckEditorCounts[id]+1)%3};render('overlay');
+    editDeckCounts({...deckEditorCounts,[id]:(deckEditorCounts[id]+1)%3});
   }
   function cycleAllDeckCards(){
     if(!deckEditorCounts)return;
     const values=Object.values(deckEditorCounts),uniform=values.every(n=>n===values[0])?values[0]:null;
     const next=uniform===null?0:(uniform+1)%3;
-    deckEditorCounts=Object.fromEntries(Object.keys(deckEditorCounts).map(id=>[id,next]));render('overlay');
+    editDeckCounts(Object.fromEntries(Object.keys(deckEditorCounts).map(id=>[id,next])));
   }
   function updateDeckCards(ids){
     if(!draft||draft.presetBlocker||draft.deckMode!=='custom')return;
@@ -4646,7 +4665,7 @@
       const note=row.querySelector('[data-rule-issues="'+key+'"]');
       if(note)note.remove();
       if(issues.length)row.insertAdjacentHTML('beforeend',ruleIssueNote(key));
-      for(const control of row.querySelectorAll('[data-setting],[data-action="cycle-team-mode"]')){
+      for(const control of row.querySelectorAll('[data-setting],[data-action="cycle-team-mode"],[data-action="themed-select"]')){
         if(control.closest('[data-rule-key]')!==row)continue;
         const descriptions=(control.getAttribute('aria-describedby')||'').split(/\s+/).filter(id=>id&&!id.startsWith('rule-issues-'));
         if(issues.length)descriptions.push('rule-issues-'+key);
@@ -4691,7 +4710,7 @@
     if(!row)return;
     for(let node=row;node&&node!==panel;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;
     if(field==='replenishment'){const disclosure=row.querySelector('details');if(disclosure)disclosure.open=true;}
-    const control=row.querySelector('input:not([type="hidden"]),select')||row.querySelector('button:not(.rules-info),summary')||row;
+    const control=row.querySelector('.themed-select-trigger')||row.querySelector('input:not([type="hidden"]),select:not([hidden])')||row.querySelector('button:not(.rules-info),summary')||row;
     if(control.disabled||control===row)row.tabIndex=-1;
     row.scrollIntoView?.({block:'center',behavior:'auto'});
     (control.disabled?row:control).focus?.({preventScroll:true});
@@ -4707,7 +4726,7 @@
       const choices=buildBoundChoices(key),input=app.querySelector('#range-'+key);
       const select=app.querySelector('[data-setting="buildBoundChoice"][data-bound="'+key+'"]');
       if(input){input.min=String(choices[0]??1);input.max=String(choices[choices.length-1]??30);if(input!==exceptInput)input.value=String(draft[key]??'');}
-      if(select){select.innerHTML=choices.map(v=>'<option value="'+v+'" '+(v===draft[key]?'selected':'')+'>'+v+'</option>').join('');}
+      if(select){select.innerHTML=choices.map(v=>'<option value="'+v+'" '+(v===draft[key]?'selected':'')+'>'+v+'</option>').join('');const shown=select.parentElement?.querySelector('.rules-select-value');if(shown)shown.textContent=String(draft[key]??'');}
     }
   }
   function applyBuildBound(key,value,exceptInput){
@@ -4807,6 +4826,7 @@
   });
   app.addEventListener('keydown',ev=>{
     const target=ev.target;
+    if(target?.matches?.('.themed-select-trigger')&&['ArrowDown','ArrowUp','Home','End'].includes(ev.key)){ev.preventDefault();openThemedChoice(target);return;}
     if(modal==='settings'&&target?.dataset?.setting==='presetSearch'){
       const options=visiblePresetEntries();
       if(['ArrowDown','ArrowUp'].includes(ev.key)){
@@ -4824,13 +4844,107 @@
       else if(target?.dataset?.setting==='buildBoundText'){ev.preventDefault();finishBuildBound(target);target.blur();}
     }
   });
+  let themedChoicePanel=null;
+  function closeThemedChoice(refocus=true){
+    if(!themedChoicePanel)return false;
+    const {overlay,trigger,restoreInert,onCancel,isConfirmation}=themedChoicePanel;themedChoicePanel=null;
+    const wasOpen=overlay.isConnected;
+    overlay.remove();restoreInert?.();
+    if(!isConfirmation){trigger?.setAttribute('aria-expanded','false');trigger?.removeAttribute('aria-controls');}
+    if(refocus&&isConfirmation)onCancel?.();
+    if(refocus&&trigger?.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});
+    return wasOpen;
+  }
+  function openThemedChoice(trigger,select=trigger?.closest('.rules-select-control')?.querySelector('select')){
+    if(!select||select.disabled||trigger.disabled)return;
+    closeThemedChoice(false);
+    const panel=trigger.closest('.dialog'),doc=trigger.ownerDocument;if(!panel)return;
+    const overlay=doc.createElement('div');overlay.className='themed-choice-shade';
+    const sheet=doc.createElement('div');sheet.className='themed-choice-sheet';sheet.setAttribute('role','group');
+    const header=doc.createElement('div');header.className='themed-choice-heading';
+    const title=doc.createElement('b');title.textContent=select.getAttribute('aria-label')||'Choose an option';
+    const close=doc.createElement('button');close.type='button';close.className='themed-choice-close';close.textContent='×';close.setAttribute('aria-label','Close choices');
+    close.addEventListener('click',()=>closeThemedChoice());header.append(title,close);sheet.append(header);
+    const list=doc.createElement('div');list.className='themed-choice-list';list.id='themed-choice-options';list.setAttribute('role','listbox');list.setAttribute('aria-label',title.textContent);
+    for(const option of select.options){
+      const item=doc.createElement('button');item.type='button';item.className='themed-choice-option';item.setAttribute('role','option');item.setAttribute('aria-selected',String(option.selected));item.disabled=option.disabled||!!option.parentElement?.disabled&&option.parentElement.tagName==='OPTGROUP';
+      const text=doc.createElement('span');text.textContent=option.textContent;const mark=doc.createElement('span');mark.className='themed-choice-mark';mark.setAttribute('aria-hidden','true');mark.textContent=option.selected?'✓':'';
+      item.append(text,mark);item.addEventListener('click',()=>{
+        const changed=select.value!==option.value;select.value=option.value;
+        closeThemedChoice(false);
+        if(changed){trigger.querySelector('.rules-select-value').textContent=option.textContent;select.dispatchEvent(new Event('change',{bubbles:true}));}
+        if(trigger.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});
+      });list.append(item);
+    }
+    const enabled=()=>[...list.querySelectorAll('button:not(:disabled)')];
+    overlay.addEventListener('click',event=>{if(event.target===overlay)closeThemedChoice();});
+    overlay.addEventListener('keydown',event=>{
+      if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeThemedChoice();return;}
+      const items=enabled(),index=items.indexOf(doc.activeElement);
+      if(event.key==='Tab'){
+        const all=[close,...items],current=all.indexOf(doc.activeElement);
+        event.preventDefault();event.stopPropagation();all[(current+(event.shiftKey?-1:1)+all.length)%all.length]?.focus();return;
+      }
+      const next=event.key==='Home'?0:event.key==='End'?items.length-1:event.key==='ArrowDown'?Math.min(items.length-1,index+1):event.key==='ArrowUp'?Math.max(0,index-1):null;
+      if(next!==null){event.preventDefault();event.stopPropagation();items[next]?.focus();items[next]?.scrollIntoView({block:'nearest'});}
+      else if(event.key.length===1&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&event.key!==' '){
+        const matches=items.filter(item=>item.textContent.trim().toLowerCase().startsWith(event.key.toLowerCase()));
+        if(matches.length){event.preventDefault();const target=matches[(matches.indexOf(doc.activeElement)+1)%matches.length];target.focus();target.scrollIntoView({block:'nearest'});}
+      }
+    });
+    sheet.append(list);overlay.append(sheet);panel.append(overlay);
+    themedChoicePanel={overlay,trigger};trigger.setAttribute('aria-expanded','true');trigger.setAttribute('aria-controls',list.id);
+    const first=list.querySelector('[aria-selected="true"]:not(:disabled)')||enabled()[0]||close;first.focus({preventScroll:true});first.scrollIntoView({block:'nearest'});
+  }
+  function showThemedConfirmation(title,message,confirmLabel,onConfirm){
+    closeThemedChoice(false);
+    const panel=app.querySelector('.overlay .dialog');if(!panel)return;
+    const doc=panel.ownerDocument,trigger=doc.activeElement,overlay=doc.createElement('div');
+    overlay.className='themed-choice-shade';
+    const sheet=doc.createElement('div');sheet.className='themed-choice-sheet themed-confirm-sheet';
+    sheet.setAttribute('role','alertdialog');sheet.setAttribute('aria-modal','true');sheet.setAttribute('aria-labelledby','themed-confirm-title');sheet.setAttribute('aria-describedby','themed-confirm-message');
+    const head=doc.createElement('div');head.className='themed-choice-heading';
+    const heading=doc.createElement('b');heading.id='themed-confirm-title';heading.textContent=title;head.append(heading);
+    const copy=doc.createElement('p');copy.className='themed-confirm-copy';copy.id='themed-confirm-message';copy.textContent=message;
+    const actions=doc.createElement('div');actions.className='themed-confirm-actions';
+    const cancel=doc.createElement('button');cancel.type='button';cancel.textContent='Cancel';
+    const accept=doc.createElement('button');accept.type='button';accept.className='confirm-destructive';accept.textContent=confirmLabel;
+    const siblings=[...panel.children].map(node=>[node,node.inert]);
+    siblings.forEach(([node])=>{node.inert=true;});
+    actions.append(cancel,accept);sheet.append(head,copy,actions);overlay.append(sheet);panel.append(overlay);
+    themedChoicePanel={overlay,trigger,isConfirmation:true,restoreInert:()=>siblings.forEach(([node,value])=>{node.inert=value;})};
+    cancel.addEventListener('click',event=>{event.stopPropagation();closeThemedChoice();});
+    accept.addEventListener('click',event=>{event.stopPropagation();if(!closeThemedChoice(false))return;onConfirm();});
+    overlay.addEventListener('click',event=>event.stopPropagation());
+    overlay.addEventListener('keydown',event=>{
+      if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeThemedChoice();return;}
+      if(event.key==='Tab'){event.preventDefault();event.stopPropagation();(doc.activeElement===cancel?accept:cancel).focus();}
+    });
+    cancel.focus({preventScroll:true});
+  }
+  function showThemedCopy(title,value){
+    closeThemedChoice(false);const panel=app.querySelector('.overlay .dialog');if(!panel)return;
+    const doc=panel.ownerDocument,trigger=doc.activeElement,overlay=doc.createElement('div');overlay.className='themed-choice-shade';
+    const sheet=doc.createElement('div');sheet.className='themed-choice-sheet themed-copy-sheet';
+    const header=doc.createElement('div');header.className='themed-choice-heading';const heading=doc.createElement('b');heading.textContent=title;
+    const close=doc.createElement('button');close.type='button';close.className='themed-choice-close';close.setAttribute('aria-label','Close');close.textContent='×';close.addEventListener('click',()=>closeThemedChoice());
+    const field=doc.createElement('textarea');field.readOnly=true;field.value=value;field.setAttribute('aria-label',title);header.append(heading,close);sheet.append(header,field);overlay.append(sheet);panel.append(overlay);
+    themedChoicePanel={overlay,trigger};overlay.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeThemedChoice();}});
+    field.focus();field.select();
+  }
   app.addEventListener('click', event => {
     if(modal==='settings'&&(presetPickerOpen||presetFilterOpen)&&!event.target.closest('.preset-picker')){
-      closePresetPicker();setTimeout(()=>{if(modal==='settings'&&!presetPickerOpen&&!presetFilterOpen)render('overlay');},0);
+      closePresetPicker();setTimeout(()=>{if(modal==='settings'&&!presetPickerOpen&&!presetFilterOpen){if(themedChoicePanel?.isConfirmation){themedChoicePanel.onCancel=()=>render('overlay');}else render('overlay');}},0);
+    }
+    const label=event.target.closest('label[for]');
+    if(label){
+      const select=label.ownerDocument.getElementById(label.htmlFor);
+      if(select?.tagName==='SELECT'&&select.hidden){event.preventDefault();const trigger=select.closest('.rules-select-control')?.querySelector('.themed-select-trigger');if(trigger&&!trigger.disabled)openThemedChoice(trigger,select);return;}
     }
     const node = event.target.closest('[data-action]');
     if (!node) return;
     const action = node.dataset.action;
+    if(action==='themed-select')return openThemedChoice(node);
     if(action==='open-soundboard'){
       if(node.disabled||busy||dealing||turnInMotion)return;
       stopSoundboard();modal='soundboard';render('overlay');return;
@@ -4850,8 +4964,8 @@
       if(action==='soundboard-copy'){
         const value=soundboardSummary();
         if(!value){soundboardStatus('Pick at least one candidate first.');return;}
-        if(navigator.clipboard?.writeText)navigator.clipboard.writeText(value).then(()=>soundboardStatus('Choices copied.')).catch(()=>window.prompt('Copy choices',value));
-        else window.prompt('Copy choices',value);
+        if(navigator.clipboard?.writeText)navigator.clipboard.writeText(value).then(()=>soundboardStatus('Choices copied.')).catch(()=>showThemedCopy('Copy choices',value));
+        else showThemedCopy('Copy choices',value);
         return;
       }
       return;
@@ -4868,6 +4982,7 @@
       if(action==='new-game-previous')return startPreviousRules();
       if(action==='new-game-customize')return navigateNewGame('customize');
       if(action==='new-game-back')return backNewGame();
+      if(action==='new-game-lab')return navigateNewGame('category','lab');
       if(action==='new-game-category'){
         const key=node.dataset.value;
         if(!NEW_GAME_CATEGORIES.some(([id])=>id===key))return;
@@ -4881,8 +4996,7 @@
     if(modal==='settings'&&action==='choose-preset')return selectVariation(node.dataset.value);
     if(modal==='settings'&&action==='customize-deck')return openDeckCustomizer();
     if(modal==='settings'&&deckEditorCounts){
-      if(action==='deck-editor-cancel'||action==='close')return closeDeckCustomizer();
-      if(action==='deck-editor-apply')return closeDeckCustomizer(true);
+      if(action==='deck-editor-back'||action==='close')return closeDeckCustomizer();
       if(action==='deck-count')return cycleDeckCard(node.dataset.id);
       if(action==='deck-count-all')return cycleAllDeckCards();
       return;
@@ -4896,10 +5010,12 @@
     }
     if(modal==='settings'&&action==='delete-saved-variant'){
       const entry=savedVariant(savedVariantSource);
-      if(!entry||!confirm('Delete saved variant "'+entry.name+'"? Your current game and rules will not be deleted.'))return;
-      const result=removeNamedVariant(entry.id);
-      if(!result.ok){variantMessage=result.reason;variantMessageError=true;}
-      render('overlay');return;
+      if(!entry)return;
+      return showThemedConfirmation('Delete saved variant?', 'Delete '+entry.name+'? Your current game and rules will not be deleted.', 'Delete', ()=>{
+        const result=removeNamedVariant(entry.id);
+        if(!result.ok){variantMessage=result.reason;variantMessageError=true;}
+        render('overlay');
+      });
     }
     if(action==='cycle-team-mode'&&modal==='settings'){
       if(node.disabled)return;
@@ -4938,12 +5054,12 @@
     }
     if (action === 'copy-lab-report' && modal === 'settings' && labResult){
       const report=JSON.stringify(labResult,null,2);
-      if(navigator.clipboard?.writeText)navigator.clipboard.writeText(report).catch(()=>window.prompt('Copy report',report));
-      else window.prompt('Copy report',report);return;
+      if(navigator.clipboard?.writeText)navigator.clipboard.writeText(report).catch(()=>showThemedCopy('Copy report',report));
+      else showThemedCopy('Copy report',report);return;
     }
     if (action === 'setup-difficulty' && modal === 'settings') { draft.difficulty=node.dataset.value; render('overlay'); return; }
     if (action === 'menu') { modal = 'menu'; sound('tap'); render('overlay'); return; }
-    if (action === 'settings' && screen === 'home') return openSettings(screen);
+    if (action === 'settings' && screen === 'home') {menuSection='general';modal='menu';render('overlay');return;}
     if (action === 'history'||action==='rules') { modal = action; render('overlay'); return; }
     if (action === 'toggle-sound') { prefs.sound = !prefs.sound; savePrefs(); if (prefs.sound) sound('tap'); render('overlay'); return; }
     if (action === 'toggle-animations' && screen === 'home') { prefs.animations = !prefs.animations; savePrefs(); render('overlay'); return; }
@@ -4976,9 +5092,12 @@
       if(entry)nextRules.presetEntryId=entry.id;else delete nextRules.presetEntryId;
       if(saved)nextRules.savedVariantId=saved.id;else delete nextRules.savedVariantId;
       if(!E.validateRules(nextRules).playable)return;
-      if (screen === 'game' && game.phase === 'playing' && !confirm('Start a new match with these rules?')) return;
-      if (draftPreset==='custom') {customRules = {...draft,name:nextRules.name};saveCustomRules();}
-      return startNewMatch(nextRules, false);
+      const start=()=>{
+        if (draftPreset==='custom') {customRules = {...draft,name:nextRules.name};saveCustomRules();}
+        return startNewMatch(nextRules, false);
+      };
+      if (screen === 'game' && game.phase === 'playing') return showThemedConfirmation('Start a new match?', 'Your current match will be replaced.', 'Start Game', start);
+      return start();
     }
     if (action === 'hand') {
       if (!isHumanTurn()||game.opening?.stage==='bid'||mechanicStatus().some(status=>status.handSelectable===false)) return;
@@ -5023,6 +5142,7 @@
     if (action === 'hint') return suggestMove();
   });
   document.addEventListener('keydown', ev => {
+    if(ev.key==='Escape'&&closeThemedChoice()){ev.preventDefault();return;}
     if(app.ownerDocument)trapSetupTab(ev);
     if(ev.defaultPrevented)return;
     if(ev.key==='Escape'&&modal==='settings'&&(presetPickerOpen||presetFilterOpen)){

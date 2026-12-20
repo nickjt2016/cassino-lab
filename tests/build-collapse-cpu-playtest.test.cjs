@@ -45,7 +45,7 @@ test('Impossible temporary restrictions stop legally and can be removed',()=>{
  const s=position({forcedCapture:'direct'});
  s.players[1].hand=[card('S4')];s.table=[{id:'t1',type:'loose',card:card('C4')}];
  assert.ok(E.validateAction(s,{kind:'capture',cardId:'S4',targetIds:['t1']}).ok);
- assert.throws(()=>E.choosePlaytestMove(s,{noCapture:true,noBuild:true}),/CPU playtest restrictions leave no legal move/);
+ assert.throws(()=>E.choosePlaytestMove(s,{noCapture:true,noBuild:true}),/Bot playtest restrictions leave no legal move/);
  assert.throws(()=>E.quickPlaytestMove(s,{noCapture:true,noBuild:true}),/Change the temporary restrictions in Settings/);
  assert.equal(E.quickPlaytestMove(s,{noBuild:true}).kind,'capture');
 });
@@ -69,7 +69,7 @@ test('Worker rejects forbidden answers, receives only public information and sup
 test('Temporary settings are independent toggles and expose recovery when a CPU is blocked',()=>{
  const render=new Function('prefs',section('  function renderCpuPlaytestOptions()','  function renderSettings()')+'return renderCpuPlaytestOptions;')({cpuPlaytest:{noMultiBuild:true}});
  const html=render();
- assert.match(html,/CPU playtesting \(temporary\)/);
+ assert.match(html,/Bot playtesting \(temporary\)/);
  for(const key of ['noCapture','noBuild','noMultiBuild'])assert.match(html,new RegExp('data-key="'+key+'"'));
  assert.match(html,/data-key="noMultiBuild" aria-pressed="true"/);
  // Placement is exercised through rendered setup and in-game panels in
@@ -91,7 +91,7 @@ test('Build summaries show owner, value, single/multi and the real number of car
  assert.match(single,/build-summary-owner build-value-owner">You<\/span><strong class="build-value-number">8<\/strong><span class="build-summary-detail">Single<\/span><span class="build-summary-detail">2 cards<\/span>/);
  const build={...s.table.at(-1),owner:1,groups:[[card('S3'),card('D5')],[card('C8')]]};
  const multi=h.markup(build);
- assert.match(multi,/build-summary-owner build-value-owner">Computer<\/span><strong class="build-value-number">8<\/strong><span class="build-summary-detail">Multi<\/span><span class="build-summary-detail">3 cards<\/span>/);
+ assert.match(multi,/build-summary-owner build-value-owner">Bot 1<\/span><strong class="build-value-number">8<\/strong><span class="build-summary-detail">Multi<\/span><span class="build-summary-detail">3 cards<\/span>/);
  assert.equal((multi.match(/class="playing-card /g)||[]).length,3);
  assert.equal(h.collapse([90],100,5),false);
  assert.equal(h.collapse([101],100,5),true);

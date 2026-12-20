@@ -83,7 +83,7 @@ test('Zwicker builds for a publicly signalled partner, never through private han
   assert.equal(E.validateAction(s,build('H11',13,'t0')).ok,false);
   s.buildSignals=[{player:2,value:13,released:false}];
   const check=E.validateAction(s,build('H11',13,'t0'));assert.equal(check.ok,true);assert.equal(check.build.owner,2);
-  assert(E.legalBuildOptions(s,'H11',['t0']).some(m=>m.value===13&&m.label.includes('CPU 2')));
+  assert(E.legalBuildOptions(s,'H11',['t0']).some(m=>m.value===13&&m.label.includes('Bot 2')));
   apply(s,build('H11',13,'t0'));
   const sample=E.samplePublicPosition(E.publicPosition(s),rng(4));assert(sample);assert.equal(E.checkInvariants(sample),null);
 });

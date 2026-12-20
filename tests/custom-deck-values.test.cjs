@@ -45,8 +45,8 @@ test('Explicit deck composition, direct deal quantities and independent joker va
  h.set('deckPreset','54');verifyStock(54);
  h.set('deckPreset','custom');assert.equal((h.html().match(/data-action="deck-count"/g)||[]).length,58);
  h.cycleAll();for(const id of ['S1','H1','D1','C1','S2','H2','D2','C2','X1','X2'])h.cycleCard(id);
- assert.equal(h.rules().deckSize,54,'Editing the composition does not change the draft until Apply');
- h.closeDeck(true);assert.equal(h.rules().deckSize,10);assert.equal(h.rules().deckCounts.X1,1);assert.equal(h.rules().deckCounts.X2,1);
+ assert.equal(h.rules().deckSize,10,'Editing the composition updates only the current draft immediately');
+ h.closeDeck();assert.equal(h.rules().deckSize,10);assert.equal(h.rules().deckCounts.X1,1);assert.equal(h.rules().deckCounts.X2,1);
  h.set('customizeCardValues',true);h.picker();
  assert.equal((h.html().match(/data-action="value-card"/g)||[]).length,58);
  assert.match(h.html(),/data-value="S13"[^>]*disabled/);

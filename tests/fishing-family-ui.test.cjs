@@ -6,7 +6,7 @@ const card=id=>({id,suit:id[0],rank:Number(id.slice(1))});
 const loose=(id,value)=>({id,type:'loose',card:card(value)});
 function fixture(rules={}){
  return {phase:'playing',turn:0,moveNumber:0,rules:engine.rulesFor('classic',rules),stock:[],
-  players:[{name:'You',hand:[card('S3'),card('H5'),card('D8')],captured:[]},{name:'Computer',hand:[card('C4')],captured:[]}],
+  players:[{name:'You',hand:[card('S3'),card('H5'),card('D8')],captured:[]},{name:'Bot 1',hand:[card('C4')],captured:[]}],
   table:[loose('t1','H8'),loose('t2','D5')]};
 }
 function ui(game,overrides={}){
@@ -48,7 +48,7 @@ test('Declarations, stock phases and ending a multi-action turn are accessible w
  const state=fixture();
  const actions=[{kind:'handDeclare',cardIds:['S3','H5','D8'],label:'Declare hand'},{kind:'endTurn',targetIds:[],label:'End turn'},
   {kind:'stockCapture',targetIds:['t1'],label:'Capture with stock card'},
-  {kind:'steal',cardId:'D8',pilePlayer:1,label:'Take Computer pile'}];
+  {kind:'steal',cardId:'D8',pilePlayer:1,label:'Take Bot 1 pile'}];
  const h=ui(state,{familyActions:()=>actions,buildingFamilyActions:()=>[],profileActions:()=>[],validateAction:()=>({ok:true})});
  assert.deepEqual(h.actions().map(move=>move.kind),['handDeclare','endTurn','stockCapture']);
  h.select('D8');assert.ok(h.actions().some(move=>move.kind==='steal'));
@@ -139,7 +139,7 @@ test('Chkobba opening choices never acquire Seep bid text',()=>{
 test('Papillon exposes only public counter changes and keeps its pool visible between special actions',()=>{
  const state=fixture({profileEconomy:'papillon'});state.profilePool=63;state.players[0].profilePoints=-23;state.players[1].profilePoints=-20;
  const statuses=ui(state,{profileStatus:()=>null,buildingFamilyStatus:()=>null,familyStatus:()=>null}).status();
- assert.deepEqual(statuses,[{title:'Counter pool · 63',message:'Net counter changes this hand.',details:[{label:'You',value:'-23'},{label:'Computer',value:'-20'}]}]);
+ assert.deepEqual(statuses,[{title:'Counter pool · 63',message:'Net counter changes this hand.',details:[{label:'You',value:'-23'},{label:'Bot 1',value:'-20'}]}]);
 });
 
 test('The optional false-orange call is reachable without consuming a selected card',()=>{

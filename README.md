@@ -6,7 +6,16 @@ A single-player browser card game based on classic **Cassino**, designed as the 
 
 Once GitHub Pages is enabled, open **https://nickjt2016.github.io/cassino-lab/** on Android, desktop, or another modern browser. This is a hosted browser app: updates to `index.html` will be published at the same URL.
 
-Current release: **v0.13.5**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
+Current release: **v0.13.6**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
+
+## v0.13.6 — flatter menus and consistent customization graphics
+- Simplified the home screen to Resume Game (when saved), New Game and Settings; hide unimplemented multiplayer. Move global preferences and troubleshooting into Settings, and retain Rules Lab in Customize and saved variants in Choose Preset.
+- Adopt flat forest-green, gold, and cream menu surfaces without decorative gradients or shadows. Keep functional state accents and gameplay artwork. Replace native confirmation prompts with themed confirmations.
+- Opponents are named Bot 1 through Bot 5, including resumed matches and undo.
+- All rule choice lists use the game's cream-and-green controls instead of platform-native pickers; clipboard fallback uses an in-game text panel.
+- Deck presets have concise names. Deck edits update the current customization draft immediately; Back returns to Deck without a separate Apply or Cancel. The top-level Start Game remains the only game-commit action.
+- Deck composition, play values, scoring card points and opening assignment share the same card grid and card-face styling, including jokers. Copy quantities remain explicit; excluded cards are muted and doubled cards highlighted.
+- The broader Players-menu cleanup is tracked separately for later implementation.
 
 ## v0.13.5 — opening and customization improvements
 
