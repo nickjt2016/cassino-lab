@@ -3630,13 +3630,21 @@
     const player=seats[seat];
     return free?(player.human?colors[0]:n===2?colors[1]:'#777b73'):colors[player.team]||'#777b73';
   }
+  function dealCardState(slot){
+    if(slot.group==='table')return slot.up?'Face up':'Face down';
+    return slot.up?'Exposed':slot.onTable?'Blind':'Hand';
+  }
+  // The grip straddles the lower edge, leaving both indices and the fish clear.
+  const dealGrip='<g class="deal-grip" fill="#efce79" stroke="#14382c" stroke-width=".95" stroke-linejoin="round" stroke-linecap="round">'+
+    '<path d="M-5 32v-2l-5-5q-1.6-2 .1-3.1 1.1-.8 2.3.2l2.1 1.8v-5.3a1.6 1.6 0 0 1 3.2 0v-1.4a1.6 1.6 0 0 1 3.2 0v1.3a1.6 1.6 0 0 1 3.2 0v2a1.6 1.6 0 0 1 3.2 0v4.1q0 2.6-2 5.4v2Z"/>'+
+    '<path d="M-2.3 18.6v4M.9 18.5v4M4.1 20.5v3M-5 30h10" fill="none"/></g>';
   function dealCardArt(slot,color,card){
     const suit=card&&(suitGlyph[card.jokerSuit||card.suit]||'');
     const rank=card?(card.suit==='X'?'★':rankLabel(card.rank)):'?';
     const ink=!slot.up?'white':card&&isRed(card)?'#b42d29':'#14382c';
     const corner='<text x="-10" y="-11" font-size="'+(rank==='10'?11:14)+'">'+rank+'</text><text x="-10" y="1" font-size="13">'+(suit||'')+'</text>';
     const marks=slot.up||card?corner+'<g transform="rotate(180)">'+corner+'</g>':'<g transform="scale(1.1)">'+dealFish+'</g>';
-    return '<g color="'+ink+'" fill="'+ink+'"><rect x="-18" y="-25" width="36" height="50" rx="3" fill="'+(slot.up?'#fff9ed':color)+'" stroke="#14382c" stroke-width="2"/><rect x="-18" y="-25" width="36" height="50" rx="3" fill="none" stroke="white" stroke-width=".8"/>'+marks+'</g>';
+    return '<g color="'+ink+'" fill="'+ink+'"><rect x="-18" y="-25" width="36" height="50" rx="3" fill="'+(slot.up?'#fff9ed':color)+'" stroke="#14382c" stroke-width="2"/><rect x="-18" y="-25" width="36" height="50" rx="3" fill="none" stroke="white" stroke-width=".8"/>'+marks+(dealCardState(slot)==='Hand'?dealGrip:'')+'</g>';
   }
   function dealFan(group,seat,color,slots,deck){
     const table=seat===null,n=slots.length,angle=table?0:360*seat/draft.playerCount;
@@ -3660,9 +3668,10 @@
     if(!pack||!layer||!windowMotionEnabled()||!layer.animate)return null;
     const origin=layer.getBoundingClientRect();
     const read=node=>{
-      const r=node.getBoundingClientRect();
-      return {node,art:node.cloneNode(true),matrix:node.getScreenCTM(),
-        group:node.closest('[data-deal-group]')?.dataset.dealGroup,x:r.left+r.width/2,y:r.top+r.height/2,width:node.hasAttribute('data-deal-slot')?36*Math.hypot(node.getScreenCTM().a,node.getScreenCTM().b):r.width,angle:Number(node.dataset.angle)||0};
+      const r=node.getBoundingClientRect(),matrix=node.getScreenCTM(),slot=node.hasAttribute('data-deal-slot');
+      // The hand icon extends below the card. Aim at the card's local origin.
+      return {node,art:node.cloneNode(true),matrix,
+        group:node.closest('[data-deal-group]')?.dataset.dealGroup,x:slot?matrix.e:r.left+r.width/2,y:slot?matrix.f:r.top+r.height/2,width:slot?36*Math.hypot(matrix.a,matrix.b):r.width,angle:Number(node.dataset.angle)||0};
     };
     return {layer,origin,pack:read(pack),slots:new Map(Array.from(root.querySelectorAll('[data-deal-slot]'),node=>[node.dataset.dealSlot,read(node)]))};
   }
@@ -3682,6 +3691,7 @@
         const gold=ghost.querySelector('.deal-gold');
         card.art.removeAttribute('transform');
         card.art.removeAttribute('data-deal-slot');
+        card.art.querySelector?.('.deal-grip')?.remove();
         gold.before(card.art);
         after.layer.appendChild(ghost);
         const frame=(point,scale)=>({transform:'translate3d('+(point.x-after.origin.left-24)+'px,'+(point.y-after.origin.top-34)+'px,0) rotate('+point.angle+'deg) scale('+scale+')'});
@@ -3754,9 +3764,9 @@
     return '<div class="visual-detail-head">'+visualDealButton(step,'back','‹ Back','aria-label="Back to seating diagram"',false,'visual-deal-nav')+'<b>'+escapeHtml(name)+' · '+cards.length+(cards.length===1?' card':' cards')+'</b><div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="'+group+'" data-delta="-1" aria-label="Remove a card"',visualCountDisabled(step,model,group,-1))+visualDealButton(step,'count','+','data-group="'+group+'" data-delta="1" aria-label="Add a card"',visualCountDisabled(step,model,group,1))+'</div></div>'+
       dealStock(step,model)+'<div class="visual-deal-cards">'+cards.map(slot=>{
         const card=deck.get(slot.card),name=card?E.cardName(card)+(card.copy===2?' (copy 2)':''):'Random card';
-        const label=slot.up?'Face up':table||slot.onTable?'Face down':'Private';
-        const art='<svg aria-hidden="true" viewBox="-19 -26 38 52" text-anchor="middle">'+dealCardArt(slot,color,card)+'</svg>';
-        return '<div class="visual-deal-card-slot" data-deal-slot="'+slot.key+'">'+visualDealButton(step,'flip',art+'<small>'+label+'</small>','data-slot="'+slot.key+'" aria-label="'+escapeHtml(name)+', '+label+(table||label==='Private'?'':' on table')+'. Change visibility"',false,'visual-card')+
+        const label=dealCardState(slot);
+        const art='<svg aria-hidden="true" viewBox="-19 -26 38 60" text-anchor="middle">'+dealCardArt(slot,color,card)+'</svg>';
+        return '<div class="visual-deal-card-slot" data-deal-slot="'+slot.key+'">'+visualDealButton(step,'flip',art+'<small>'+label+'</small>','data-slot="'+slot.key+'" aria-label="'+escapeHtml(name)+', '+label+'. Change visibility"',false,'visual-card')+
           visualDealButton(step,'pick',card?'Change':'Assign','data-slot="'+slot.key+'" aria-label="Assign card '+(slot.index+1)+': '+escapeHtml(name)+'"',false,'visual-assign')+'</div>';}).join('')+(cards.length?'':'<p class="sequence-help">No cards allocated. Tap + to add one.</p>')+'</div>';
   }
   function renderVisualDealDeck(step,model,sequence,slotKey){
@@ -3918,8 +3928,9 @@
       if(action==='flip'){
         // Shared cards have two faces. A player can also keep a card private.
         if(slot.group==='table')record.up=!slot.up;
-        else if(slot.up){record.up=false;delete record.onTable;}
-        else {record.up=!!slot.onTable;record.onTable=true;}
+        else if(slot.up){record.up=false;record.onTable=true;}
+        else if(slot.onTable){record.up=false;delete record.onTable;}
+        else {record.up=true;record.onTable=true;}
       }
       else if(action==='random')delete record.card;
       else{

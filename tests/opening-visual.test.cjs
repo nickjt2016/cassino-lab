@@ -280,18 +280,23 @@ test('Player placement cycles independently of assignment and survives count edi
   const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
   const slot='0:0',get=()=>h.preview().results[0].slots.find(s=>s.key===slot);
   act('open');act('select',{group:'0'});
-  assert.match(h.popup(),/<small>Private<\/small>/);
+  const grips=()=> (h.popup().match(/class="deal-grip"/g)||[]).length;
+  assert.match(h.popup(),/<small>Hand<\/small>/);assert.equal(grips(),4);
+  act('flip',{slot});assert.equal(get().up,true);assert.equal(grips(),3);
+  assert.match(h.popup(),/<small>Exposed<\/small>/);
+  act('pick',{slot});act('assign',{card:'D7'});
   act('flip',{slot});assert.equal(get().up,false);assert.equal(get().onTable,true);
   assert.ok(h.preview().warnings.some(t=>t.includes('preview-only')));
-  act('pick',{slot});act('assign',{card:'D7'});
   act('count',{group:'0',delta:'1'});assert.equal(get().onTable,true);
-  assert.match(h.popup(),/<small>Face down<\/small>/);
+  assert.match(h.popup(),/<small>Blind<\/small>/);assert.equal(grips(),4);
   assert.match(h.popup(),/>♦<\/text>/);
-  act('flip',{slot});assert.equal(get().up,true);
-  assert.match(h.popup(),/<small>Face up<\/small>/);
   act('flip',{slot});assert.equal(get().up,false);assert.ok(!get().onTable);assert.equal(get().card,'D7');
-  act('back');act('select',{group:'table'});
-  for(const up of [false,true]){act('flip',{slot:'table:0'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').up,up);assert.doesNotMatch(h.popup(),/<small>Private/);}
+  assert.equal(grips(),5);
+  act('back');assert.equal(grips(),9);act('select',{group:'table'});
+  for(const up of [false,true]){
+    act('flip',{slot:'table:0'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').up,up);
+    assert.equal(grips(),0);assert.match(h.popup(),up?/<small>Face up/:/<small>Face down/);
+  }
 });
 test('Fish stay centered with identical artwork in the detail view and crowded fans',()=>{
   const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});

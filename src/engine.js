@@ -3625,7 +3625,7 @@
           }
           for(let i=0;i<n;i++){hands[i]+=planned.allocation[i];allotted[i]+=planned.allocation[i];}
           if(table!=null)table+=planned.toTable;stock-=planned.total;
-          if(slots.some(slot=>slot.onTable&&!slot.up))warnings.push('Face-down player cards are preview-only. During play they enter the owner’s private hand.');
+          if(slots.some(slot=>slot.onTable&&!slot.up))warnings.push('Blind cards are preview-only. During play they enter the owner’s private hand.');
           visibility.push(...slots.filter(slot=>slot.group==='table').map(slot=>slot.up));hidden=visibility.filter(v=>!v).length;
           if(restrictions.length){conditional=true;countConditional=countConditional||restrictions.some(s=>['move','aside'].includes(s.action));warnings.push('Step '+step.id+': card requirements are checked against the actual dealt cards. Later quantities are provisional until corrections finish.');}
           result.after=stock;result.text=planned.allocation.filter((_,i)=>recipients.includes(i)).join(' / ')+' to selected hands · '+planned.toTable+' to table · '+stock+' in stock';
