@@ -4,7 +4,7 @@ const E=require('../src/engine.js'),app=fs.readFileSync(path.join(__dirname,'../
 function harness(){
  const markup=app.slice(app.indexOf('  const SETTING_INFO = {'),app.indexOf('  function renderMenu()'));
  const state=app.slice(app.indexOf('  function openSettings('),app.indexOf("  app.addEventListener('change'"));
- return new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,set:updateDraftSetting,cycle:cycleTeamMode,choose:selectVariation,html:renderSettings,rules:()=>({...draft}),effective:effectiveDraftRules,teams:playerTeamOptions,diagram:seatingDiagram,maximum:handMaximum,help:key=>{detailSetting=key;},summary:playerSetupSummary};")(E);
+ return new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+markup+state+"return {open:openSettings,set:updateDraftSetting,cycle:cycleTeamMode,step:stepPlayerCount,choose:selectVariation,html:renderSettings,rules:()=>({...draft}),effective:effectiveDraftRules,teams:playerTeamOptions,diagram:seatingDiagram,maximum:handMaximum,help:key=>{detailSetting=key;},summary:playerSetupSummary};")(E);
 }
 test('Team options follow the exact requested player counts',()=>{
  assert.deepEqual(E.teamModesFor(2),['freeForAll']);
@@ -23,8 +23,8 @@ test('Team assignment alternates seats and always puts human on team zero',()=>{
 test('Player Setup exposes all counts; Custom seats and team choices follow every count',()=>{
  const h=harness();h.open('newgame');
  let html=h.html();assert.ok(html.indexOf('id="rules-area-players"')<html.indexOf('id="rules-area-deal"'));
- const eligible=html.match(/<select[^>]*data-setting="playerCount"[^>]*>([\s\S]*?)<\/select>/)[1];
- assert.deepEqual([...eligible.matchAll(/value="(\d)"/g)].map(m=>Number(m[1])),[2,3,4,5,6]);
+ assert.doesNotMatch(html,/<select[^>]*data-setting="playerCount"/);
+ assert.match(html,/id="rule-playerCount" class="player-count-stepper"/);
  h.set('playerCount',6);assert.equal(h.rules().playerCount,6);assert.equal(h.rules().name,'Custom Fishing');assert.equal(E.validateRules(h.effective()).playable,true);h.choose('custom');
  for(let n=2;n<=6;n++){
    h.set('playerCount',n);html=h.html();
@@ -65,7 +65,7 @@ test('Legacy partnerships migrate; every competitive arrangement is playable',()
  assert.doesNotMatch(h.html(),/data-action="apply-settings"[^>]*disabled/);
  h.set('playerCount',2);assert.equal(h.rules().teamMode,'freeForAll');assert.equal(E.validateRules(h.effective()).playable,true);
 });
-test('Count selects commit their value while only legacy range inputs get transient previews',()=>{
+test('Count steps commit their value while only legacy range inputs get transient previews',()=>{
  assert.match(app,/target\?\.dataset\?\.setting==='playerCount'\s*&&\s*target.type==='range'/);
  assert.match(app,/diagram\.innerHTML=seatingDiagram\(preview\)/);
  assert.match(app,/if\(prop==='playerCount'\)/);
@@ -146,7 +146,7 @@ test('Two-player seating preview has blue and red; multiplayer FFA CPUs are grey
  }
 });
 
-test('Fixed team options retain the same alignment as player dropdowns',()=>{
+test('Fixed team options retain the same alignment as the player stepper',()=>{
  const css=fs.readFileSync(path.join(__dirname,'../src/rules-menu.css'),'utf8');
  assert.match(css,/\.player-setup-controls \.rules-select-control:has\(select:disabled\)::after \{ display: none;/);
  const h=harness();h.open('newgame');
@@ -168,4 +168,26 @@ test('Every player-count change resets teams, but reselecting the same count doe
   }
  }
  h.choose('partnership');assert.equal(h.rules().teamMode,'pairs');
+});
+
+
+test('Player stepper is bounded, changes by exactly one, resets teams and disables unavailable buttons',()=>{
+ const h=harness();h.open('newgame');h.set('playerCount',2);
+ const button=(id)=>h.html().match(new RegExp('<button[^>]*id="player-count-'+id+'"[^>]*>'))[0];
+ assert.match(button('minus'),/ disabled/);assert.doesNotMatch(button('plus'),/ disabled/);
+ assert.equal(h.step(-1),false);assert.equal(h.step(2),false);
+ for(let n=3;n<=6;n++){assert.equal(h.step(1),true);assert.equal(h.rules().playerCount,n);assert.match(h.html(),new RegExp('id="player-count-output"[^>]*>'+n+'</output>'));}
+ assert.match(button('plus'),/ disabled/);assert.equal(h.step(1),false);
+ h.set('teamMode','triples');assert.equal(h.step(-1),true);assert.equal(h.rules().teamMode,'freeForAll');assert.equal(h.rules().playerCount,5);
+ for(let n=4;n>=2;n--){assert.equal(h.step(-1),true);assert.equal(h.rules().playerCount,n);}
+ assert.match(button('minus'),/ disabled/);
+});
+test('Visible seating artwork is vertically centered even in odd layouts',()=>{
+ const h=harness();h.open('newgame');
+ for(let n=2;n<=6;n++){
+  h.set('playerCount',n);const graphic=h.diagram();
+  const offset=Number(graphic.match(/class="setup-seat-layout" transform="translate\(0 (-?[\d.]+)\)"/)[1]);
+  const top=110-100*Math.cos(n%2?Math.max(0,Math.PI/n-22*Math.PI/180):0)+offset,bottom=210+offset;
+  assert.ok(Math.abs(top-(220-bottom))<.002,n+' seats');
+ }
 });

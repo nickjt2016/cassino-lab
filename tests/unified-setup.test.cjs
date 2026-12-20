@@ -4,7 +4,7 @@ const E=require('../src/engine.js'),app=fs.readFileSync(path.join(__dirname,'../
 function harness(saved=null,current=E.rulesFor(),ui=null){
   const markup=app.slice(app.indexOf('  const SETTING_INFO = {'),app.indexOf('  function renderMenu()'));
   const state=app.slice(app.indexOf('  function openSettings('),app.indexOf("  app.addEventListener('change'"));
-  return new Function('E','customRules','current','ui',"let game={rules:current},hasSavedMatch=true,draft=null,draftPreset='classic',customDraft=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app=ui||{querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;function startNewMatch(rules){game={rules:E.normalizeRules(rules)};modal='';draft=null;}"+markup+state+"return {open:openSettings,navigate:navigateNewGame,back:backNewGame,previous:startPreviousRules,played:()=>game.rules,choose:selectVariation,set:updateDraftSetting,html:renderSettings,info:()=>{difficultyInfoOpen=true;},difficulty:v=>{draft.difficulty=v;},issues:()=>{rulesIssuesOpen=true;},rules:()=>({...draft}),preset:()=>draftPreset,effective:effectiveDraftRules,reset:resetDefaults,jump:jumpToRule,stage:()=>newGameStage,section:()=>rulesSection,picker:(open,filter=false)=>{presetPickerOpen=open;presetFilterOpen=filter;}};")(E,saved,current,ui);
+  return new Function('E','customRules','current','ui',"let game={rules:current},hasSavedMatch=true,draft=null,draftPreset='classic',customDraft=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app=ui||{querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;function startNewMatch(rules){game={rules:E.normalizeRules(rules)};modal='';draft=null;}"+markup+state+"return {open:openSettings,navigate:navigateNewGame,back:backNewGame,previous:startPreviousRules,played:()=>game.rules,choose:selectVariation,set:updateDraftSetting,html:renderSettings,info:difficultyExplanation,difficulty:v=>{draft.difficulty=v;},issues:()=>{rulesIssuesOpen=true;},rules:()=>({...draft}),preset:()=>draftPreset,effective:effectiveDraftRules,reset:resetDefaults,jump:jumpToRule,stage:()=>newGameStage,section:()=>rulesSection,picker:(open,filter=false)=>{presetPickerOpen=open;presetFilterOpen=filter;}};")(E,saved,current,ui);
 }
 const make=()=>{const h=harness();h.open('newgame');return h;};
 const blocked=h=>/data-action="apply-settings"[^>]*disabled/.test(h.html());
@@ -25,7 +25,7 @@ test('Search includes all studied games; ten rule tabs have no duplicate setting
  assert.deepEqual([...html.matchAll(/data-action="rules-tab" data-value="([^"]+)"/g)].map(match=>match[1]),tabs);
 });
 test('Each CPU level has an actual policy description',()=>{
- const h=make();h.info();for(const [,title,desc] of E.DIFFICULTY_INFO){assert.ok(h.html().includes(title));assert.ok(h.html().includes(desc));}
+ const h=make(),help=h.info();for(const [,title,desc] of E.DIFFICULTY_INFO){assert.ok(help.includes(title));assert.ok(help.includes(desc));}
  h.difficulty('expert');h.choose('suipi');assert.equal(h.rules().difficulty,'expert');
 });
 test('All presets load; research previews cannot start or accidentally become Custom',()=>{
@@ -143,7 +143,7 @@ test('Customize presents flat categories, useful live summaries, restrained acti
  assert.match(html,/data-value="players"[^>]*><b>Players<\/b><span class="customize-category-summary">2 · Medium<\/span>/);
  assert.match(html,/data-value="deck"[^>]*><b>Deck<\/b><span class="customize-category-summary">52 cards<\/span>/);
  assert.equal((html.match(/class="customize-category-summary"/g)||[]).length,2);
- assert.match(html,/new-game-utilities"><button[^>]*data-action="reset-defaults" data-value="all"[^>]*>Reset to default<\/button><button[^>]*data-action="new-game-lab"[^>]*>Rules Lab<\/button>/);
+ assert.match(html,/customize-category-row" data-action="new-game-lab"><b>Rules Lab<\/b><span[^>]+class="new-game-chevron">›<\/span><\/button><\/div><button[^>]*class="new-game-reset" data-action="reset-defaults" data-value="all"><span aria-hidden="true">↺<\/span> Reset to default<\/button>/);
  assert.doesNotMatch(html,/No known conflicts|status-ready|data-action="rules-issues"|>Cancel<\/button>/);
  assert.equal((html.match(/data-action="apply-settings"/g)||[]).length,1);
  h.navigate('category','players');h.set('playerCount',6);h.difficulty('expert');h.back();
@@ -178,7 +178,7 @@ test('Players category is borderless, uses paired controls, and does not repeat 
  const h=harness();h.open('newgame','choice');h.navigate('customize');h.navigate('category','players');const html=h.html();
  assert.match(html,/class="player-setup-group"><div class="player-setup-controls">/);
  assert.doesNotMatch(html,/class="rules-group player-setup-group"|<h3>Player Setup<\/h3>|data-action="info-setting" data-key="(?:playerCount|teamMode)"/);
- assert.match(html,/id="rule-playerCount-trigger"/);
+ assert.match(html,/id="rule-playerCount"/);
  assert.match(html,/id="rule-teamMode"/);
  assert.match(html,/data-action="difficulty-info"/);
  h.set('playerCount',6);h.set('teamMode','pairs');h.set('playerCount',5);
@@ -209,7 +209,7 @@ test('Player setup conflicts remain associated with both controls but display on
  const h=harness();h.open('newgame','choice');h.navigate('customize');h.navigate('category','players');
  h.set('handSize',26);let html=h.html();
  const controls=html.slice(html.indexOf('class="player-setup-controls"'),html.indexOf('class="rule-conflict-message player-setup-issues"'));
- assert.match(controls,/id="rule-playerCount-trigger"[^>]*aria-invalid="true"|aria-invalid="true"[^>]*id="rule-playerCount-trigger"/);
+ assert.match(controls,/id="rule-playerCount"[^>]*aria-invalid="true"|aria-invalid="true"[^>]*id="rule-playerCount"/);
  assert.match(controls,/aria-describedby="rule-issues-player-setup"/);
  assert.doesNotMatch(controls,/class="rule-conflict-message"/);
  assert.match(html,/<\/div><\/div><div class="rule-conflict-message player-setup-issues" id="rule-issues-player-setup"/);
@@ -219,5 +219,5 @@ test('Player setup conflicts remain associated with both controls but display on
  const note=html.match(/<div class="rule-conflict-message player-setup-issues"[^>]*>([\s\S]*?)<\/div>/)?.[1];
  assert.ok(note);assert.equal((note.match(/Basra scoring is verified for two players/g)||[]).length,1);
  const sharedControls=html.slice(html.indexOf('class="player-setup-controls"'),html.indexOf('class="rule-conflict-message player-setup-issues"'));
- assert.equal((sharedControls.match(/aria-describedby="rule-issues-player-setup"/g)||[]).length,4);
+ assert.equal((sharedControls.match(/aria-describedby="rule-issues-player-setup"/g)||[]).length,5);
 });

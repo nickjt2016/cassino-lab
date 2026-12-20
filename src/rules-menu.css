@@ -917,19 +917,14 @@
 .rules-content .new-game-preset-row { background: var(--rules-green-soft); border-color: #a8b299; margin-bottom: 4px; }
 .dialog:has(.new-game-content) .new-game-back { background: transparent; color: var(--rules-green); border: 0; font: inherit; font-weight: 650; padding: 4px 0; min-height: 32px; cursor: pointer; }
 .rules-content .new-game-rule-section { min-height: 0; }
-.rules-content .new-game-reset { margin-top: 14px; }
 
-/* Modal windows fade in and out, even across menu/game screen replacement.
-   Ordinary edits retain the mounted panel and do not trigger the transition. */
+
+/* Page pushes and sheet reveals use the same short motion curve. Only
+   detached inert snapshots can outlive navigation; they never intercept taps. */
 .overlay, .dialog { animation: none; }
-.overlay.window-enter, .dialog.window-enter { animation: window-fade-in .18s ease-out both; }
-.overlay.window-fade-ghost { z-index: 5000; pointer-events: none !important; animation: window-fade-out .18s ease-in both; }
-.window-fade-ghost * { pointer-events: none !important; }
-@keyframes window-fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes window-fade-out { from { opacity: 1; } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .overlay.window-enter, .dialog.window-enter, .overlay.window-fade-ghost { animation: none !important; }
-}
+.overlay, .themed-choice-shade { overflow: hidden; }
+.window-motion-ghost { z-index: 5000 !important; pointer-events: none !important; overflow: hidden; }
+.window-motion-ghost * { pointer-events: none !important; }
 .rules-content .opening-deal-launch { margin: 2px 0 10px; }
 .overlay.opening-deal-popup {
   z-index: 1200; background: #00170080; backdrop-filter: blur(2px);
@@ -947,14 +942,6 @@
 .opening-deal-popup .rules-header, .opening-deal-popup .rules-footer { flex-shrink: 0; }
 .opening-deal-popup .dialog-actions .action-btn { width: 100%; }
 
-/* Category reset actions are reachable even above a long rules list. */
-.rules-content .new-game-reset {
-  display: block; min-height: 44px; width: 100%; padding: 10px 12px;
-  margin: 0 0 12px; border: 1px solid var(--rules-border); border-radius: 9px;
-  background: var(--rules-control); color: var(--rules-green); text-align: center;
-  font-size: .875rem; font-weight: 650;
-}
-.rules-content .new-game-menu + .new-game-reset { margin: 14px 0 0; }
 .dialog:has(.rules-content) .rules-issue { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
 .dialog:has(.rules-content) .rules-issue-links { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; width: 100%; }
 .dialog:has(.rules-content) .rules-issue-links button { display: flex; flex-direction: column; align-items: flex-start; text-align: left; flex: 1 1 125px; min-width: 0; overflow-wrap: anywhere; }
@@ -971,8 +958,8 @@
 .rules-content .build-bound-combo .rules-select-control{flex:0 0 78px;width:78px;}
 .rules-content .build-bound-combo .rules-select-value{padding:10px 25px 10px 8px;}
 .rules-content .build-bound-combo .rules-select-control::after{right:9px;width:12px;}
-.themed-choice-shade{position:absolute;inset:0;z-index:30;display:grid;place-items:center;padding:14px;background:#17392d80;animation:themed-choice-appear .16s ease both;}
-@keyframes themed-choice-appear{from{opacity:0}to{opacity:1}}
+.themed-choice-shade{position:absolute;inset:0;z-index:30;display:grid;place-items:center;padding:14px;background:#17392d80;overflow:hidden;animation:none;}
+
 .themed-choice-sheet{width:100%;max-height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #c9c4ae;border-radius:16px;background:#f6f2e6;color:#27392b;box-shadow:0 12px 30px #122a2455;}
 .themed-choice-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid #d7d0bd;color:#205740;font-size:1.05rem;}
 .themed-choice-close{min-width:44px;min-height:44px;border:1px solid #d2cbb8;border-radius:9px;background:#f3eddf;color:#205740;font-size:1.6rem;}
@@ -988,6 +975,7 @@
    opening assignments. Actual playing-card faces retain the paper artwork. */
 :root {
   --cell-red-ink: #ffb3a6;
+  --cell-burgundy: #761d22;
   --cell-excluded-ink: #98a699;
   --cell-excluded-red: #c89992;
   --cell-excluded-border: #5f684e;
@@ -998,7 +986,7 @@
   min-width:0;min-height:56px;display:flex;align-items:center;justify-content:center;gap:3px;position:relative;padding:6px 4px;
   border:1px solid var(--menu-gold-border);border-radius:7px;background:var(--menu-field);color:var(--menu-white);box-shadow:none;opacity:1;
 }
-:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell.red-card{color:var(--cell-red-ink);}
+:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell.red-card{color:var(--cell-red-ink)!important;}
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell .deck-cell-face{font:700 clamp(16px,4.6vw,22px)/1.15 Georgia,serif;white-space:nowrap;}
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell-joker.card-cell-wide {
   display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;min-height:56px;padding:6px 9px;
@@ -1011,8 +999,30 @@
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell.is-excluded.red-card{color:var(--cell-excluded-red)!important;}
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell.is-excluded .deck-cell-count{color:var(--cell-excluded-ink);background:transparent;border:1px solid var(--cell-excluded-border);}
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell:is(.selected,.is-current){border-color:var(--menu-gold);background:var(--menu-raised);box-shadow:inset 0 0 0 1px var(--menu-gold);}
-:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell[data-count="2"]{border-color:var(--menu-gold);}
-:is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell[data-count="2"] .deck-cell-count{background:var(--menu-gold);color:var(--menu-dark-ink);}
+/* Deck composition: the face and two copy indicators share a center line. */
+.deck-customizer-content .deck-count-grid .deck-count-cell.card-cell[data-count] {
+  flex-direction:column; gap:6px; padding:6px 3px; border-style:solid;
+}
+.deck-customizer-content .deck-count-grid .deck-count-cell.card-cell .deck-cell-face {
+  font-size:clamp(19px,5.5vw,24px);
+}
+.deck-customizer-content .deck-count-grid .card-cell.card-cell-wide[data-count] {
+  display:flex;
+}
+.deck-customizer-content .deck-count-grid .card-cell.card-cell-wide .deck-cell-face {
+  position:absolute; top:6px; left:9px; font-size:17px;
+}
+.deck-customizer-content .deck-count-grid .card-cell-jester .joker-emblem { width:32px; }
+.quantity-dots { display:flex; gap:5px; color:var(--menu-gold); }
+.quantity-dots i { box-sizing:border-box; width:7px; height:7px; border-radius:50%; border:1.5px solid currentColor; }
+[data-count="0"] .quantity-dots { color:var(--cell-excluded-ink); }
+[data-count="1"] .quantity-dots i:first-child,
+[data-count="2"] .quantity-dots i { background:currentColor; }
+.deck-customizer-content .deck-count-grid .card-cell[data-count="2"] {
+  background:var(--menu-gold); border-color:var(--menu-gold); color:var(--menu-dark-ink);
+}
+.deck-customizer-content .deck-count-grid .card-cell.red-card[data-count="2"] { color:var(--cell-burgundy)!important; }
+[data-count="2"] .quantity-dots { color:inherit; }
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell:disabled:not(.is-excluded){background:var(--menu-field);color:var(--menu-muted)!important;border-color:var(--cell-excluded-border);}
 :is(.rules-content,.deck-customizer-content,.opening-deal-popup-content) .card-cell-grid .card-cell:disabled.red-card:not(.is-excluded){color:var(--cell-excluded-red)!important;}
 .card-cell-grid .card-cell-wide{grid-column:span 2;}
@@ -1150,17 +1160,6 @@
 }
 .customize-hub .customize-category-row .new-game-chevron { grid-column: 3; text-align: center; }
 .customize-hub .customize-category-row:last-child { border-bottom: 0; }
-.customize-hub .new-game-utilities {
-  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-  gap: 0 10px; padding-inline: 4px; margin-top: 3px;
-}
-.rules-content.customize-hub .new-game-utilities .rules-reset {
-  display: inline-flex; width: auto; align-items: center; justify-content: center;
-  min-height: 44px; margin: 0; padding: 7px 2px;
-  border: 0; border-radius: 5px; background: transparent; color: var(--rules-green);
-  box-shadow: none; font: 650 .8125rem/1.35 system-ui,sans-serif;
-}
-.rules-content.customize-hub .new-game-utilities .rules-reset:hover { background: var(--rules-green-soft); }
 .dialog:has(> .customize-hub) > .rules-footer {
   background: var(--rules-paper); border-top: 1px solid var(--rules-divider);
 }
@@ -1299,7 +1298,19 @@
 .overlay .dialog .customize-hub .customize-category-summary { color: var(--menu-muted); }
 .overlay .dialog .customize-hub .new-game-chevron { color: var(--menu-gold-text); }
 .overlay .dialog .customize-hub .new-game-preset-row .new-game-chevron { color: var(--menu-dark-ink); }
-.overlay .dialog .customize-hub .new-game-utilities .rules-reset { color: var(--menu-gold-text); }
+/* Shared, quiet reset action with a full touch target. */
+.overlay .dialog .deck-customizer-toolbar .new-game-reset,
+.overlay .dialog .rules-content .new-game-reset {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; width: fit-content; margin: 0 auto 8px; padding: 6px 12px;
+  border: 0; background: transparent; color: var(--menu-gold-text); box-shadow: none;
+  font: 650 .875rem/1.35 system-ui,sans-serif;
+}
+.overlay .dialog .new-game-reset span { font-size: 1.2rem; }
+.overlay .dialog .new-game-reset:hover:not(:disabled) { text-decoration: underline; }
+.overlay .dialog .rules-content.customize-hub { display: flex; flex-direction: column; }
+.overlay .dialog .customize-hub .customize-category-list { flex: none; }
+.overlay .dialog .rules-content.customize-hub .new-game-reset { flex: none; margin: auto auto 0; }
 .overlay .dialog > :is(.rules-footer,.deck-customizer-footer) { background: var(--menu-forest); border-color: var(--menu-line); }
 .overlay .dialog .rules-status-line { color: var(--menu-muted); }
 .overlay .dialog :is(.status-blocked,.rule-error,.rule-conflict-message) { color: var(--menu-error); }
@@ -1412,7 +1423,7 @@
   grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto; align-items: start;
   min-width: 0; min-height: 0; gap: 5px; padding: 0; border: 0;
 }
-.rules-content .player-setup-controls :is(.rules-select-control,.team-cycle-control) {
+.rules-content .player-setup-controls :is(.rules-select-control,.team-cycle-control,.player-count-stepper) {
   width: 100%; min-width: 0; min-height: 46px; box-sizing: border-box;
 }
 .rules-content .player-setup-controls .team-cycle-control { padding: 9px; gap: 4px; font-size: .875rem; }
@@ -1420,9 +1431,9 @@
 .rules-content .player-control-note {
   display: block; margin: 7px 0 0; font-size: .75rem; line-height: 1.4; color: var(--menu-muted);
 }
-.rules-content .player-setup-group .setup-table-figure { padding: 4px 0; }
+.rules-content .player-setup-group .setup-table-figure { padding: clamp(16px,3dvh,26px) 0; }
 .rules-content .player-setup-group .setup-table-svg { max-width: 280px; }
-.rules-content .player-difficulty { margin-top: 4px; padding-top: 3px; border-top-color: var(--menu-line); }
+.rules-content .player-difficulty { margin-top: 0; padding-top: 3px; border-top-color: var(--menu-line); }
 
 /* Forest & Gold contrast: never inherit cream-era ink on dark surfaces.
    Explicitly pair secondary text and headings with the dark menu panels. */
@@ -1554,7 +1565,7 @@
 .overlay .dialog .soundboard-status { color: var(--menu-muted); }
 .overlay .dialog .soundboard-summary { color: var(--menu-muted); border-top: 1px solid var(--menu-line); }
 
-/* Field-width dropdowns: anchored to Players and Teams, never modal. */
+/* Field-width Teams dropdown: anchored to its field, never modal. */
 /* Field-level errors must not change the paired controls' geometry. */
 .overlay .dialog .rules-content .player-setup-controls > .rules-setting.has-rule-conflict {
   padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
@@ -1565,7 +1576,7 @@
   display: flex; align-items: center; gap: 5px; min-height: max(18px,1.5em);
 }
 .rules-content .player-setup-controls .rules-label .rule-conflict-icon { margin: 0; }
-.overlay .dialog .rules-content .player-setup-controls .has-rule-conflict .rules-select-control { border-color: var(--menu-error); }
+.overlay .dialog .rules-content .player-setup-controls .has-rule-conflict :is(.rules-select-control,.player-count-stepper) { border-color: var(--menu-error); }
 .overlay .dialog .rules-content .player-setup-controls .rules-label .rule-conflict-icon {
   background: transparent; color: var(--menu-error); border-color: var(--menu-error);
 }
@@ -1579,25 +1590,26 @@
 .rules-content .player-setup-controls .rules-select-control:has(.themed-inline-options) { z-index: 8; }
 .rules-content .player-setup-controls .rules-select-control:has([aria-expanded="true"])::after { transform: translateY(-50%) rotate(180deg); }
 .rules-content .player-setup-controls .rules-select-control:has(select:disabled)::after { display: none; }
+.themed-inline-options.window-motion-ghost,
 .rules-content .player-setup-controls .themed-inline-options {
   position: absolute; top: calc(100% + 4px); left: -1px; right: -1px;
   box-sizing: border-box; padding: 3px; border-radius: 8px;
   border: 1px solid var(--menu-gold-border); background: var(--menu-forest);
-  animation: themed-choice-appear .16s ease both;
+
 }
-.rules-content .themed-inline-options .themed-choice-option {
+.themed-inline-options .themed-choice-option {
   min-height: 44px; padding: 8px; gap: 4px; font-size: .875rem;
 }
-.rules-content .themed-inline-options .themed-choice-option span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.themed-inline-options .themed-choice-option span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .rules-content .player-setup-controls .rules-select-value { padding-right: 30px; }
 .rules-content .player-setup-controls .rules-select-control:has(select:disabled) .rules-select-value { padding-right: 12px; }
 @media(prefers-reduced-motion:reduce){.rules-content .player-setup-controls .themed-inline-options{animation:none;}}
 /* Compact direct bulk quantities; excluded cards recede without losing their labels. */
-.deck-customizer-content .deck-customizer-toolbar { display: grid; gap: 6px; }
+.deck-customizer-content .deck-customizer-toolbar { display: block; width: 100%; }
 .deck-customizer-content .deck-bulk-options { display: grid; grid-template-columns: 1fr repeat(3,minmax(44px,1fr)); align-items: center; gap: 6px; color: var(--menu-white); }
 .deck-customizer-content .deck-bulk-options > span { font-weight: 600; }
 .overlay .dialog .deck-customizer-content .deck-bulk-options .deck-bulk-button {
-  display: grid; place-items: center; min-height: 44px; min-width: 0; padding: 6px; font-weight: 650; text-align: center;
+  display: flex; justify-content: center; align-items: center; min-height: 44px; min-width: 0; padding: 6px; font-weight: 650; text-align: center;
 }
 .overlay .dialog .deck-customizer-content .deck-bulk-options .deck-bulk-button[aria-pressed="true"] {
   background: var(--menu-gold); color: var(--menu-dark-ink);
@@ -1631,3 +1643,40 @@
 .dialog:has(> .rules-footer > .rules-issues) .rules-issue {
   border-color: var(--menu-line);
 }
+
+
+/* Direct, symmetric player-count stepper; exactly the same field track as Teams. */
+.rules-content .player-count-stepper {
+  display: grid; grid-template-columns: minmax(44px,1fr) minmax(0,1fr) minmax(44px,1fr);
+  align-items: stretch; border: 1px solid var(--menu-gold-border); border-radius: 8px;
+  background: var(--menu-field); color: var(--menu-white);
+}
+.overlay .dialog .rules-content .player-count-stepper > button {
+  display: grid; place-items: center; min-width: 44px; min-height: 44px;
+  padding: 0; border: 0; border-radius: 7px;
+  background: transparent; color: var(--menu-gold-text); font: 600 1.35rem/1 system-ui,sans-serif;
+}
+.overlay .dialog .rules-content .player-count-stepper > button:active:not(:disabled) { background: var(--menu-raised); }
+.overlay .dialog .rules-content .player-count-stepper > button:disabled { background: transparent; color: var(--menu-disabled-ink); opacity: .5; }
+.rules-content .player-count-stepper output { align-self: center; text-align: center; font: 600 1rem/1.4 system-ui,sans-serif; }
+.rules-content .player-count-stepper:focus-visible { outline: 3px solid var(--menu-gold); outline-offset: 2px; }
+
+/* Match the live dropdown and shade when an inert exit copy leaves the dialog. */
+.overlay.window-motion-ghost:is(.themed-choice-shade,.themed-inline-options) { backdrop-filter: none; }
+.overlay.window-motion-ghost.themed-choice-shade { display: grid; place-items: center; padding: 14px; }
+.overlay.window-motion-ghost.themed-inline-options { display: block; overflow: hidden; }
+.rules-help-shade { grid-template-rows: minmax(0,1fr); grid-template-columns: minmax(0,1fr); }
+.rules-help-sheet { max-width: 520px; max-height: min(100%, 80dvh); }
+.rules-help-sheet .themed-choice-heading { flex: none; overflow-wrap: anywhere; }
+.rules-help-sheet .rules-help-content {
+  min-height: 0; padding: 14px 16px; overflow: auto; overscroll-behavior: contain;
+  overflow-wrap: anywhere; color: var(--menu-white); text-align: left;
+}
+.rules-help-content .difficulty-explanations { border-radius: 0; background: transparent; border: 0; margin: 0; padding: 0; }
+.rules-help-content .difficulty-explanations > div { border-color: var(--menu-line); padding: 10px 0; }
+.rules-help-content .difficulty-explanations > div:first-child { padding-top: 0; }
+.rules-help-content :is(.difficulty-explanations,.rule-option-help) p { color: var(--menu-white); font: 400 .9375rem/1.5 system-ui,sans-serif; margin: 0; }
+.rules-help-content .rule-option-help p + p { border-color: var(--menu-line); padding-top: 10px; }
+.rules-help-content .difficulty-explanations .difficulty-footnote { margin-top: 10px; color: var(--menu-muted); }
+.rules-help-content .difficulty-explanations b { color: var(--menu-white); font-size: 1rem; }
+.rules-help-content .difficulty-explanations .current b, .rules-help-content .rule-option-help b { color: var(--menu-gold-text); }

@@ -26,9 +26,16 @@ async function run(){
   html=html.replace("  const E = globalThis.CassinoEngine;","  const auditStorage=new Map(); const localStorage={getItem:k=>auditStorage.get(k)||null,setItem:(k,v)=>auditStorage.set(k,String(v)),removeItem:k=>auditStorage.delete(k)}; const E = globalThis.CassinoEngine;");
   html=html.replace(marker, `
    setTimeout(async()=>{
-    const results=[],settle=()=>new Promise(r=>setTimeout(r,260));
+    const results=[],settle=()=>new Promise(r=>setTimeout(r,340));
     const click=selector=>{const node=app.querySelector(selector);if(!node)throw Error('Missing '+selector);node.click();};
     const bounds=(selector='.overlay > .dialog')=>{const r=app.querySelector(selector).getBoundingClientRect();return [r.top,r.bottom,r.height,r.width];};
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const expectTransform=(node,from,to)=>{
+      const frames=node?.getAnimations().map(a=>a.effect.getKeyframes()).filter(k=>k[0]?.transform)||[];
+      if(reduced){if(frames.length)throw Error('Reduced motion should not animate navigation');return;}
+      if(!frames.some(k=>k[0].transform===from&&k.at(-1).transform===to))throw Error('Expected '+from+' → '+to+' but found '+JSON.stringify(frames));
+    };
+    const expectNoGhost=()=>{if(document.body.querySelector('.window-motion-ghost'))throw Error('A stale motion ghost remains');};
     const check=(name,got,expected)=>{if(got.some((n,i)=>Math.abs(n-expected[i])>1))throw Error(name+': '+got+' vs '+expected);results.push(name);};
     // Transparent groups inherit the actual page surface, not black.
     const surface=node=>{for(let el=node;el;el=el.parentElement){
@@ -42,7 +49,10 @@ async function run(){
       }
     };
     try{
-     click('[data-action="setup-new-game"]');await settle();
+     click('[data-action="setup-new-game"]');
+     expectTransform(app.querySelector('.setup-page'),'translateX(100%)','translateX(0%)');
+     if(!reduced)expectTransform(document.body.querySelector('.window-motion-ghost'),'translateX(0%)','translateX(-100%)');
+     await settle();expectNoGhost();results.push('New Game pushes horizontally from the right'); 
      const entry=bounds();
      if(Math.abs(entry[0])>1||Math.abs(entry[2]-innerHeight)>1||Math.abs(entry[3]-innerWidth)>1)throw Error('New Game did not fill the viewport');
      click('[data-action="new-game-customize"]');
@@ -51,7 +61,7 @@ async function run(){
      if(hubPanel.querySelector('.icon-close'))throw Error('Full-screen navigation should only have Back');
      const content=hubPanel.querySelector('.customize-hub');
      if(innerWidth>=350&&innerHeight>=720&&content.scrollHeight>content.clientHeight+1)throw Error('Compact Customize requires scrolling at a typical phone size');
-     if([...content.querySelectorAll('.customize-category-row,.new-game-utilities button')].some(row=>row.getBoundingClientRect().height<43.5))throw Error('Touch target shorter than 44px');
+     if([...content.querySelectorAll('.customize-category-row,.new-game-reset')].some(row=>row.getBoundingClientRect().height<43.5))throw Error('Touch target shorter than 44px');
      results.push('Compact hub and comfortable touch targets');
 
      click('[data-action="new-game-category"][data-value="preset"]');await settle();check('Preset closed',bounds(),hub);
@@ -59,12 +69,15 @@ async function run(){
      const input=app.querySelector('#preset-search');input.value='scopa';input.dispatchEvent(new Event('input',{bubbles:true}));await settle();check('Preset search',bounds(),hub);
      click('[data-action="toggle-preset-filter"]');await settle();check('Player filters',bounds(),hub);flat('.preset-filter-options');results.push('Flat preset list and filters');
      click('[data-action="toggle-preset-picker"]');await settle();check('Preset list closed',bounds(),hub);
-     click('[data-action="new-game-back"]');await settle();check('Back to customize',bounds(),hub);
+     click('[data-action="new-game-back"]');
+     expectTransform(app.querySelector('.setup-page'),'translateX(-100%)','translateX(0%)');
+     if(!reduced)expectTransform(document.body.querySelector('.window-motion-ghost'),'translateX(0%)','translateX(100%)');
+     await settle();expectNoGhost();check('Reverse horizontal push returns to Customize',bounds(),hub);
      for(const key of ['players','deck','deal','turn','values','capture','build','score']){
       click('[data-action="new-game-category"][data-value="'+key+'"]');await settle();check(key,bounds(),hub);
       if(['deck','turn','values','capture','build','score'].includes(key)){flat('.rules-group');results.push('Flat '+key+' groups');}
       if(key==='players'){
-       const count=app.querySelector('#rule-playerCount-trigger'),teams=app.querySelector('#rule-teamMode-trigger');
+       const count=app.querySelector('#rule-playerCount'),teams=app.querySelector('#rule-teamMode-trigger');
        const a=count.getBoundingClientRect(),b=teams.getBoundingClientRect();
        if(Math.abs(a.top-b.top)>1||a.right>b.left||Math.min(a.height,b.height)<43.5)throw Error('Player count and teams must share one row with touch-size controls');
        if(app.querySelector('.rules-group.player-setup-group,.player-setup-controls .rules-info,.new-game-rule-section .rules-page-heading'))throw Error('Redundant player setup framing or help');
@@ -76,18 +89,26 @@ async function run(){
         if(Math.abs(r.width-field.width)>1||Math.abs(r.left-field.left)>1||r.top<field.bottom||r.top-field.bottom>6)throw Error('Dropdown not aligned with field '+id+': '+JSON.stringify([r.toJSON(),field.toJSON()]));
         return list;
        };
-       let playerOptions=openDropdown('rule-playerCount');
-       if(playerOptions.querySelectorAll('[role="option"]').length!==5)throw Error('Missing player options');
-       playerOptions.querySelectorAll('[role="option"]')[2].click();await settle();
+       const playerMinus=()=>app.querySelector('#player-count-minus'),playerPlus=()=>app.querySelector('#player-count-plus');
+       if(!playerMinus().disabled||playerPlus().disabled||app.querySelector('#rule-playerCount select'))throw Error('Expected bounded inline player stepper');
+       const spacing=()=>{
+         const preview=app.querySelector('#player-seating-preview'),figure=preview.querySelector('.setup-seat-layout').getBoundingClientRect();
+         const previous=preview.previousElementSibling.getBoundingClientRect(),divider=app.querySelector('.player-difficulty').getBoundingClientRect();
+         const gapTop=figure.top-previous.bottom,gapBottom=divider.top-figure.bottom;
+         if(Math.abs(gapTop-gapBottom)>3||Math.min(gapTop,gapBottom)<15)throw Error('Unequal or cramped seating gaps: '+gapTop+' / '+gapBottom);
+       };
+       spacing();
+       playerPlus().click();await settle();spacing();
+       playerPlus().click();await settle();spacing();
        let teamOptions=openDropdown('rule-teamMode');
        if(teamOptions.querySelectorAll('[role="option"]').length!==2)throw Error('Missing four-player team options');
        teamOptions.querySelectorAll('[role="option"]')[1].click();await settle();
        if(draft.teamMode!=='pairs')throw Error('Team selection not saved');
-       playerOptions=openDropdown('rule-playerCount');playerOptions.querySelectorAll('[role="option"]')[0].click();await settle();
+       playerMinus().click();await settle();playerMinus().click();await settle();
        if(draft.teamMode!=='freeForAll'||draft.playerCount!==2||!app.querySelector('#rule-teamMode-trigger').disabled)throw Error('Team selection did not reset');
-       results.push('Field-width Players and Teams dropdowns and team reset');
+       results.push('Direct Players stepper, field-width Teams dropdown, team reset and equal seating gaps');
        updateDraftSetting('handSize',26);await settle();
-       const warnedCount=app.querySelector('#rule-playerCount-trigger').getBoundingClientRect(),warnedTeams=app.querySelector('#rule-teamMode-trigger').getBoundingClientRect();
+       const warnedCount=app.querySelector('#rule-playerCount').getBoundingClientRect(),warnedTeams=app.querySelector('#rule-teamMode-trigger').getBoundingClientRect();
        const labels=[...app.querySelectorAll('.player-setup-controls .rules-setting-label')].map(el=>el.getBoundingClientRect());
        const note=app.querySelector('.player-setup-issues')?.getBoundingClientRect(),row=app.querySelector('.player-setup-controls').getBoundingClientRect();
        if(Math.abs(warnedCount.top-warnedTeams.top)>1||Math.abs(warnedCount.width-warnedTeams.width)>1||Math.abs(warnedCount.height-warnedTeams.height)>1||Math.abs(labels[0].top-labels[1].top)>1)throw Error('Warning distorted Players and Teams alignment');
@@ -114,12 +135,14 @@ async function run(){
        if(!start.disabled||start.getBoundingClientRect().bottom>innerHeight+1)throw Error('Start Game is not visibly blocked while reviewing issues');
        const playerLink=issues.querySelector('[data-action="rules-jump"][data-key="playerCount"]');
        playerLink.scrollIntoView({block:'nearest'});playerLink.click();await settle();
-       if(app.querySelector('#rules-issues')||rulesSection!=='players'||document.activeElement.id!=='rule-playerCount-trigger')throw Error('Issue link did not close the review and jump to Players');
+       if(app.querySelector('#rules-issues')||rulesSection!=='players'||document.activeElement.id!=='rule-playerCount')throw Error('Issue link did not close the review and jump to Players');
        updateDraftSetting('handSize',4);await settle();
        if(app.querySelector('[data-action="rules-issues"]'))throw Error('Resolved issue remains visible');
        results.push('Issue review expands to fit all links, scrolls if necessary, and jumps to exact setting');
 
+       const previousHeight=app.querySelector('.rules-content').scrollHeight;
        click('[data-action="difficulty-info"]');await settle();
+       if(previousHeight!==app.querySelector('.rules-content').scrollHeight||!app.querySelector('#rules-help-popup[role="dialog"]'))throw Error('Help moved the menu');
        const help=app.querySelector('.difficulty-explanations'),heads=[...help.querySelectorAll('b')];
        const lum=rgb=>rgb.match(/[0-9.]+/g).slice(0,3).map(Number).map(n=>n/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);
        const contrast=(fg,bg)=>{const x=lum(fg),y=lum(bg);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
@@ -129,10 +152,26 @@ async function run(){
         if(ratio<4.5)throw Error('Difficulty text contrast '+ratio.toFixed(2)+': '+el.textContent.slice(0,40));
        }
        results.push('Difficulty labels and help text meet 4.5:1 contrast');
-       click('[data-action="difficulty-info"]');await settle();
+       click('.rules-help-shade');await settle();expectNoGhost();
+       if(document.activeElement.dataset.action!=='difficulty-info')throw Error('Help focus was not restored');
       }
       if(key==='deck'){
+       for(const selector of ['#rule-deckPreset-trigger','[data-action="info-setting"][data-key="deckPreset"]']){
+        click(selector);
+        const fades=(el,end)=>el?.getAnimations().some(a=>Number(a.effect.getKeyframes().at(-1).opacity)===end);
+        if(!reduced&&!fades(app.querySelector('.themed-choice-shade'),1))throw Error('Missing entry fade');
+        await settle();click('.themed-choice-shade');
+        if(!reduced&&!fades(document.querySelector('.window-motion-ghost.themed-choice-shade'),0))throw Error('Missing dismissal fade');
+        await settle();expectNoGhost();
+       }
        click('[data-action="customize-deck"]');await settle();check('Deck editor',bounds(),hub);
+       const toolbar=app.querySelector('.deck-customizer-toolbar');
+       if(toolbar.querySelector('p')||Math.abs(toolbar.clientWidth-toolbar.querySelector('.deck-bulk-options').offsetWidth)>1)throw Error('Bulk counts must fill one row');
+       for(const button of toolbar.querySelectorAll('button')){
+        const range=document.createRange();range.selectNodeContents(button);
+        const r=range.getBoundingClientRect(),box=button.getBoundingClientRect();
+        if(Math.abs(r.left+r.right-box.left-box.right)>2)throw Error('Uncentered quantity');
+       }
        for(const [n,total,copies] of [[0,0,0],[1,58,0],[2,116,58],[1,58,0]]){
         click('[data-action="deck-count-all"][data-value="'+n+'"]');const summary=app.querySelector('.deck-customizer-footer').textContent;
         if(!summary.includes(total+' cards')||!summary.includes(copies+' copies')||app.querySelector('[data-action="deck-count-all"][data-value="'+n+'"]').getAttribute('aria-pressed')!=='true')throw Error('Incorrect bulk count or copy summary: '+summary);
@@ -149,21 +188,36 @@ async function run(){
        results.push('Green card cells distinguish 0, 1 and 2 copies with symbolic jokers');
        click('[data-action="deck-editor-back"]');await settle();
       }
-      if(key==='deal'){flat('.sequence-step');flat('.sequence-refill');click('[data-action="opening-visual-open"]');await settle();const edit=bounds('.opening-deal-popup .dialog');if(edit[0]<0||edit[1]>innerHeight+1||edit[2]<=0)throw Error('Deal card popup escaped viewport');flat('.visual-deal-map');flat('.visual-deal-toolbar');results.push('Deal cards editor is an in-bounds task popup without nested frames');click('[data-action="opening-visual-close"]');await settle();}
+      if(key==='deal'){flat('.sequence-step');flat('.sequence-refill');click('[data-action="opening-visual-open"]');const popupPanel=app.querySelector('.opening-deal-popup .dialog');
+       if(!reduced&&!popupPanel.getAnimations().some(a=>a.effect.getKeyframes()[0]?.transform?.startsWith('translateY(')))throw Error('Deal popup must reveal vertically');
+       await settle();const edit=bounds('.opening-deal-popup .dialog');if(edit[0]<0||edit[1]>innerHeight+1||edit[2]<=0)throw Error('Deal card popup escaped viewport');flat('.visual-deal-map');flat('.visual-deal-toolbar');results.push('Deal cards editor is an in-bounds task popup without nested frames');click('[data-action="opening-visual-close"]');if(!reduced&&!document.body.querySelector('.window-motion-ghost .dialog')?.getAnimations().some(a=>a.effect.getKeyframes().at(-1)?.transform?.startsWith('translateY(')))throw Error('Deal popup must descend when closed');await settle();expectNoGhost();results.push('Deal popup reveals vertically and descends on dismissal');}
       if(key==='values'){click('#rule-customizeCardValues');await settle();flat('.custom-value-editor');click('#rule-customizeCardValues');await settle();results.push('Flat card value editor');}
       if(key==='score'){click('#rule-customizeCardPoints');await settle();flat('.card-point-editor');click('#rule-customizeCardPoints');await settle();results.push('Flat card point editor');}
       click('[data-action="new-game-back"]');await settle();
      }
      click('[data-action="new-game-back"]');await settle();check('Back to full-screen entry',bounds(),entry);
      click('[data-action="new-game-back"]');await settle();if(app.querySelector('.setup-page'))throw Error('Back did not return to home');results.push('Return to home');
-     click('[data-action="settings"]');await settle();click('[data-action="menu-tab"][data-value="troubleshooting"]');await settle();flat('.cpu-playtest-options');
+     const nativeBack=()=>new Promise((resolve,reject)=>{
+       const timeout=setTimeout(()=>reject(Error('Browser Back did not produce a popstate')),1500);
+       window.addEventListener('popstate',()=>{clearTimeout(timeout);resolve();},{once:true});history.back();
+     });
+     click('[data-action="setup-new-game"]');await settle();
+     click('[data-action="new-game-customize"]');click('[data-action="new-game-category"][data-value="players"]');await settle();
+     if(history.state?.fishingLabBackGuard!==true)throw Error('Back guard missing');
+     click('#player-count-plus');click('#player-count-plus');click('#rule-teamMode-trigger');
+     await nativeBack();if(themedChoicePanel||newGameStage!=='category')throw Error('Back did not close the Teams dropdown first');
+     await nativeBack();if(newGameStage!=='customize')throw Error('Back did not return to Customize');
+     await nativeBack();if(newGameStage!=='choice')throw Error('Back did not return to New Game');
+     await nativeBack();if(modal||history.state?.fishingLabBackGuard)throw Error('Back did not release the guard at home');
+     results.push('Native history Back follows menu hierarchy and releases the guard at home');
+     click('[data-action="settings"]');if(!reduced&&!app.querySelector('.overlay .dialog').getAnimations().some(a=>a.effect.getKeyframes()[0]?.transform?.startsWith('translateY(')))throw Error('Settings popup must reveal vertically');await settle();expectNoGhost();click('[data-action="menu-tab"][data-value="troubleshooting"]');await settle();flat('.cpu-playtest-options');
      click('[data-action="menu-tab"][data-value="general"]');await settle();click('[data-action="open-soundboard"]');await settle();flat('.soundboard-category');flat('.soundboard-status');flat('.soundboard-summary');results.push('Flat Settings and Soundboard sections');
      parent.postMessage({kind:'frame-checks',passed:results},'*');
     }catch(error){parent.postMessage({kind:'frame-checks',passed:results,error:String(error.stack||error)},'*');}
    },0);
   `+marker);
   frame.srcdoc=html;
-  timer=setTimeout(()=>result.textContent='No results received — check the browser console.',20000);
+  timer=setTimeout(()=>result.textContent='No results received — check the browser console.',26000);
  }catch(error){result.textContent=String(error);}
 }
 addEventListener('message',event=>{

@@ -7,7 +7,7 @@ function harness(){
  const scroll=app.slice(app.indexOf('  function rememberVariationsScroll('),app.indexOf('  function restoreVariationsScroll('));
  const markup=app.slice(app.indexOf('  const SETTING_INFO = {'),app.indexOf('  function renderMenu()'));
  const state=app.slice(app.indexOf('  function openSettings('),app.indexOf("  app.addEventListener('change'"));
- return new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+artwork+scroll+markup+state+"return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,popup:renderOpeningDealPopup,steps:openingSteps,preview:openingPreview,act:(action,data)=>openingEditorAction('opening-visual-'+action,{dataset:data}),info:key=>{detailSetting=key;},difficultyInfo:()=>{difficultyInfoOpen=true;},rules:()=>({...draft}),effective:effectiveDraftRules,deck:updateDeckCards,card:updateOneDeckCard,openDeck:openDeckCustomizer,closeDeck:closeDeckCustomizer,cycleCard:cycleDeckCard,cycleAll:cycleAllDeckCards,setAll:setAllDeckCards,summary:deckCompositionSummary,values:updateCardValue,picker:()=>{valuePickerOpen=true;},selectCard:k=>{valueCardKey=k;}};")(E);
+ return new Function('E',"let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;"+artwork+scroll+markup+state+"return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,popup:renderOpeningDealPopup,steps:openingSteps,preview:openingPreview,act:(action,data)=>openingEditorAction('opening-visual-'+action,{dataset:data}),info:ruleExplanation,difficultyInfo:difficultyExplanation,rules:()=>({...draft}),effective:effectiveDraftRules,deck:updateDeckCards,card:updateOneDeckCard,openDeck:openDeckCustomizer,closeDeck:closeDeckCustomizer,cycleCard:cycleDeckCard,cycleAll:cycleAllDeckCards,setAll:setAllDeckCards,resetDeck:resetDeckToPreset,summary:deckCompositionSummary,values:updateCardValue,picker:()=>{valuePickerOpen=true;},selectCard:k=>{valueCardKey=k;}};")(E);
 }
 test('Named decks have the requested ranks and legacy Italian decks migrate intact',()=>{
  for(const mode of ['40','52','54']){const r=E.rulesFor('classic',{deckMode:mode});assert.equal(E.makeDeck(r).length,Number(mode));assert.equal(E.validateRules(r).playable,true);}
@@ -64,12 +64,12 @@ test('Explicit deck composition, direct deal quantities and independent joker va
 });
 test('Difficulty descriptions are info-only and multi-option help uses separate labeled paragraphs',()=>{
  const h=harness();h.open('newgame');
- assert.ok(!h.html().includes(E.DIFFICULTY_INFO[1][2]));h.difficultyInfo();
- for(const [,title,desc] of E.DIFFICULTY_INFO){assert.ok(h.html().includes(title));assert.ok(h.html().includes(desc));}
+ assert.ok(!h.html().includes(E.DIFFICULTY_INFO[1][2]));const help=h.difficultyInfo();
+ for(const [,title,desc] of E.DIFFICULTY_INFO){assert.ok(help.includes(title));assert.ok(help.includes(desc));}
  const final=h.html().match(/<select[^>]*data-setting="replenishmentField" data-field="final"[^>]*>([\s\S]*?)<\/select>/)[1];
  assert.match(final,/>Smaller equal hands<\/option>/);assert.match(final,/>Unequal hands<\/option>/);assert.match(final,/>Full batches only<\/option>/);
- h.choose('cirulla');h.info('initialTableRule');assert.match(h.html(),/<p><b>No 3 kings<\/b>/);
- h.info('independentBuilds');assert.match(h.html(),/Two separate 8-builds count as two/);
+ h.choose('cirulla');assert.match(h.info('initialTableRule'),/<p><b>No 3 kings<\/b>/);
+ assert.match(h.info('independentBuilds'),/Two separate 8-builds count as two/);
 });
 
 test('Build requirements use clear table-card terminology without changing saved rule keys',()=>{
@@ -77,10 +77,8 @@ test('Build requirements use clear table-card terminology without changing saved
  assert.match(h.html(),/Builds must combine same-value table cards/);
  assert.match(h.html(),/Builds must combine same-value builds/);
  assert.doesNotMatch(h.html(),/loose[- ](?:table )?cards?/i);
- h.info('absorbMatching');
- assert.match(h.html(),/every unbuilt table card that individually matches/);
- h.info('mergeSameValue');
- assert.match(h.html(),/A new build must include any existing stacks at the same value/);
+ assert.match(h.info('absorbMatching'),/every unbuilt table card that individually matches/);
+ assert.match(h.info('mergeSameValue'),/A new build must include any existing stacks at the same value/);
  h.set('absorbMatching',true);assert.equal(h.rules().absorbMatching,true);
  h.set('mergeSameValue',true);assert.equal(h.rules().mergeSameValue,true);
 });
@@ -88,6 +86,7 @@ test('Build requirements use clear table-card terminology without changing saved
 test('Direct bulk quantities and duplicate copy totals reflect the deck composition',()=>{
  const h=harness();h.open('newgame');h.openDeck();
  assert.equal(h.summary(),'52 cards · 0 copies');
+ assert.doesNotMatch(h.html(),/Tap:|0× → 1×/);
  assert.equal((h.html().match(/data-action="deck-count-all"/g)||[]).length,3);
  for(const [count,total,copies] of [[2,116,58],[0,0,0],[1,58,0]]){
   h.setAll(count);
@@ -99,4 +98,28 @@ test('Direct bulk quantities and duplicate copy totals reflect the deck composit
  assert.equal(h.summary(),'59 cards · 1 copy');
  assert.match(h.html(),/<b>59 cards<\/b><span>1 copy<\/span>/);
  h.setAll(0);h.cycleCard('H2');assert.equal(h.summary(),'1 card · 0 copies');
+});
+
+test('Reset to preset default restores only the preset card quantities and keeps the editor open',()=>{
+ for(const preset of ['classic','scopa']){
+  const h=harness();h.open('newgame');h.choose(preset);
+  const expected=E.deckComposition(h.rules());
+  h.set('playerCount',4);h.openDeck();
+  for(const n of [0,2]){
+   h.setAll(n);h.resetDeck();
+   assert.deepEqual(E.deckComposition(h.rules()),expected);
+   assert.equal(h.rules().playerCount,4);
+   assert.match(h.html(),/data-action="deck-reset-preset".*Reset to preset default/);
+  }
+ }
+});
+
+test('All deck cells use two dots with accessible counts for each state',()=>{
+ const h=harness();h.open('newgame');h.openDeck();
+ for(const n of [0,1,2]){
+  h.setAll(n);const html=h.html();
+  assert.equal((html.match(/class="quantity-dots" aria-hidden="true"><i><\/i><i><\/i>/g)||[]).length,58);
+  assert.equal((html.match(new RegExp('data-count="'+n+'" aria-label="[^"]+: '+n+' '+(n===1?'copy':'copies'),'g'))||[]).length,58);
+  assert.doesNotMatch(html,/class="deck-cell-count"/);
+ }
 });

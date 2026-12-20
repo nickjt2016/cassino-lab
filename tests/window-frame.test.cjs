@@ -67,7 +67,7 @@ test('Both main and nested dialogs capture and animate geometry around rendering
 test('The flat hub retains touch targets, subtle dividers and a full-width primary button',()=>{
  assert.match(css,/\.customize-hub \.customize-category-row \{[\s\S]*?min-height: 44px;[\s\S]*?border: 0; border-bottom: 1px solid var\(--rules-divider\);[\s\S]*?background: transparent;/);
  assert.match(css,/\.customize-hub \.new-game-preset-row \{[\s\S]*?background: var\(--rules-green-soft\)/);
- assert.match(css,/\.rules-content\.customize-hub \.new-game-utilities \.rules-reset \{[\s\S]*?min-height: 44px;[\s\S]*?border: 0;[\s\S]*?background: transparent/);
+ assert.match(css,/\.rules-content \.new-game-reset \{[\s\S]*?min-height: 44px;[\s\S]*?border: 0;[\s\S]*?background: transparent/);
  assert.match(css,/\.dialog:has\(> \.customize-hub\) > \.rules-footer \.dialog-actions > \.action-btn\.primary \{ flex: 1 1 100%; \}/);
 });
 
@@ -100,8 +100,8 @@ test('Forest and Gold text pairs meet 4.5:1 contrast, including expanded difficu
   const vals=[luminance(token(fg)),luminance(token(bg))].sort((a,b)=>b-a);
   assert.ok((vals[0]+.05)/(vals[1]+.05)>=4.5,fg+' on '+bg);
  }
- assert.match(css,/\.overlay \.dialog \.rules-content \.difficulty-explanations b \{ color: var\(--menu-white\); \}/);
- assert.match(css,/\.overlay \.dialog \.rules-content \.difficulty-explanations \.current b \{ color: var\(--menu-gold-text\); \}/);
+ assert.match(css,/\.rules-help-content \.difficulty-explanations b \{ color: var\(--menu-white\);/);
+ assert.match(css,/\.rules-help-content \.difficulty-explanations \.current b, [^{]+\{ color: var\(--menu-gold-text\); \}/);
  assert.match(css,/\.player-setup-controls \{\s*display: grid; grid-template-columns: repeat\(2,minmax\(0,1fr\)\)/);
 });
 
@@ -121,12 +121,14 @@ test('Structural menu sections share one borderless surface and preserve actual 
 test('Green selector cells preserve legible ink and distinct copy counts',()=>{
  const token=name=>[...css.matchAll(new RegExp('--'+name+': *(#[0-9a-f]{6});','gi'))].at(-1)[1];
  const luminance=hex=>hex.slice(1).match(/../g).map(n=>parseInt(n,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);
- for(const [fg,bg] of [['menu-white','menu-field'],['cell-red-ink','menu-field'],['cell-red-ink','menu-raised'],['cell-excluded-ink','menu-forest'],['cell-excluded-red','menu-forest'],['menu-white','cell-count-background'],['menu-dark-ink','menu-gold']]){
+ for(const [fg,bg] of [['menu-white','menu-field'],['cell-burgundy','menu-gold'],['cell-red-ink','menu-field'],['cell-red-ink','menu-raised'],['cell-excluded-ink','menu-forest'],['cell-excluded-red','menu-forest'],['menu-white','cell-count-background'],['menu-dark-ink','menu-gold']]){
   const [b,a]=[luminance(token(fg)),luminance(token(bg))].sort((x,y)=>x-y);
   assert.ok((a+.05)/(b+.05)>=4.5,fg+' on '+bg);
  }
  assert.match(css,/\.card-cell\.is-excluded\{background:var\(--menu-forest\);border-color:var\(--cell-excluded-border\)/);
- assert.match(css,/\.card-cell\[data-count="2"\] \.deck-cell-count\{background:var\(--menu-gold\);color:var\(--menu-dark-ink\)/);
+ assert.match(css,/\.card-cell\[data-count="2"\] \{\s*background:var\(--menu-gold\)/);
+ assert.match(css,/\.card-cell\.red-card\[data-count="2"\] \{ color:var\(--cell-burgundy\)!important/);
+ assert.match(css,/\[data-count="2"\] \.quantity-dots \{ color:inherit/);
 });
 
 test('Expanded issue list uses available space rather than a fixed height, preserving actions',()=>{
@@ -143,4 +145,13 @@ test('Player conflicts add no padding or panel; details occupy the full row belo
  assert.match(css,/\.player-setup-controls > \.rules-setting \{ grid-row: 1 \/ span 2; grid-template-rows: subgrid; \}/);
  assert.match(css,/\.player-setup-controls \.rules-label \{[^}]*align-items: center;[^}]*min-height: max\(18px,1.5em\)/);
  assert.match(app,/teamModeSetting\(\)\+'<\/div>'\+playerSetupIssueNotes\(\)/);
+});
+
+
+test('Players use a gold stepper with two touch-sized buttons and equal seating spacing',()=>{
+ assert.match(app,/id="rule-playerCount" class="player-count-stepper"/);
+ assert.match(css,/\.player-count-stepper \{[\s\S]*?grid-template-columns: minmax\(44px,1fr\) minmax\(0,1fr\) minmax\(44px,1fr\)/);
+ assert.match(css,/\.player-count-stepper > button \{[\s\S]*?min-width: 44px; min-height: 44px/);
+ assert.match(css,/\.player-setup-group \.setup-table-figure \{ padding: clamp\(16px,3dvh,26px\) 0; \}/);
+ assert.match(css,/\.player-difficulty \{ margin-top: 0;/);
 });
