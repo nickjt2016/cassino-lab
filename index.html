@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#143c33"><meta name="description" content="Play Cassino and customizable variants against a computer opponent.">
+<meta name="theme-color" content="#123b2b"><meta name="description" content="Play Cassino and customizable variants against a computer opponent.">
 <title>Fishing Lab — Fishing Card Games</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml">
 <style>:root{--bg:#0d1615;--surface:#172320;--line:#354943;--text:#f1f4ec;--sub:#a6b6ac;--gold:#f5c878;--felt:#174e40;--felt-deep:#0d3a31;--positive:#6de0b4;--danger:#d85d63;font-family:Inter,"Segoe UI",Arial,sans-serif;color:var(--text);background:var(--bg);font-synthesis:none}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh}button,select,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.4}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #f5c878;outline-offset:2px}#app{width:100%;min-height:100vh}.shell{max-width:1100px;margin:0 auto;padding:18px 20px 30px}.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:12px}.brand{display:flex;align-items:center;gap:12px}.brand-icon{background:linear-gradient(145deg,#dcb86b,#7c5b2d);border-radius:14px;width:43px;height:43px;display:grid;place-items:center;color:#1a271e;font-size:28px;box-shadow:0 4px 18px #0005}.eyebrow{color:var(--gold);font-size:10px;letter-spacing:2.1px;font-weight:800}.brand h1{margin:2px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:1}.brand h1 span{font-style:italic;color:var(--gold);font-weight:400}.header-actions{display:flex;gap:8px}.top-btn{border:1px solid var(--line);background:#1c2b28;color:var(--text);border-radius:10px;padding:10px 12px;min-width:42px;min-height:41px;font-weight:700;display:flex;justify-content:center;align-items:center;gap:8px}.top-btn:hover,.top-btn:focus-visible{background:#274035}.top-label{font-size:12px;font-weight:600}.match-bar{display:grid;grid-template-columns:1fr minmax(150px,1.5fr) 1fr;align-items:center;border:1px solid #3a4b42;background:linear-gradient(110deg,#1b2c28,#20332d,#1b2c28);border-radius:14px 14px 0 0;padding:12px 20px;gap:12px}.score-player{display:flex;gap:11px;align-items:center}.score-player span:not(.player-dot){display:flex;gap:1px;flex-direction:column}.score-player small{font-size:10px;letter-spacing:1.5px;color:var(--sub);font-weight:700}.score-player b{font-size:26px;line-height:1.15;font-variant-numeric:tabular-nums}.cpu-score{justify-content:flex-end;text-align:right}.player-dot{border-radius:50%;width:9px;height:9px;box-shadow:0 0 0 4px #ffffff10}.your-dot{background:#eec779}.cpu-dot{background:#87bcbd}.match-center{text-align:center;display:flex;flex-direction:column;gap:3px}.match-center b{font-family:Georgia,serif;font-size:17px;font-weight:400}.match-center span{font-size:11px;color:#a6b7ad}.match-center i{font-style:normal;padding:0 6px;color:#d0b57d}.felt{min-height:505px;border:1px solid #3a564c;border-top:0;border-radius:0 0 18px 18px;position:relative;overflow:hidden;padding:18px 26px 11px;display:flex;flex-direction:column;background:radial-gradient(ellipse at 48% 45%,#24644e 0%,#15483a 48%,#0d382f 100%);box-shadow:inset 0 0 70px #001e1a9c,0 10px 32px #0004}.table-grain{pointer-events:none;position:absolute;inset:0;opacity:.18;background-image:repeating-linear-gradient(35deg,transparent 0 2px,#ffffff08 3px 3.4px,transparent 4px 7px);mix-blend-mode:screen}.opponent-area,.table-area,.human-area,.table-footer{position:relative;z-index:1}.opponent-area{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-height:90px}.player-caption{display:flex;align-items:center;gap:10px}.player-caption span:not(.avatar){display:flex;flex-direction:column;gap:3px}.player-caption b{font-size:13px}.player-caption small{font-size:11px;color:#a9cbbd}.avatar{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;font-size:10px;letter-spacing:.5px;font-weight:800}.cpu-avatar{background:#789aa4;color:#132b30}.human-avatar{background:#dfb66e;color:#33280c}.opponent-hand{display:flex;padding-right:13px;align-items:center;gap:0;min-height:61px}.card-back{background:#1f314e;border:3px solid #f1e5cb;width:43px;height:59px;border-radius:5px;box-shadow:0 3px 7px #0005;margin-left:-13px;display:grid;place-items:center;padding:3px}.back-pattern{border:1px solid #9ca9be;width:100%;height:100%;background:repeating-linear-gradient(45deg,#2d4b74 0 2px,#7f94b2 2px 3px,#2d4b74 3px 6px);display:grid;place-items:center;color:#e9d19a;font-size:19px}.table-area{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 0 24px;min-height:230px}.table-title{width:100%;display:flex;justify-content:space-between;color:#a8c9b7;max-width:900px;font-size:10px;font-weight:700;letter-spacing:1.6px;margin-bottom:13px}.table-title span:last-child{letter-spacing:0;text-transform:initial;font-weight:500}.table-cards{display:flex;flex-wrap:wrap;gap:11px;justify-content:center;align-items:center;min-height:102px;max-width:100%;}.table-item,.hand-item{padding:0;border:0;background:transparent;border-radius:9px;transition:transform .15s,filter .15s;flex-shrink:0}.table-item.selected,.hand-item.selected{transform:translateY(-2px)}.playing-card{width:70px;height:100px;display:inline-block;position:relative;vertical-align:middle;border-radius:8px;background:linear-gradient(135deg,#fffdf6,#f7f3e9);color:#18231f;border:1px solid #dad8cd;box-shadow:0 3px 8px #091e1aa8;user-select:none}.playing-card.red{color:#c33c43}.card-corner{position:absolute;top:6px;left:7px;display:flex;flex-direction:column;gap:0;align-items:center;line-height:1.02}.card-corner b{font-family:Georgia,serif;font-size:21px;font-weight:700}.card-corner small{font-size:19px;line-height:1}.card-corner.bottom{left:auto;top:auto;right:7px;bottom:6px;transform:rotate(180deg)}.card-big{position:absolute;top:50%;left:50%;font-size:39px;transform:translate(-50%,-50%)}.playing-card.mini{width:40px;height:58px;border-radius:5px;flex-shrink:0}.mini .card-corner{top:3px;left:3px}.mini .card-corner b{font-size:13px}.mini .card-corner small{font-size:10px}.mini .card-corner.bottom{right:3px;left:auto;top:auto;bottom:3px}.mini .card-big{font-size:20px}.build-item{background:#0b3028dd;border:1px solid #89a58d;border-radius:11px;padding:7px 9px 9px;max-width:100%;min-height:91px;display:flex;flex-direction:column;gap:7px;color:#f0ecd6;transition:transform .15s}.build-item.selected{transform:translateY(-3px)}.build-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.build-top b{font-size:11px;letter-spacing:.8px}.build-top small{font-size:9px;color:#aec6b3}.build-top em{font-style:normal;font-size:9px;background:#5c7d82;color:#f6f9f2;padding:3px 5px;border-radius:5px}.build-top em.your-owner{background:#ab8550;color:#fff5d8}.build-groups{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.build-group{display:flex;padding-right:5px}.build-group>.playing-card:not(:first-child){margin-left:-22px}.group-plus{font-weight:800;color:#eac57e}.table-clear{color:#b2cfc2;display:flex;align-items:center;gap:12px;font-size:13px}.table-clear span{font-size:34px;color:#d3b47c}.human-area{padding-bottom:9px}.human-area .player-caption{margin-bottom:16px}.cards-left{margin-left:auto;color:#c5d7c7;font-size:11px}.human-hand{display:flex;justify-content:center;gap:13px;min-height:100px}.hand-item{position:relative}.table-footer{border-top:1px solid #ffffff2a;margin-top:4px;padding-top:11px;display:flex;justify-content:space-between;gap:12px;align-items:center}.turn-indicator{font-size:12px;font-weight:700;white-space:nowrap;display:flex;align-items:center;gap:8px}.turn-light{width:7px;height:7px;border-radius:100%;background:#b3a58d}.turn-light.active{background:#8cf2bc;box-shadow:0 0 0 4px #6de0b42b}.last-move{max-width:70%;text-align:right;color:#b3cfbd;font-size:11px}.controls{background:#1a2925;border:1px solid #394a40;border-radius:15px;margin-top:14px;padding:15px 18px 11px}.selection-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#c4d6c8;margin-bottom:12px}.text-btn{background:transparent;border:0;color:var(--gold);font-size:11px;font-weight:600;white-space:nowrap}.text-btn:disabled{color:#b4b8af}.main-actions{display:grid;grid-template-columns:1.35fr 1fr .78fr .78fr;gap:8px}.action-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;background:#30413b;border:1px solid #61756a;color:#f7f5ed;border-radius:9px;min-height:44px;padding:9px 13px;font-weight:700;font-size:13px}.action-btn span{font-size:20px;font-weight:400;line-height:1}.action-btn.primary{background:linear-gradient(160deg,#f3d18f,#e4b867);color:#302613;border-color:#f4d091;box-shadow:0 3px 12px #0002}.action-btn:not(:disabled):hover{filter:brightness(1.11)}.action-btn.subtle{background:transparent;border-color:#3b5147;color:#d4dfd5}.build-actions{margin-top:10px}.build-actions.has-actions{border-top:1px solid #45584b;padding-top:9px}.build-label{font-size:10px;letter-spacing:1.4px;font-weight:800;color:#e7c47f}.build-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.build-chip{border:1px solid #ddbb6d;background:#4b4833;color:#ffe3a3;border-radius:7px;padding:8px 10px;font-size:12px;font-weight:700}.build-chip small{opacity:.8;font-size:10px;font-weight:500;margin-left:3px}.subtle-help{font-size:11px;color:#94a99c}.feedback{margin-top:9px;font-size:11px;color:#b3c2b5;min-height:14px}.feedback.visible{color:#f0cd8a}.footer{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:16px 2px;color:#71887e;font-size:11px}.footer-button{border:0;background:transparent;color:#e0bb72;font-size:12px;font-weight:700}.overlay{position:fixed;z-index:10;inset:0;background:#03120fe0;display:grid;place-items:center;padding:14px;backdrop-filter:blur(7px)}.dialog{background:#192824;border:1px solid #577366;border-radius:17px;box-shadow:0 20px 100px #000c;width:min(570px,100%);max-height:min(92vh,940px);display:flex;flex-direction:column;overflow:hidden}.dialog-head{padding:22px 23px 14px;display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #354c3f}.dialog-head h2{font-family:Georgia,serif;font-size:26px;margin:6px 0 5px;font-weight:400}.dialog-head p{margin:0;color:#b1c1b7;font-size:12px;line-height:1.55}.icon-close{border:0;background:#334a40;color:white;border-radius:9px;width:33px;height:33px;font-size:25px;flex-shrink:0}.dialog-content{overflow:auto;padding:14px 22px 18px}.dialog-content h3{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:#dbbd7d;margin:20px 0 10px}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:11px 0;border-bottom:1px solid #33473e}.setting-row span,.setting-select span{display:flex;flex-direction:column;gap:5px}.setting-row b,.setting-select b{font-size:13px}.setting-row small,.setting-select small{font-size:11px;color:#b1c2b6;line-height:1.45}.setting-row input{width:21px;height:21px;flex-shrink:0;accent-color:#e4b867}.setting-row.disabled{opacity:.45}.setting-select{display:flex;flex-direction:column;gap:7px;margin:13px 0 17px}.setting-select:has(span){flex-direction:row;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #33473e;padding-bottom:13px}.setting-select select{background:#293d35;color:#f2f6ef;border:1px solid #52695d;border-radius:8px;min-height:39px;padding:8px;max-width:100%;font-size:12px}.setting-warning,.smallnote,.source-note{color:#a9beb0;font-size:11px;line-height:1.55}.dialog-actions{display:flex;gap:10px;justify-content:flex-end;padding:14px 20px;border-top:1px solid #3e5348}.dialog-actions .action-btn{min-width:110px}.rules-copy{font-size:13px;line-height:1.65;color:#e4e9df}.rules-copy p{margin:8px 0}.rules-copy h3{margin-top:16px}.rules-points{display:grid;grid-template-columns:1fr auto;gap:5px 15px;background:#24382f;padding:12px;border-radius:8px}.rules-points b{text-align:right}.source-note a{color:#eed08b}.move-log{padding-left:20px;line-height:1.7;font-size:12px;color:#d0ded3}.move-log li{padding:5px 2px;border-bottom:1px solid #3b5145}.results-scores{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:7px;padding:10px 0 20px}.results-scores>div:not(.result-vs){background:#263b32;border:1px solid #405c4a;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:6px;align-items:center}.results-scores small{font-size:10px;letter-spacing:1.2px;color:#c4cbba}.results-scores b{font-size:34px}.results-scores span{font-size:11px;color:#d6c390}.result-vs{font-size:10px;font-weight:700;color:#d1b67d}.result-table{border-collapse:collapse;width:100%;font-size:12px}.result-table th,.result-table td{text-align:right;padding:8px 10px;border-bottom:1px solid #354c40}.result-table th:first-child,.result-table td:first-child{text-align:left}.result-table th{font-size:10px;letter-spacing:.8px;color:#c6c9bd}.totals-row{font-weight:800;color:#f2d392;background:#2b4234}@media(max-width:700px){.shell{padding:10px 9px 22px}.header{margin-bottom:10px}.brand h1{font-size:23px}.brand-icon{width:36px;height:36px;font-size:24px;border-radius:11px}.eyebrow{font-size:8px;letter-spacing:1.2px}.top-label{display:none}.top-btn{padding:8px;min-width:35px;min-height:35px}.match-bar{padding:9px 12px;grid-template-columns:.8fr 1.5fr .8fr;gap:5px}.match-center b{font-size:14px}.match-center span{font-size:9px}.score-player b{font-size:23px}.score-player small{font-size:8px}.player-dot{width:7px;height:7px}.felt{padding:15px 12px 11px;min-height:489px}.opponent-area{min-height:74px}.table-area{padding:12px 0;min-height:230px}.table-cards{gap:7px}.playing-card{width:60px;height:88px}.card-corner b{font-size:18px}.card-corner small{font-size:15px}.card-big{font-size:33px}.mini.playing-card{width:32px;height:48px}.mini .card-corner b{font-size:11px}.mini .card-corner small{font-size:9px}.mini .card-big{font-size:16px}.build-group>.playing-card:not(:first-child){margin-left:-18px}.build-item{min-height:78px;padding:7px;gap:5px}.build-top b{font-size:10px}.build-top small,.build-top em{font-size:8px}.human-hand{gap:9px;min-height:88px}.human-area .player-caption{margin-bottom:12px}.avatar{width:30px;height:30px;font-size:9px}.player-caption b{font-size:12px}.player-caption small{font-size:10px}.card-back{width:34px;height:48px;margin-left:-11px}.table-footer{align-items:flex-start}.last-move{max-width:63%;font-size:10px}.controls{padding:12px 10px}.selection-row{font-size:11px}.main-actions{gap:6px;grid-template-columns:1.2fr .9fr .75fr .75fr}.action-btn{min-height:43px;font-size:11px;padding:7px 4px;gap:4px}.action-btn span{font-size:16px}.subtle-help{line-height:1.45}.dialog-head{padding:17px 16px 12px}.dialog-head h2{font-size:24px}.dialog-content{padding:12px 16px}.dialog-actions{padding:12px 15px}}@media(max-width:375px){.playing-card{width:53px;height:79px}.card-corner b{font-size:16px}.card-big{font-size:29px}.card-corner small{font-size:13px}.human-hand{gap:7px}.table-cards{gap:6px}.build-groups{max-width:270px}.build-item .playing-card.mini{width:29px;height:43px}.top-btn{min-width:32px}.score-player{gap:6px}.match-center b{font-size:12px}.match-center span{font-size:9px}}
 
@@ -3003,7 +3003,7 @@ html,body,#app{background:#005d0b;color:#fff}
 .launch-screen .launch-actions .launch-settings { color: #f8f4e6; }
 .launch-screen .launch-actions button:focus-visible { outline: 3px solid var(--menu-gold-text); outline-offset: 3px; }
 .overlay, .overlay.opening-deal-popup { background: #122a2499; backdrop-filter: none; }
-.overlay .dialog { background: var(--menu-cream); border: 1px solid var(--menu-outline); border-radius: 18px; box-shadow: none; }
+.overlay .dialog { background: var(--menu-cream); border: 1px solid var(--menu-gold-border); border-radius: 18px; box-shadow: none; }
 .overlay .dialog-head { border-bottom: 1px solid #e2dac7; }
 .overlay .dialog .icon-close { background: var(--menu-control); border: 1px solid var(--menu-outline); color: var(--menu-green); border-radius: 9px; }
 .overlay .dialog .dialog-actions .action-btn { background: var(--menu-paper); border: 1px solid var(--menu-outline); color: #35432e; border-radius: 9px; box-shadow: none; }
@@ -3024,6 +3024,314 @@ html,body,#app{background:#005d0b;color:#fff}
 .themed-confirm-actions button { min-height: 48px; padding: 9px; font: 650 .9rem/1.3 system-ui,sans-serif; border: 1px solid var(--menu-outline); border-radius: 9px; background: var(--menu-paper); color: var(--menu-green); }
 .themed-confirm-actions .confirm-destructive { background: var(--menu-green); color: var(--menu-paper); border-color: var(--menu-green); }
 .themed-confirm-actions button:focus-visible { outline: 3px solid #a47a34; outline-offset: -3px; }
+
+
+/* One stable customization frame across the hub, preset picker, rule
+   categories and their full-size editors. Only the two-option New Game
+   entry page remains compact. Lists, search results and help scroll inside
+   this frame; they never recenter or resize the surrounding window. */
+.overlay .dialog:has(> .new-game-content[data-setup-frame="fixed"]),
+.overlay .dialog:has(> .deck-customizer-content),
+.overlay .dialog:has(> .opening-deal-popup-content) {
+  --setup-frame-height: min(94dvh, calc(100dvh - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom))));
+  height: var(--setup-frame-height);
+  max-height: var(--setup-frame-height);
+}
+.dialog:has(> .new-game-content[data-setup-frame="fixed"]) > .dialog-head,
+.dialog:has(> .deck-customizer-content) > .dialog-head,
+.dialog:has(> .opening-deal-popup-content) > .dialog-head {
+  flex-shrink: 0;
+}
+.dialog:has(> .new-game-content[data-setup-frame="fixed"]) > .dialog-content,
+.dialog:has(> .deck-customizer-content) > .dialog-content,
+.dialog:has(> .opening-deal-popup-content) > .dialog-content {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+}
+.rules-content .preset-results { animation: preset-list-appear .14s ease-out both; }
+@keyframes preset-list-appear { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .rules-content .preset-results { animation: none; }
+}
+
+
+/* Customize hub: one flat surface, a quiet preset highlight, compact
+   full-width navigation rows and one clear primary action. */
+.rules-content.customize-hub { padding-block: 12px 8px; }
+.customize-hub .customize-category-list { gap: 0; }
+.customize-hub .new-game-preset-row {
+  min-height: 60px; margin-bottom: 6px; padding: 9px 12px; gap: 10px;
+  border: 0; border-radius: 8px; background: var(--rules-green-soft);
+}
+.customize-hub .customize-preset-name { flex: 1; min-width: 0; }
+.customize-hub .customize-preset-name small { color: var(--rules-green); }
+.customize-hub .customize-preset-name b {
+  color: var(--rules-green); font-size: 1rem; overflow-wrap: anywhere;
+}
+.customize-hub .customize-category-row {
+  display: grid; grid-template-columns: minmax(0,1fr) auto 14px;
+  gap: 8px; align-items: center; min-height: 44px; padding: 8px 4px;
+  border: 0; border-bottom: 1px solid var(--rules-divider);
+  border-radius: 0; background: transparent;
+}
+.customize-hub .customize-category-row b { font-size: .9375rem; overflow-wrap: anywhere; }
+.customize-hub .customize-category-summary {
+  grid-column: 2; color: var(--rules-muted); font-size: .8125rem;
+  font-weight: 400; white-space: nowrap;
+}
+.customize-hub .customize-category-row .new-game-chevron { grid-column: 3; text-align: center; }
+.customize-hub .customize-category-row:last-child { border-bottom: 0; }
+.customize-hub .new-game-utilities {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: 0 10px; padding-inline: 4px; margin-top: 3px;
+}
+.rules-content.customize-hub .new-game-utilities .rules-reset {
+  display: inline-flex; width: auto; align-items: center; justify-content: center;
+  min-height: 44px; margin: 0; padding: 7px 2px;
+  border: 0; border-radius: 5px; background: transparent; color: var(--rules-green);
+  box-shadow: none; font: 650 .8125rem/1.35 system-ui,sans-serif;
+}
+.rules-content.customize-hub .new-game-utilities .rules-reset:hover { background: var(--rules-green-soft); }
+.dialog:has(> .customize-hub) > .rules-footer {
+  background: var(--rules-paper); border-top: 1px solid var(--rules-divider);
+}
+.dialog:has(> .customize-hub) > .rules-footer .dialog-actions > .action-btn.primary { flex: 1 1 100%; }
+
+/* Gold is a signature brand color, not a warning color. Match the home
+   screen's flat primary action while leaving secondary controls green. */
+.overlay .dialog:has(> .customize-hub) > .rules-footer .dialog-actions > .action-btn.primary:not(:disabled) {
+  background: var(--menu-gold); border-color: var(--menu-gold-border); color: var(--rules-ink);
+}
+
+/* Forest & Gold — the same flat palette on every navigation surface,
+   with cream reserved for cards and their shared cell art. */
+:root {
+  --menu-forest: #123b2b;
+  --menu-field: #1b4935;
+  --menu-raised: #25523d;
+  --menu-white: #fbf7eb;
+  --menu-muted: #d6ceba;
+  --menu-dark-ink: #25251d;
+  --menu-line: #66734d;
+  --menu-warning: #f6cc8c;
+  --menu-error: #ffb9b0;
+  --menu-error-panel: #512e2b;
+  --menu-disabled: #344c3e;
+  --menu-disabled-ink: #a9b5a6;
+}
+.overlay .dialog {
+  --rules-paper: var(--menu-forest);
+  --rules-card: var(--menu-field);
+  --rules-control: var(--menu-field);
+  --rules-border: var(--menu-gold-border);
+  --rules-divider: var(--menu-line);
+  --rules-ink: var(--menu-white);
+  --rules-muted: var(--menu-muted);
+  --rules-green: var(--menu-gold);
+  --rules-green-soft: var(--menu-raised);
+  --rules-focus: var(--menu-gold);
+  --rules-error: var(--menu-error);
+  --rules-error-soft: var(--menu-error-panel);
+  --rules-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'%3E%3Cpath d='m3 3 5 4 5-4' fill='none' stroke='%23e9cc78' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background: var(--menu-forest); color: var(--menu-white); border-color: var(--menu-gold-border);
+  color-scheme: dark;
+}
+.overlay .dialog > .dialog-head { border-bottom-color: var(--menu-line); background: var(--menu-forest); }
+.overlay .dialog .dialog-head h2 { color: var(--menu-gold-text); }
+.overlay .dialog .dialog-head :is(p,.eyebrow,.rules-eyebrow) { color: var(--menu-muted); }
+.overlay .dialog .dialog-content { color: var(--menu-white); }
+.overlay .dialog .dialog-content h3 { color: var(--menu-gold-text); }
+.overlay .dialog .icon-close { color: var(--menu-gold-text); background: transparent; border-color: var(--menu-gold-border); }
+.overlay .dialog .dialog-actions { border-color: var(--menu-line); }
+.overlay .dialog .dialog-actions .action-btn,
+.overlay .dialog .menu-row { color: var(--menu-white); background: var(--menu-field); border-color: var(--menu-gold-border); }
+.overlay .dialog .dialog-actions .action-btn.primary:not(:disabled),
+.overlay .dialog:has(> .customize-hub) > .rules-footer .dialog-actions > .action-btn.primary:not(:disabled) {
+  background: var(--menu-gold); color: var(--menu-dark-ink); border-color: var(--menu-gold-border);
+}
+.overlay .dialog .dialog-actions .action-btn.primary:disabled {
+  background: var(--menu-disabled); color: var(--menu-disabled-ink); border-color: var(--menu-line); opacity: 1;
+}
+.overlay .dialog .menu-row :is(span,em) { color: var(--menu-gold-text); }
+.overlay .dialog .menu-row.danger-row { background: var(--menu-error-panel); border-color: var(--menu-error); color: var(--menu-white); }
+.overlay .dialog .menu-row.danger-row span { color: var(--menu-error); }
+.overlay .dialog .menu-tabs,
+.overlay .dialog .rules-nav { background: transparent; }
+.overlay .dialog :is(.rules-tab,.pill-choice,.rules-nav button) { color: var(--menu-white); }
+.overlay .dialog :is(.rules-tab,.menu-tabs .rules-tab) { background: var(--menu-field); border-color: var(--menu-gold-border); }
+.overlay .dialog :is(.rules-tab,.pill-choice,.rules-nav button).selected:not(.has-rule-conflict) {
+  background: var(--menu-gold); color: var(--menu-dark-ink); border-color: var(--menu-gold-border); box-shadow: none;
+}
+.overlay .dialog :is(.rules-copy,.rules-copy p,.move-log,.smallnote,.source-note,.setting-warning,.exit-confirm-copy) { color: var(--menu-white); }
+.overlay .dialog .rules-copy h3, .overlay .dialog .source-note a { color: var(--menu-gold-text); }
+.overlay .dialog .rules-points { background: var(--menu-field); color: var(--menu-white); }
+.overlay .dialog :is(.soundboard-category,.soundboard-status,.soundboard-summary) { background: var(--menu-field); border-color: var(--menu-gold-border); color: var(--menu-white); }
+.overlay .dialog .soundboard-heading h3 { color: var(--menu-gold-text); }
+.overlay .dialog .soundboard-option { border-color: var(--menu-line); }
+.overlay .dialog .soundboard-option b { color: var(--menu-white); }
+.overlay .dialog .soundboard-option small { color: var(--menu-muted); }
+.overlay .dialog .soundboard-content button { background: var(--menu-field); color: var(--menu-white); border-color: var(--menu-gold-border); }
+.overlay .dialog .soundboard-content button[aria-pressed="true"] { background: var(--menu-gold); color: var(--menu-dark-ink); border-color: var(--menu-gold-border); }
+/* Results retain a gold total and clear winner treatment on the dark surface. */
+.overlay .dialog :is(.hand-winner-message,.result-vs) { color: var(--menu-gold-text); }
+.overlay .dialog .results-scores > div:not(.result-vs) { background: var(--menu-field); color: var(--menu-white); border-color: var(--menu-gold-border); }
+.overlay .dialog .results-scores > div.round-winner { background: var(--menu-raised)!important; border-color: var(--menu-gold)!important; }
+.overlay .dialog .results-scores :is(small,b,span) { color: var(--menu-white); }
+.overlay .dialog .result-table { background: var(--menu-field); color: var(--menu-white); }
+.overlay .dialog .result-table th { background: var(--menu-raised); color: var(--menu-gold-text); }
+.overlay .dialog .result-table :is(th,td) { border-bottom-color: var(--menu-line); }
+.overlay .dialog .result-table tr:nth-child(even):not(.totals-row) { background: var(--menu-raised); }
+.overlay .dialog .result-table .totals-row { background: var(--menu-gold); color: var(--menu-dark-ink); }
+
+/* All New Game destinations take the full viewport, not a centered modal.
+   On wide screens the form column stays readable while its page fills the screen. */
+.overlay.setup-page { inset: 0; padding: 0; background: var(--menu-forest); display: block; }
+.overlay.setup-page > .dialog,
+.overlay.setup-page > .dialog:has(> .new-game-content[data-setup-frame="fixed"]),
+.overlay.setup-page > .dialog:has(> .deck-customizer-content) {
+  box-sizing: border-box; width: 100%; max-width: none; height: 100dvh; max-height: 100dvh;
+  border: 0; border-radius: 0; background: var(--menu-forest); margin: 0;
+  padding: env(safe-area-inset-top) max(0px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(0px, env(safe-area-inset-left));
+}
+.overlay.setup-page > .dialog > :is(.dialog-head,.dialog-content,.rules-footer,.deck-customizer-footer) {
+  width: 100%; max-width: 620px; margin-inline: auto; box-sizing: border-box;
+}
+.overlay.setup-page > .dialog > .dialog-head { padding: 10px 18px 14px; flex-shrink: 0; }
+.overlay.setup-page > .dialog > .dialog-head h2 { font-size: 1.9rem; }
+.overlay.setup-page > .dialog > .dialog-head .new-game-back {
+  color: var(--menu-gold-text); min-height: 44px; padding: 6px 0; background: transparent; border: 0; font-weight: 650;
+}
+.overlay.setup-page > .dialog > .dialog-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.overlay.setup-page > .dialog > :is(.rules-footer,.deck-customizer-footer) { flex-shrink: 0; }
+.overlay.setup-page > .dialog:has(.new-game-choice) > .dialog-head { border-bottom: 0; }
+.overlay.setup-page .new-game-choice { display: flex; flex-direction: column; justify-content: center; padding: 18px 22px; }
+.overlay.setup-page .new-game-choice .new-game-menu { gap: 12px; }
+.overlay.setup-page .new-game-choice .new-game-menu-row {
+  justify-content: center; text-align: center; min-height: 58px; padding: 14px 12px;
+  border: 1px solid var(--menu-gold-border); background: transparent; color: var(--menu-white);
+}
+.overlay.setup-page .new-game-choice .new-game-menu-row .new-game-chevron { display: none; }
+.overlay.setup-page .new-game-choice .new-game-menu-row[data-action="new-game-previous"]:not(:disabled) {
+  background: var(--menu-gold); color: var(--menu-dark-ink);
+}
+.overlay.setup-page .new-game-choice .new-game-menu-row[data-action="new-game-previous"]:not(:disabled) small { color: #51452b; }
+.overlay.setup-page .new-game-choice .new-game-menu-row:disabled { background: var(--menu-disabled); color: var(--menu-disabled-ink); border-color: var(--menu-line); opacity: 1; }
+.overlay.setup-page .new-game-choice .new-game-menu-row:disabled small { color: var(--menu-disabled-ink); }
+.overlay.setup-page .new-game-choice .new-game-menu-row[data-action="new-game-customize"]:hover { background: var(--menu-raised); }
+
+/* Flat navigation rows and one gold block identify the current preset. */
+.overlay .dialog .customize-hub .new-game-preset-row {
+  background: var(--menu-gold); border: 1px solid var(--menu-gold-border); color: var(--menu-dark-ink);
+}
+.overlay .dialog .customize-hub .customize-preset-name :is(small,b), .overlay .dialog .customize-hub .new-game-preset-row .new-game-chevron { color: var(--menu-dark-ink); }
+.overlay .dialog .customize-hub .customize-preset-name small { color: #51452b; }
+.overlay .dialog .customize-hub .customize-category-row { background: transparent; color: var(--menu-white); border-bottom-color: var(--menu-line); }
+.overlay .dialog .customize-hub .customize-category-row:hover { background: var(--menu-raised); }
+.overlay .dialog .customize-hub .customize-category-summary { color: var(--menu-muted); }
+.overlay .dialog .customize-hub .new-game-chevron { color: var(--menu-gold-text); }
+.overlay .dialog .customize-hub .new-game-preset-row .new-game-chevron { color: var(--menu-dark-ink); }
+.overlay .dialog .customize-hub .new-game-utilities .rules-reset { color: var(--menu-gold-text); }
+.overlay .dialog > :is(.rules-footer,.deck-customizer-footer) { background: var(--menu-forest); border-color: var(--menu-line); }
+.overlay .dialog .rules-status-line { color: var(--menu-muted); }
+.overlay .dialog :is(.status-blocked,.rule-error,.rule-conflict-message) { color: var(--menu-error); }
+.overlay .dialog :is(.status-warning,.rule-warning) { color: var(--menu-warning); }
+.overlay .dialog .rules-issue-links button { color: var(--menu-gold-text); border-color: var(--menu-gold-border); }
+.overlay .dialog .rules-issue-links button small { color: var(--menu-muted); }
+
+/* Rule fields, option lists, opening editor and deck toolbar share one palette. */
+.overlay .dialog .rules-content :is(.preset-filter-toggle,.rules-reset,.rules-select-control,.rules-select > select,
+  .sequence-field > select,.sequence-field > input,.rules-number input,.hand-size-number,.team-cycle-control,
+  .value-picker-button,.card-value-equation select,.card-point-editor input,.card-point-editor select,
+  .build-bound-combo,.build-bound-combo input,.build-bound-combo select,.variant-editor input,
+  .sequence-player-checks label,.sequence-number,.sequence-requirement,.sequence-add,.preset-count-checks label) {
+  background-color: var(--menu-field); color: var(--menu-white); border-color: var(--menu-gold-border);
+}
+.overlay .dialog .rules-content :is(.preset-current-value,.preset-search-control input,
+  .preset-option,.preset-current-selection,.sequence-step-toggle,.sequence-step-actions button,.sequence-add button,
+  .sequence-begin,.sequence-field > label,.sequence-field > label.sequence-check,.sequence-allocation-options b,
+  .sequence-requirement-heading,.sequence-step-actions > summary,.sequence-refill summary,
+  .sequence-allocation > summary,.sequence-requirements > summary,.sequence-card-source > summary,
+  .sequence-add > summary,.sequence-legacy-settings > summary,.custom-value-heading b,.card-point-editor label,
+  .rule-option-help b,.rules-page-heading h3,.rules-subheading,.sequence-section-heading) { color: var(--menu-white); }
+.overlay .dialog .rules-content :is(.rules-info,.var-info,.rules-link,.customize-deck-button,.team-cycle-control svg) { color: var(--menu-gold-text); }
+.overlay .dialog .rules-content :is(.rules-description,.rules-lab-result,.rule-option-help p,.difficulty-explanations p,
+  .preset-description,.difficulty-summary,.preset-option small,.preset-filter-note,.preset-current-selection) { color: var(--menu-muted); }
+.overlay .dialog .rules-content :is(.diff-row,.inline-setting-info,.rule-option-help,.difficulty-explanations,.sequence-calculation,
+  .preset-preview-note,.rules-lab-result,.deck-checklist) { background: var(--menu-raised); color: var(--menu-white); border-color: var(--menu-line); }
+.overlay .dialog .rules-content :is(.preset-option,.sequence-step-actions button,.sequence-add button):hover:not(:disabled) { background: var(--menu-raised); }
+.overlay .dialog .rules-content :is(.preset-option[aria-selected="true"],.preset-filter-toggle.has-filter,
+  .preset-count-checks label:has(input:checked),.sequence-player-checks label:has(input:checked),
+  .sequence-allocation-options > label:has(input:checked),.variant-save-primary,.rules-test,
+  .cpu-test-toggle[aria-pressed="true"],.sequence-step-toggle[aria-expanded="true"] .sequence-number) {
+  background: var(--menu-gold); color: var(--menu-dark-ink); border-color: var(--menu-gold-border); box-shadow: none;
+}
+.overlay .dialog .rules-content :is(.preset-option[aria-selected="true"],.sequence-allocation-options > label:has(input:checked)) :is(b,small) { color: var(--menu-dark-ink); }
+.overlay .dialog .rules-content .sequence-step-actions button:last-child,
+.overlay .dialog .rules-content .saved-variant-actions .variant-delete { color: var(--menu-error); }
+.overlay .dialog .rules-content :is(.rules-setting.has-rule-conflict,.preset-picker.has-rule-conflict,.custom-value-editor.has-rule-conflict,
+  .card-point-editor.has-rule-conflict,.rules-panel-issues,.sequence-calculation.rule-error,.rules-tab.has-rule-conflict) {
+  background: var(--menu-error-panel); color: var(--menu-error); border-color: var(--menu-error);
+}
+.overlay .dialog .rules-content .rules-tab.has-rule-conflict .rule-conflict-icon { background: var(--menu-error-panel); color: var(--menu-error); border-color: var(--menu-error); }
+.overlay .dialog .rules-content .rules-setting.is-inactive :is(.rules-label,.rules-setting-label small) { color: var(--menu-disabled-ink); }
+.overlay .dialog .rules-content :is(.rules-select-control:has(select:disabled),input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):disabled,button:disabled:not(.card-cell)) {
+  background-color: var(--menu-disabled); color: var(--menu-disabled-ink); border-color: var(--menu-line);
+}
+.overlay .dialog .rules-content .themed-select-trigger:disabled { color: inherit; background: transparent; }
+.overlay .dialog .rules-content .rules-switch .var-toggle i { background: var(--menu-disabled); border-color: var(--menu-line); }
+.overlay .dialog .rules-content .rules-switch .var-toggle i::after { background: var(--menu-muted); }
+.overlay .dialog .rules-content .rules-switch .var-toggle input:checked + i { background: var(--menu-gold); border-color: var(--menu-gold-border); }
+.overlay .dialog .rules-content .rules-switch .var-toggle input:checked + i::after { background: var(--menu-dark-ink); }
+.overlay .dialog .rules-content .rules-switch .var-toggle input:disabled + i { opacity: .5; }
+.overlay .dialog .rules-content :is(input[type="checkbox"],input[type="radio"]):not(.var-toggle input) { background: var(--menu-field); border-color: var(--menu-gold-border); }
+.overlay .dialog .rules-content :is(input[type="checkbox"],input[type="radio"]):not(.var-toggle input):checked { background: var(--menu-gold); border-color: var(--menu-gold-border); }
+.overlay .dialog .rules-content input[type="checkbox"]:not(.var-toggle input):checked::after { border-color: var(--menu-dark-ink); }
+.overlay .dialog .rules-content input[type="radio"]:checked::after { background: var(--menu-dark-ink); }
+.overlay .dialog .rules-content input[type="range"]::-webkit-slider-runnable-track { background: var(--menu-line); }
+.overlay .dialog .rules-content input[type="range"]::-webkit-slider-thumb { background: var(--menu-gold); border-color: var(--menu-gold-border); box-shadow: none; }
+.overlay .dialog .rules-content input[type="range"]::-moz-range-track { background: var(--menu-line); }
+.overlay .dialog .rules-content input[type="range"]::-moz-range-thumb { background: var(--menu-gold); border-color: var(--menu-gold-border); }
+.overlay .dialog .deck-customizer-toolbar p b,
+.overlay .dialog .deck-bulk-button,
+.overlay .dialog .deck-bulk-button small { color: var(--menu-white); }
+.overlay .dialog .deck-bulk-button { background: var(--menu-field); border-color: var(--menu-gold-border); }
+.overlay .dialog .card-grid-suit { color: var(--menu-white); background: transparent; }
+.overlay .dialog .card-grid-suit.red-card { color: var(--menu-error); }
+.overlay .dialog .visual-deal-map { background: var(--menu-forest); border-color: var(--menu-gold-border); }
+.overlay .dialog :is(.visual-deal-btn,.visual-deal-count,.visual-deal-nav,.visual-assign,.visual-option,.visual-deal-seat-name:not(.visual-deal-seat-shape)) { color: var(--menu-white); background: var(--menu-field); border-color: var(--menu-gold-border); }
+.overlay .dialog .visual-option.is-selected { background: var(--menu-gold); color: var(--menu-dark-ink); }
+.overlay .dialog .visual-stock-button { color: var(--menu-white); background: var(--menu-field); border-color: var(--menu-gold-border); }
+
+/* Small task overlays keep a gold outline and the same menu colors. */
+.overlay .themed-choice-sheet { background: var(--menu-forest); color: var(--menu-white); border-color: var(--menu-gold-border); }
+.overlay .themed-choice-heading { color: var(--menu-gold-text); border-color: var(--menu-line); }
+.overlay .themed-choice-close { background: var(--menu-field); color: var(--menu-gold); border-color: var(--menu-gold-border); }
+.overlay .themed-choice-option { color: var(--menu-white); border-bottom-color: var(--menu-line); }
+.overlay .themed-choice-option[aria-selected="true"] { background: var(--menu-gold); color: var(--menu-dark-ink); border-color: var(--menu-gold-border); }
+.overlay .themed-choice-option[aria-selected="true"] .themed-choice-mark { color: var(--menu-dark-ink); }
+.overlay .themed-confirm-sheet .themed-confirm-copy { color: var(--menu-white); }
+.overlay .themed-confirm-actions button,
+.overlay .themed-copy-sheet textarea { background: var(--menu-field); color: var(--menu-white); border-color: var(--menu-gold-border); }
+.overlay .themed-confirm-actions .confirm-destructive { background: var(--menu-gold); color: var(--menu-dark-ink); border-color: var(--menu-gold-border); }
+/* The common card cells deliberately keep their existing cream face and black/red suits. */
+.overlay .dialog .card-cell-grid .card-cell { color-scheme: light; }
+.overlay .dialog :is(button,input,select,summary):focus-visible { outline-color: var(--menu-gold); }
+
+.overlay .dialog .rules-content .preset-search-control input::placeholder { color: var(--menu-muted); }
+.overlay .dialog .rules-content .new-game-reset:disabled { color: var(--menu-disabled-ink); }
+.overlay .dialog .rules-content .preset-option[aria-selected="true"]:hover { background: var(--menu-gold); color: var(--menu-dark-ink); }
+.overlay .dialog .new-game-menu-row:not(:disabled):focus-visible { outline: 3px solid var(--menu-gold-text); outline-offset: 2px; }
+
+.overlay .dialog .capture-order-list li { background: var(--menu-field); border-color: var(--menu-gold-border); }
+.overlay .dialog .capture-order-list li > b { color: var(--menu-white); }
+.overlay .dialog .capture-order-position { color: var(--menu-muted); }
+.overlay .dialog .capture-order-list li > button { background: var(--menu-field); color: var(--menu-gold-text); border-color: var(--menu-gold-border); }
+.overlay .dialog .deal-failure { background: var(--menu-error-panel); border-color: var(--menu-error); color: var(--menu-error); }
+.overlay .dialog .rules-content :is(.rules-preset,.rules-accordion,.variation-card,.rules-panel-issues) { background: var(--menu-field); border-color: var(--menu-gold-border); color: var(--menu-white); }
+.overlay .dialog .rules-content :is(.rules-preset small,.rules-accordion-head small,.variation-row > span small) { color: var(--menu-muted); }
+.overlay .dialog .rules-content :is(.rules-accordion-head,.variation-row,.preset-choice) { color: var(--menu-white); }
+.overlay .dialog .rules-content :is(.rules-preset.selected,.rules-accordion-head[aria-expanded="true"]) { background: var(--menu-raised); border-color: var(--menu-gold-border); }
+.overlay .dialog .rules-content :is(.rules-accordion-head[aria-expanded="true"] b,.rules-advanced-intro b,.preset-choice > b) { color: var(--menu-gold-text); }
+.overlay .dialog .rules-content .rules-panel-issues { background: var(--menu-error-panel); border-color: var(--menu-error); color: var(--menu-error); }
 
 </style></head><body><div id="app"></div>
 <script>/* Fishing Lab — dependency-free, deterministic rules engine.
@@ -9991,7 +10299,7 @@ html,body,#app{background:#005d0b;color:#fff}
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.6';
+  const APP_VERSION = '0.13.7';
   let availableUpdate = null;
   let updateReloading = false;
   let checkingForUpdate = false;
@@ -12061,9 +12369,37 @@ html,body,#app{background:#005d0b;color:#fff}
   function windowMotionEnabled(){
     return !!app.ownerDocument&&!app.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   }
+  // Measure the displayed frame before a content update. If a previous size
+  // animation is still running, continue from its visible dimensions rather
+  // than jumping back to either endpoint. No transforms: text stays sharp.
+  const windowSizeAnimations=new WeakMap();
+  function readWindowSize(panel){
+    if(!panel||!windowMotionEnabled()||!panel.getBoundingClientRect)return null;
+    const {width,height}=panel.getBoundingClientRect();
+    const running=windowSizeAnimations.get(panel);
+    if(running){windowSizeAnimations.delete(panel);running.cancel();}
+    return width>0&&height>0?{width,height}:null;
+  }
+  function animateWindowResize(panel,previous){
+    if(!panel?.animate||!previous||!windowMotionEnabled())return;
+    const {width,height}=panel.getBoundingClientRect();
+    if(Math.abs(width-previous.width)<.5&&Math.abs(height-previous.height)<.5)return;
+    const frame=size=>({width:size.width+'px',height:size.height+'px',maxWidth:size.width+'px',maxHeight:size.height+'px'});
+    const animation=panel.animate([frame(previous),frame({width,height})],{duration:200,easing:'ease-in-out'});
+    windowSizeAnimations.set(panel,animation);
+    const clear=()=>{if(windowSizeAnimations.get(panel)===animation)windowSizeAnimations.delete(panel);};
+    animation.onfinish=clear;animation.oncancel=clear;
+  }
   function windowSnapshot(node){
     if(!node||!windowMotionEnabled())return null;
     const copy=node.cloneNode(true);
+    // Freeze a fading frame at its actual size even mid-resize. Its clone
+    // otherwise reflows immediately to the new natural size.
+    const panel=node.querySelector(':scope > .dialog'),copyPanel=copy.querySelector(':scope > .dialog');
+    if(panel&&copyPanel){
+      const {width,height}=panel.getBoundingClientRect();
+      Object.assign(copyPanel.style,{width:width+'px',height:height+'px',maxWidth:width+'px',maxHeight:height+'px'});
+    }
     const originals=[node,...node.querySelectorAll('*')],clones=[copy,...copy.querySelectorAll('*')];
     const scroll=originals.map((el,i)=>({el:clones[i],top:el.scrollTop,left:el.scrollLeft})).filter(p=>p.top||p.left);
     copy.classList.remove('window-enter');copy.classList.add('window-fade-ghost');
@@ -12101,7 +12437,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if(!markup){
       if(popup){const snapshot=windowSnapshot(popup);popup.remove();fadeWindowOut(snapshot);}
       if(parent?.hasAttribute('data-deal-popup-parent')){
-        parent.inert=false;parent.removeAttribute('data-deal-popup-parent');parent.removeAttribute('aria-hidden');parent.setAttribute('aria-modal','true');
+        parent.inert=false;parent.removeAttribute('data-deal-popup-parent');parent.removeAttribute('aria-hidden');if(root.classList.contains('setup-page'))parent.removeAttribute('aria-modal');else parent.setAttribute('aria-modal','true');
       }
       return;
     }
@@ -12111,11 +12447,12 @@ html,body,#app{background:#005d0b;color:#fff}
       popup=root.querySelector(':scope > .opening-deal-popup');popup.dataset.popupView=key;fadeWindowIn(popup);
     }else{
       const change=popup.dataset.popupView!==key,snapshot=change?windowSnapshot(popup):null;
-      const panel=popup.querySelector('.dialog');
+      const panel=popup.querySelector('.dialog'),previous=readWindowSize(panel);
       syncDialogContent(panel,markup);popup.dataset.popupView=key;
+      animateWindowResize(panel,previous);
       if(change){fadeWindowOut(snapshot);fadeWindowIn(panel);}
     }
-    if(parent){parent.inert=true;parent.setAttribute('data-deal-popup-parent','');parent.setAttribute('aria-hidden','true');parent.setAttribute('aria-modal','false');}
+    if(parent){parent.inert=true;parent.setAttribute('data-deal-popup-parent','');parent.setAttribute('aria-hidden','true');if(!root.classList.contains('setup-page'))parent.setAttribute('aria-modal','false');}
     syncSetupFocus();
   }
   function render(mode = 'full') {
@@ -12124,12 +12461,15 @@ html,body,#app{background:#005d0b;color:#fff}
     if(!app.ownerDocument)return renderApp(mode);
     const old=app.querySelector('.overlay'),oldKey=old?.dataset.windowKey||'',key=mainWindowKey();
     const changed=!!old&&oldKey!==key,snapshot=changed?windowSnapshot(old):null;
+    const previous=readWindowSize(old?.querySelector(':scope > .dialog'));
     renderApp(mode);
     const next=app.querySelector('.overlay');
     if(next){
       next.dataset.windowKey=key;
+      const panel=next.querySelector(':scope > .dialog');
+      animateWindowResize(panel,previous);
       if(!old)fadeWindowIn(next);
-      else if(changed)fadeWindowIn(next.querySelector(':scope > .dialog'));
+      else if(changed)fadeWindowIn(panel);
     }
     fadeWindowOut(snapshot);
     syncOpeningDealPopup();
@@ -13102,7 +13442,7 @@ html,body,#app{background:#005d0b;color:#fff}
     const cards=E.allCards(draft);
     const counts=cards.map(card=>deckEditorCounts[card.id]||0),total=counts.reduce((sum,n)=>sum+n,0);
     const uniform=counts.every(n=>n===counts[0])?counts[0]:null,next=uniform===null?0:(uniform+1)%3;
-    return '<div class="dialog-head deck-customizer-head"><div><button type="button" class="new-game-back" data-action="deck-editor-back">‹ Back</button><h2 id="deck-customizer-title">Customize deck</h2></div><button type="button" data-action="deck-editor-back" class="icon-close" aria-label="Close deck customization">×</button></div>'+
+    return '<div class="dialog-head deck-customizer-head"><div><button type="button" class="new-game-back" data-action="deck-editor-back">‹ Back</button><h2 id="deck-customizer-title">Customize deck</h2></div>'+(newGameStage?'':'<button type="button" data-action="deck-editor-back" class="icon-close" aria-label="Close deck customization">×</button>')+'</div>'+
       '<div class="dialog-content deck-customizer-content"><div class="deck-customizer-toolbar"><p>Tap a card to cycle<br><b>0× → 1× → 2×</b></p><button type="button" class="deck-bulk-button" data-action="deck-count-all" aria-label="All cards: '+(uniform===null?'mixed quantities':uniform+' copies')+'. Set every card to '+next+' copies"><span>All cards</span><b>'+(uniform===null?'Mixed':uniform+'×')+'</b><small>Tap for '+next+'×</small></button></div>'+
       '<div class="deck-count-grid card-cell-grid" role="group" aria-label="Copies of each card">'+cardCellGrid(cards,deckCountCell)+'</div></div>'+
       '<div class="deck-customizer-footer"><p role="status" aria-live="polite"><b>'+total+' cards</b><span>'+counts.filter(n=>n>0).length+' distinct cards</span></p></div>';
@@ -13830,15 +14170,18 @@ html,body,#app{background:#005d0b;color:#fff}
     const validation=rulesValidation||refreshRulesValidation();
     const issues=validation.issues;
     const count=validation.errors.length+validation.unavailable.length;
-    const status=count?count+' blocking '+(count===1?'issue':'issues'):validation.warnings.length?validation.warnings.length+' '+(validation.warnings.length===1?'warning':'warnings'):'No known conflicts';
+    const status=count?count+' blocking '+(count===1?'issue':'issues'):validation.warnings.length+' '+(validation.warnings.length===1?'warning':'warnings');
+    // A healthy draft needs no visual status banner. Preserve every actual
+    // warning/error, even in submenus without the Start Game action.
+    if(!showActions&&!issues.length&&!dealFailure)return '';
     const detail=issues.length&&rulesIssuesOpen?'<div class="rules-issues" id="rules-issues">'+issues.map(issue=>{
       const controls=issueTargets(issue).map(target=>'<button type="button" data-action="rules-jump" data-value="'+target.area+'" data-key="'+target.field+'"'+(target.step?' data-step="'+escapeHtml(target.step)+'"':'')+'>'+escapeHtml(target.area==='preset'?'Choose Preset':ruleFieldName(target.field))+'<small>'+escapeHtml(target.title)+'</small></button>').join('');
       return '<div class="rules-issue"><span class="rule-'+(issue.severity==='warning'?'warning':'error')+'">'+escapeHtml((issue.severity==='unavailable'?'Not available: ':'')+issue.message)+'</span><div class="rules-issue-links">'+controls+'</div></div>';
     }).join('')+(validation.unavailable.length?'<button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button>':'')+'</div>':'';
-    return '<div class="rules-footer">'+(dealFailure?'<p class="deal-failure" role="alert">'+escapeHtml(dealFailure)+'</p>':'')+'<div class="rules-status-line '+(count?'status-blocked':issues.length?'status-warning':'status-ready')+'" role="status">'+
-      (issues.length?'<button class="rules-status-button" type="button" data-action="rules-issues" aria-expanded="'+rulesIssuesOpen+'"'+(rulesIssuesOpen?' aria-controls="rules-issues"':'')+'><span aria-hidden="true">'+(count?'!':'⚠')+'</span> '+status+' <span aria-hidden="true">'+(rulesIssuesOpen?'▴':'▾')+'</span></button>':'<span><span aria-hidden="true">✓</span> '+status+'</span>')+
-      '</div>'+detail+(showActions&&settingsOrigin==='game'?'<p class="rules-replace-note">Starting a game replaces the current match.</p>':'')+
-      (showActions?'<div class="dialog-actions"><button type="button" data-action="close" class="action-btn">Cancel</button><button type="button" data-action="apply-settings" class="action-btn primary" '+(validation.playable?'':'disabled')+'>Start Game</button></div>':'')+'</div>';
+    const statusMarkup=issues.length?'<div class="rules-status-line '+(count?'status-blocked':'status-warning')+'" role="status"><button class="rules-status-button" type="button" data-action="rules-issues" aria-expanded="'+rulesIssuesOpen+'"'+(rulesIssuesOpen?' aria-controls="rules-issues"':'')+'><span aria-hidden="true">'+(count?'!':'⚠')+'</span> '+status+' <span aria-hidden="true">'+(rulesIssuesOpen?'▴':'▾')+'</span></button></div>':'';
+    return '<div class="rules-footer">'+(dealFailure?'<p class="deal-failure" role="alert">'+escapeHtml(dealFailure)+'</p>':'')+statusMarkup+detail+
+      (showActions&&settingsOrigin==='game'?'<p class="rules-replace-note">Starting a game replaces the current match.</p>':'')+
+      (showActions?'<div class="dialog-actions"><button type="button" data-action="apply-settings" class="action-btn primary" '+(validation.playable?'':'disabled')+'>Start Game</button></div>':'')+'</div>';
   }
   function renderCpuPlaytestOptions(){
     const options=typeof prefs!=='undefined'?prefs.cpuPlaytest||{}:{};
@@ -13850,28 +14193,44 @@ html,body,#app{background:#005d0b;color:#fff}
   function newGameMenuRow(action,label,value='',description='',disabled=false){
     return '<button type="button" class="new-game-menu-row'+(value==='preset'?' new-game-preset-row':'')+'" data-action="'+action+'"'+(value?' data-value="'+value+'"':'')+(disabled?' disabled':'')+'><span><b>'+escapeHtml(label)+'</b>'+(description?'<small>'+escapeHtml(description)+'</small>':'')+'</span><span aria-hidden="true" class="new-game-chevron">›</span></button>';
   }
+  function customizeHubRow(key,label){
+    const prefix='<button type="button" class="new-game-menu-row '+(key==='preset'?'new-game-preset-row':'customize-category-row')+'" data-action="new-game-category" data-value="'+key+'"';
+    const chevron='<span aria-hidden="true" class="new-game-chevron">›</span>';
+    if(key==='preset'){
+      const current=presetPickerEntries().find(p=>p.id===draftPreset)?.label||'Custom rules';
+      return prefix+' aria-label="Choose preset: '+escapeHtml(current)+'"><span class="customize-preset-name"><small>Preset</small><b>'+escapeHtml(current)+'</b></span>'+chevron+'</button>';
+    }
+    const difficulty=E.DIFFICULTY_INFO.find(([id])=>id===draft.difficulty)?.[1];
+    const summary=key==='players'?draft.playerCount+(difficulty?' · '+difficulty:''):key==='deck'?E.makeDeck(draft).length+' cards':'';
+    const accessible=key==='players'?'Players: '+draft.playerCount+(difficulty?', '+difficulty+' difficulty':''):key==='deck'?'Deck: '+summary:'';
+    return prefix+(accessible?' aria-label="'+escapeHtml(accessible)+'"':'')+'><b>'+escapeHtml(label)+'</b>'+(summary?'<span class="customize-category-summary">'+escapeHtml(summary)+'</span>':'')+chevron+'</button>';
+  }
+  function renderCustomizeHub(){
+    return '<div class="new-game-menu customize-category-list">'+NEW_GAME_CATEGORIES.map(([key,label])=>customizeHubRow(key,label)).join('')+'</div>'+
+      '<div class="new-game-utilities"><button type="button" class="rules-reset new-game-reset" data-action="reset-defaults" data-value="all">Reset to default</button><button type="button" class="rules-reset new-game-lab" data-action="new-game-lab">Rules Lab</button></div>';
+  }
   function renderNewGameMenu(){
     const stage=newGameStage,choice=stage==='choice',category=stage==='category';
     const title=choice?'New Game':stage==='customize'?'Customize':stage==='preset'?'Choose Preset':NEW_GAME_CATEGORIES.find(([key])=>key===rulesSection)?.[1]||RULE_TABS.find(([key])=>key===rulesSection)?.[1]||'Rules';
-    const back=choice?'':'<button type="button" class="new-game-back" data-action="new-game-back">‹ Back</button>';
+    const back='<button type="button" class="new-game-back" data-action="new-game-back">‹ Back</button>';
     let content='';
     if(choice){
       const available=hasSavedMatch&&E.validateRules(game.rules).playable;
       const previous=available?game.rules.name+' · '+game.rules.playerCount+' players':hasSavedMatch?'Previous rules need attention':'No previous game yet';
       content='<div class="new-game-menu">'+newGameMenuRow('new-game-previous','Use Previous Rules','',previous,!available)+newGameMenuRow('new-game-customize','Customize')+'</div>'+(dealFailure?'<p class="deal-failure" role="alert">'+escapeHtml(dealFailure)+'</p>':'');
     }else if(stage==='customize'){
-      content='<div class="new-game-menu">'+NEW_GAME_CATEGORIES.map(([key,label])=>newGameMenuRow('new-game-category',label,key,key==='preset'?(presetPickerEntries().find(p=>p.id===draftPreset)?.label||'Custom rules'):'')).join('')+'</div><button type="button" class="rules-reset new-game-lab" data-action="new-game-lab">Rules Lab</button>';
+      content=renderCustomizeHub();
     }else if(stage==='preset'){
       content=renderPresetPicker();
     }else if(category){
       content=renderAllRules();
     }
-    if(!choice&&!(category&&rulesSection==='lab')){
-      const reset='<button type="button" class="rules-reset new-game-reset" data-action="reset-defaults" data-value="'+(stage==='customize'?'all':stage==='preset'?'preset':rulesSection)+'" '+(category&&draft.presetBlocker?'disabled':'')+'>Reset to default</button>';
-      content=stage==='customize'?content+reset:reset+content;
+    if(!choice&&stage!=='customize'&&!(category&&rulesSection==='lab')){
+      const reset='<button type="button" class="rules-reset new-game-reset" data-action="reset-defaults" data-value="'+(stage==='preset'?'preset':rulesSection)+'" '+(category&&draft.presetBlocker?'disabled':'')+'>Reset to default</button>';
+      content=reset+content;
     }
-    return '<div class="dialog-head rules-header"><div>'+back+'<h2 id="setup-dialog-title" tabindex="-1">'+escapeHtml(title)+'</h2></div><button type="button" data-action="close" class="icon-close" aria-label="Close game setup">×</button></div>'+
-      '<div class="dialog-content variations-content unified-setup rules-content new-game-content">'+content+'</div>'+(choice?'':rulesFooter(stage==='customize'));
+    return '<div class="dialog-head rules-header"><div>'+back+'<h2 id="setup-dialog-title" tabindex="-1">'+escapeHtml(title)+'</h2></div></div>'+
+      '<div class="dialog-content variations-content unified-setup rules-content new-game-content'+(stage==='customize'?' customize-hub':choice?' new-game-choice':'')+'" data-setup-frame="fixed">'+content+'</div>'+(choice?'':rulesFooter(stage==='customize'));
   }
   function renderSettings(){
     if(!draft)draft=E.normalizeRules(game.rules);
@@ -14024,7 +14383,10 @@ html,body,#app{background:#005d0b;color:#fff}
   }
   function renderModal() {
     const body=renderDialogBody();
-    return `<div class="overlay" role="presentation"><section class="dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(modal==='menu'?'Settings':modal)}">${body}</section></div>`;
+    const setupPage=modal==='settings'&&!!newGameStage;
+    // A full-screen setup destination owns the viewport; the original screen
+    // stays mounted/inert only to preserve game state and return focus.
+    return `<div class="overlay${setupPage?' setup-page':''}" role="presentation"><section class="dialog" role="${setupPage?'region':'dialog'}"${setupPage?'':' aria-modal="true"'} aria-label="${escapeHtml(modal==='menu'?'Settings':modal)}">${body}</section></div>`;
   }
   function showExitConfirm() {
     exitReturnModal = modal === 'menu' ? 'menu' : '';
@@ -14319,6 +14681,7 @@ html,body,#app{background:#005d0b;color:#fff}
   function backNewGame(){
     if(newGameStage==='customize')navigateNewGame('choice');
     else if(newGameStage==='category'||newGameStage==='preset')navigateNewGame('customize');
+    else if(newGameStage==='choice'){newGameStage='';modal='';draft=null;render('overlay');if(app.ownerDocument){syncSetupFocus();applyPendingUpdate();}}
   }
   function startPreviousRules(){
     if(!hasSavedMatch||!E.validateRules(game.rules).playable)return;
@@ -15138,7 +15501,7 @@ html,body,#app{background:#005d0b;color:#fff}
     if (ev.key === 'Escape' && modal) {
       if(modal==='settings'&&openingDealPopupId){ev.preventDefault();return closeOpeningDealPopup();}
       if(modal==='settings'&&deckEditorCounts){ev.preventDefault();return closeDeckCustomizer();}
-      if(modal==='settings'&&newGameStage&&newGameStage!=='choice'){ev.preventDefault();return backNewGame();}
+      if(modal==='settings'&&newGameStage){ev.preventDefault();return backNewGame();}
       if(modal==='soundboard')return closeSoundboard();
       if (modal === 'exit-confirm') { cancelExit(); return; }
       modal = ''; render('overlay'); applyPendingUpdate(); if(screen==='game'&&!busy&&game.phase==='playing'&&game.turn!==0){toast='';botTurn();} return;

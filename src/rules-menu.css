@@ -1057,7 +1057,7 @@
 .launch-screen .launch-actions .launch-settings { color: #f8f4e6; }
 .launch-screen .launch-actions button:focus-visible { outline: 3px solid var(--menu-gold-text); outline-offset: 3px; }
 .overlay, .overlay.opening-deal-popup { background: #122a2499; backdrop-filter: none; }
-.overlay .dialog { background: var(--menu-cream); border: 1px solid var(--menu-outline); border-radius: 18px; box-shadow: none; }
+.overlay .dialog { background: var(--menu-cream); border: 1px solid var(--menu-gold-border); border-radius: 18px; box-shadow: none; }
 .overlay .dialog-head { border-bottom: 1px solid #e2dac7; }
 .overlay .dialog .icon-close { background: var(--menu-control); border: 1px solid var(--menu-outline); color: var(--menu-green); border-radius: 9px; }
 .overlay .dialog .dialog-actions .action-btn { background: var(--menu-paper); border: 1px solid var(--menu-outline); color: #35432e; border-radius: 9px; box-shadow: none; }
@@ -1078,3 +1078,311 @@
 .themed-confirm-actions button { min-height: 48px; padding: 9px; font: 650 .9rem/1.3 system-ui,sans-serif; border: 1px solid var(--menu-outline); border-radius: 9px; background: var(--menu-paper); color: var(--menu-green); }
 .themed-confirm-actions .confirm-destructive { background: var(--menu-green); color: var(--menu-paper); border-color: var(--menu-green); }
 .themed-confirm-actions button:focus-visible { outline: 3px solid #a47a34; outline-offset: -3px; }
+
+
+/* One stable customization frame across the hub, preset picker, rule
+   categories and their full-size editors. Only the two-option New Game
+   entry page remains compact. Lists, search results and help scroll inside
+   this frame; they never recenter or resize the surrounding window. */
+.overlay .dialog:has(> .new-game-content[data-setup-frame="fixed"]),
+.overlay .dialog:has(> .deck-customizer-content),
+.overlay .dialog:has(> .opening-deal-popup-content) {
+  --setup-frame-height: min(94dvh, calc(100dvh - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom))));
+  height: var(--setup-frame-height);
+  max-height: var(--setup-frame-height);
+}
+.dialog:has(> .new-game-content[data-setup-frame="fixed"]) > .dialog-head,
+.dialog:has(> .deck-customizer-content) > .dialog-head,
+.dialog:has(> .opening-deal-popup-content) > .dialog-head {
+  flex-shrink: 0;
+}
+.dialog:has(> .new-game-content[data-setup-frame="fixed"]) > .dialog-content,
+.dialog:has(> .deck-customizer-content) > .dialog-content,
+.dialog:has(> .opening-deal-popup-content) > .dialog-content {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+}
+.rules-content .preset-results { animation: preset-list-appear .14s ease-out both; }
+@keyframes preset-list-appear { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .rules-content .preset-results { animation: none; }
+}
+
+
+/* Customize hub: one flat surface, a quiet preset highlight, compact
+   full-width navigation rows and one clear primary action. */
+.rules-content.customize-hub { padding-block: 12px 8px; }
+.customize-hub .customize-category-list { gap: 0; }
+.customize-hub .new-game-preset-row {
+  min-height: 60px; margin-bottom: 6px; padding: 9px 12px; gap: 10px;
+  border: 0; border-radius: 8px; background: var(--rules-green-soft);
+}
+.customize-hub .customize-preset-name { flex: 1; min-width: 0; }
+.customize-hub .customize-preset-name small { color: var(--rules-green); }
+.customize-hub .customize-preset-name b {
+  color: var(--rules-green); font-size: 1rem; overflow-wrap: anywhere;
+}
+.customize-hub .customize-category-row {
+  display: grid; grid-template-columns: minmax(0,1fr) auto 14px;
+  gap: 8px; align-items: center; min-height: 44px; padding: 8px 4px;
+  border: 0; border-bottom: 1px solid var(--rules-divider);
+  border-radius: 0; background: transparent;
+}
+.customize-hub .customize-category-row b { font-size: .9375rem; overflow-wrap: anywhere; }
+.customize-hub .customize-category-summary {
+  grid-column: 2; color: var(--rules-muted); font-size: .8125rem;
+  font-weight: 400; white-space: nowrap;
+}
+.customize-hub .customize-category-row .new-game-chevron { grid-column: 3; text-align: center; }
+.customize-hub .customize-category-row:last-child { border-bottom: 0; }
+.customize-hub .new-game-utilities {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: 0 10px; padding-inline: 4px; margin-top: 3px;
+}
+.rules-content.customize-hub .new-game-utilities .rules-reset {
+  display: inline-flex; width: auto; align-items: center; justify-content: center;
+  min-height: 44px; margin: 0; padding: 7px 2px;
+  border: 0; border-radius: 5px; background: transparent; color: var(--rules-green);
+  box-shadow: none; font: 650 .8125rem/1.35 system-ui,sans-serif;
+}
+.rules-content.customize-hub .new-game-utilities .rules-reset:hover { background: var(--rules-green-soft); }
+.dialog:has(> .customize-hub) > .rules-footer {
+  background: var(--rules-paper); border-top: 1px solid var(--rules-divider);
+}
+.dialog:has(> .customize-hub) > .rules-footer .dialog-actions > .action-btn.primary { flex: 1 1 100%; }
+
+/* Gold is a signature brand color, not a warning color. Match the home
+   screen's flat primary action while leaving secondary controls green. */
+.overlay .dialog:has(> .customize-hub) > .rules-footer .dialog-actions > .action-btn.primary:not(:disabled) {
+  background: var(--menu-gold); border-color: var(--menu-gold-border); color: var(--rules-ink);
+}
+
+/* Forest & Gold — the same flat palette on every navigation surface,
+   with cream reserved for cards and their shared cell art. */
+:root {
+  --menu-forest: #123b2b;
+  --menu-field: #1b4935;
+  --menu-raised: #25523d;
+  --menu-white: #fbf7eb;
+  --menu-muted: #d6ceba;
+  --menu-dark-ink: #25251d;
+  --menu-line: #66734d;
+  --menu-warning: #f6cc8c;
+  --menu-error: #ffb9b0;
+  --menu-error-panel: #512e2b;
+  --menu-disabled: #344c3e;
+  --menu-disabled-ink: #a9b5a6;
+}
+.overlay .dialog {
+  --rules-paper: var(--menu-forest);
+  --rules-card: var(--menu-field);
+  --rules-control: var(--menu-field);
+  --rules-border: var(--menu-gold-border);
+  --rules-divider: var(--menu-line);
+  --rules-ink: var(--menu-white);
+  --rules-muted: var(--menu-muted);
+  --rules-green: var(--menu-gold);
+  --rules-green-soft: var(--menu-raised);
+  --rules-focus: var(--menu-gold);
+  --rules-error: var(--menu-error);
+  --rules-error-soft: var(--menu-error-panel);
+  --rules-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'%3E%3Cpath d='m3 3 5 4 5-4' fill='none' stroke='%23e9cc78' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background: var(--menu-forest); color: var(--menu-white); border-color: var(--menu-gold-border);
+  color-scheme: dark;
+}
+.overlay .dialog > .dialog-head { border-bottom-color: var(--menu-line); background: var(--menu-forest); }
+.overlay .dialog .dialog-head h2 { color: var(--menu-gold-text); }
+.overlay .dialog .dialog-head :is(p,.eyebrow,.rules-eyebrow) { color: var(--menu-muted); }
+.overlay .dialog .dialog-content { color: var(--menu-white); }
+.overlay .dialog .dialog-content h3 { color: var(--menu-gold-text); }
+.overlay .dialog .icon-close { color: var(--menu-gold-text); background: transparent; border-color: var(--menu-gold-border); }
+.overlay .dialog .dialog-actions { border-color: var(--menu-line); }
+.overlay .dialog .dialog-actions .action-btn,
+.overlay .dialog .menu-row { color: var(--menu-white); background: var(--menu-field); border-color: var(--menu-gold-border); }
+.overlay .dialog .dialog-actions .action-btn.primary:not(:disabled),
+.overlay .dialog:has(> .customize-hub) > .rules-footer .dialog-actions > .action-btn.primary:not(:disabled) {
+  background: var(--menu-gold); color: var(--menu-dark-ink); border-color: var(--menu-gold-border);
+}
+.overlay .dialog .dialog-actions .action-btn.primary:disabled {
+  background: var(--menu-disabled); color: var(--menu-disabled-ink); border-color: var(--menu-line); opacity: 1;
+}
+.overlay .dialog .menu-row :is(span,em) { color: var(--menu-gold-text); }
+.overlay .dialog .menu-row.danger-row { background: var(--menu-error-panel); border-color: var(--menu-error); color: var(--menu-white); }
+.overlay .dialog .menu-row.danger-row span { color: var(--menu-error); }
+.overlay .dialog .menu-tabs,
+.overlay .dialog .rules-nav { background: transparent; }
+.overlay .dialog :is(.rules-tab,.pill-choice,.rules-nav button) { color: var(--menu-white); }
+.overlay .dialog :is(.rules-tab,.menu-tabs .rules-tab) { background: var(--menu-field); border-color: var(--menu-gold-border); }
+.overlay .dialog :is(.rules-tab,.pill-choice,.rules-nav button).selected:not(.has-rule-conflict) {
+  background: var(--menu-gold); color: var(--menu-dark-ink); border-color: var(--menu-gold-border); box-shadow: none;
+}
+.overlay .dialog :is(.rules-copy,.rules-copy p,.move-log,.smallnote,.source-note,.setting-warning,.exit-confirm-copy) { color: var(--menu-white); }
+.overlay .dialog .rules-copy h3, .overlay .dialog .source-note a { color: var(--menu-gold-text); }
+.overlay .dialog .rules-points { background: var(--menu-field); color: var(--menu-white); }
+.overlay .dialog :is(.soundboard-category,.soundboard-status,.soundboard-summary) { background: var(--menu-field); border-color: var(--menu-gold-border); color: var(--menu-white); }
+.overlay .dialog .soundboard-heading h3 { color: var(--menu-gold-text); }
+.overlay .dialog .soundboard-option { border-color: var(--menu-line); }
+.overlay .dialog .soundboard-option b { color: var(--menu-white); }
+.overlay .dialog .soundboard-option small { color: var(--menu-muted); }
+.overlay .dialog .soundboard-content button { background: var(--menu-field); color: var(--menu-white); border-color: var(--menu-gold-border); }
+.overlay .dialog .soundboard-content button[aria-pressed="true"] { background: var(--menu-gold); color: var(--menu-dark-ink); border-color: var(--menu-gold-border); }
+/* Results retain a gold total and clear winner treatment on the dark surface. */
+.overlay .dialog :is(.hand-winner-message,.result-vs) { color: var(--menu-gold-text); }
+.overlay .dialog .results-scores > div:not(.result-vs) { background: var(--menu-field); color: var(--menu-white); border-color: var(--menu-gold-border); }
+.overlay .dialog .results-scores > div.round-winner { background: var(--menu-raised)!important; border-color: var(--menu-gold)!important; }
+.overlay .dialog .results-scores :is(small,b,span) { color: var(--menu-white); }
+.overlay .dialog .result-table { background: var(--menu-field); color: var(--menu-white); }
+.overlay .dialog .result-table th { background: var(--menu-raised); color: var(--menu-gold-text); }
+.overlay .dialog .result-table :is(th,td) { border-bottom-color: var(--menu-line); }
+.overlay .dialog .result-table tr:nth-child(even):not(.totals-row) { background: var(--menu-raised); }
+.overlay .dialog .result-table .totals-row { background: var(--menu-gold); color: var(--menu-dark-ink); }
+
+/* All New Game destinations take the full viewport, not a centered modal.
+   On wide screens the form column stays readable while its page fills the screen. */
+.overlay.setup-page { inset: 0; padding: 0; background: var(--menu-forest); display: block; }
+.overlay.setup-page > .dialog,
+.overlay.setup-page > .dialog:has(> .new-game-content[data-setup-frame="fixed"]),
+.overlay.setup-page > .dialog:has(> .deck-customizer-content) {
+  box-sizing: border-box; width: 100%; max-width: none; height: 100dvh; max-height: 100dvh;
+  border: 0; border-radius: 0; background: var(--menu-forest); margin: 0;
+  padding: env(safe-area-inset-top) max(0px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(0px, env(safe-area-inset-left));
+}
+.overlay.setup-page > .dialog > :is(.dialog-head,.dialog-content,.rules-footer,.deck-customizer-footer) {
+  width: 100%; max-width: 620px; margin-inline: auto; box-sizing: border-box;
+}
+.overlay.setup-page > .dialog > .dialog-head { padding: 10px 18px 14px; flex-shrink: 0; }
+.overlay.setup-page > .dialog > .dialog-head h2 { font-size: 1.9rem; }
+.overlay.setup-page > .dialog > .dialog-head .new-game-back {
+  color: var(--menu-gold-text); min-height: 44px; padding: 6px 0; background: transparent; border: 0; font-weight: 650;
+}
+.overlay.setup-page > .dialog > .dialog-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.overlay.setup-page > .dialog > :is(.rules-footer,.deck-customizer-footer) { flex-shrink: 0; }
+.overlay.setup-page > .dialog:has(.new-game-choice) > .dialog-head { border-bottom: 0; }
+.overlay.setup-page .new-game-choice { display: flex; flex-direction: column; justify-content: center; padding: 18px 22px; }
+.overlay.setup-page .new-game-choice .new-game-menu { gap: 12px; }
+.overlay.setup-page .new-game-choice .new-game-menu-row {
+  justify-content: center; text-align: center; min-height: 58px; padding: 14px 12px;
+  border: 1px solid var(--menu-gold-border); background: transparent; color: var(--menu-white);
+}
+.overlay.setup-page .new-game-choice .new-game-menu-row .new-game-chevron { display: none; }
+.overlay.setup-page .new-game-choice .new-game-menu-row[data-action="new-game-previous"]:not(:disabled) {
+  background: var(--menu-gold); color: var(--menu-dark-ink);
+}
+.overlay.setup-page .new-game-choice .new-game-menu-row[data-action="new-game-previous"]:not(:disabled) small { color: #51452b; }
+.overlay.setup-page .new-game-choice .new-game-menu-row:disabled { background: var(--menu-disabled); color: var(--menu-disabled-ink); border-color: var(--menu-line); opacity: 1; }
+.overlay.setup-page .new-game-choice .new-game-menu-row:disabled small { color: var(--menu-disabled-ink); }
+.overlay.setup-page .new-game-choice .new-game-menu-row[data-action="new-game-customize"]:hover { background: var(--menu-raised); }
+
+/* Flat navigation rows and one gold block identify the current preset. */
+.overlay .dialog .customize-hub .new-game-preset-row {
+  background: var(--menu-gold); border: 1px solid var(--menu-gold-border); color: var(--menu-dark-ink);
+}
+.overlay .dialog .customize-hub .customize-preset-name :is(small,b), .overlay .dialog .customize-hub .new-game-preset-row .new-game-chevron { color: var(--menu-dark-ink); }
+.overlay .dialog .customize-hub .customize-preset-name small { color: #51452b; }
+.overlay .dialog .customize-hub .customize-category-row { background: transparent; color: var(--menu-white); border-bottom-color: var(--menu-line); }
+.overlay .dialog .customize-hub .customize-category-row:hover { background: var(--menu-raised); }
+.overlay .dialog .customize-hub .customize-category-summary { color: var(--menu-muted); }
+.overlay .dialog .customize-hub .new-game-chevron { color: var(--menu-gold-text); }
+.overlay .dialog .customize-hub .new-game-preset-row .new-game-chevron { color: var(--menu-dark-ink); }
+.overlay .dialog .customize-hub .new-game-utilities .rules-reset { color: var(--menu-gold-text); }
+.overlay .dialog > :is(.rules-footer,.deck-customizer-footer) { background: var(--menu-forest); border-color: var(--menu-line); }
+.overlay .dialog .rules-status-line { color: var(--menu-muted); }
+.overlay .dialog :is(.status-blocked,.rule-error,.rule-conflict-message) { color: var(--menu-error); }
+.overlay .dialog :is(.status-warning,.rule-warning) { color: var(--menu-warning); }
+.overlay .dialog .rules-issue-links button { color: var(--menu-gold-text); border-color: var(--menu-gold-border); }
+.overlay .dialog .rules-issue-links button small { color: var(--menu-muted); }
+
+/* Rule fields, option lists, opening editor and deck toolbar share one palette. */
+.overlay .dialog .rules-content :is(.preset-filter-toggle,.rules-reset,.rules-select-control,.rules-select > select,
+  .sequence-field > select,.sequence-field > input,.rules-number input,.hand-size-number,.team-cycle-control,
+  .value-picker-button,.card-value-equation select,.card-point-editor input,.card-point-editor select,
+  .build-bound-combo,.build-bound-combo input,.build-bound-combo select,.variant-editor input,
+  .sequence-player-checks label,.sequence-number,.sequence-requirement,.sequence-add,.preset-count-checks label) {
+  background-color: var(--menu-field); color: var(--menu-white); border-color: var(--menu-gold-border);
+}
+.overlay .dialog .rules-content :is(.preset-current-value,.preset-search-control input,
+  .preset-option,.preset-current-selection,.sequence-step-toggle,.sequence-step-actions button,.sequence-add button,
+  .sequence-begin,.sequence-field > label,.sequence-field > label.sequence-check,.sequence-allocation-options b,
+  .sequence-requirement-heading,.sequence-step-actions > summary,.sequence-refill summary,
+  .sequence-allocation > summary,.sequence-requirements > summary,.sequence-card-source > summary,
+  .sequence-add > summary,.sequence-legacy-settings > summary,.custom-value-heading b,.card-point-editor label,
+  .rule-option-help b,.rules-page-heading h3,.rules-subheading,.sequence-section-heading) { color: var(--menu-white); }
+.overlay .dialog .rules-content :is(.rules-info,.var-info,.rules-link,.customize-deck-button,.team-cycle-control svg) { color: var(--menu-gold-text); }
+.overlay .dialog .rules-content :is(.rules-description,.rules-lab-result,.rule-option-help p,.difficulty-explanations p,
+  .preset-description,.difficulty-summary,.preset-option small,.preset-filter-note,.preset-current-selection) { color: var(--menu-muted); }
+.overlay .dialog .rules-content :is(.diff-row,.inline-setting-info,.rule-option-help,.difficulty-explanations,.sequence-calculation,
+  .preset-preview-note,.rules-lab-result,.deck-checklist) { background: var(--menu-raised); color: var(--menu-white); border-color: var(--menu-line); }
+.overlay .dialog .rules-content :is(.preset-option,.sequence-step-actions button,.sequence-add button):hover:not(:disabled) { background: var(--menu-raised); }
+.overlay .dialog .rules-content :is(.preset-option[aria-selected="true"],.preset-filter-toggle.has-filter,
+  .preset-count-checks label:has(input:checked),.sequence-player-checks label:has(input:checked),
+  .sequence-allocation-options > label:has(input:checked),.variant-save-primary,.rules-test,
+  .cpu-test-toggle[aria-pressed="true"],.sequence-step-toggle[aria-expanded="true"] .sequence-number) {
+  background: var(--menu-gold); color: var(--menu-dark-ink); border-color: var(--menu-gold-border); box-shadow: none;
+}
+.overlay .dialog .rules-content :is(.preset-option[aria-selected="true"],.sequence-allocation-options > label:has(input:checked)) :is(b,small) { color: var(--menu-dark-ink); }
+.overlay .dialog .rules-content .sequence-step-actions button:last-child,
+.overlay .dialog .rules-content .saved-variant-actions .variant-delete { color: var(--menu-error); }
+.overlay .dialog .rules-content :is(.rules-setting.has-rule-conflict,.preset-picker.has-rule-conflict,.custom-value-editor.has-rule-conflict,
+  .card-point-editor.has-rule-conflict,.rules-panel-issues,.sequence-calculation.rule-error,.rules-tab.has-rule-conflict) {
+  background: var(--menu-error-panel); color: var(--menu-error); border-color: var(--menu-error);
+}
+.overlay .dialog .rules-content .rules-tab.has-rule-conflict .rule-conflict-icon { background: var(--menu-error-panel); color: var(--menu-error); border-color: var(--menu-error); }
+.overlay .dialog .rules-content .rules-setting.is-inactive :is(.rules-label,.rules-setting-label small) { color: var(--menu-disabled-ink); }
+.overlay .dialog .rules-content :is(.rules-select-control:has(select:disabled),input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):disabled,button:disabled:not(.card-cell)) {
+  background-color: var(--menu-disabled); color: var(--menu-disabled-ink); border-color: var(--menu-line);
+}
+.overlay .dialog .rules-content .themed-select-trigger:disabled { color: inherit; background: transparent; }
+.overlay .dialog .rules-content .rules-switch .var-toggle i { background: var(--menu-disabled); border-color: var(--menu-line); }
+.overlay .dialog .rules-content .rules-switch .var-toggle i::after { background: var(--menu-muted); }
+.overlay .dialog .rules-content .rules-switch .var-toggle input:checked + i { background: var(--menu-gold); border-color: var(--menu-gold-border); }
+.overlay .dialog .rules-content .rules-switch .var-toggle input:checked + i::after { background: var(--menu-dark-ink); }
+.overlay .dialog .rules-content .rules-switch .var-toggle input:disabled + i { opacity: .5; }
+.overlay .dialog .rules-content :is(input[type="checkbox"],input[type="radio"]):not(.var-toggle input) { background: var(--menu-field); border-color: var(--menu-gold-border); }
+.overlay .dialog .rules-content :is(input[type="checkbox"],input[type="radio"]):not(.var-toggle input):checked { background: var(--menu-gold); border-color: var(--menu-gold-border); }
+.overlay .dialog .rules-content input[type="checkbox"]:not(.var-toggle input):checked::after { border-color: var(--menu-dark-ink); }
+.overlay .dialog .rules-content input[type="radio"]:checked::after { background: var(--menu-dark-ink); }
+.overlay .dialog .rules-content input[type="range"]::-webkit-slider-runnable-track { background: var(--menu-line); }
+.overlay .dialog .rules-content input[type="range"]::-webkit-slider-thumb { background: var(--menu-gold); border-color: var(--menu-gold-border); box-shadow: none; }
+.overlay .dialog .rules-content input[type="range"]::-moz-range-track { background: var(--menu-line); }
+.overlay .dialog .rules-content input[type="range"]::-moz-range-thumb { background: var(--menu-gold); border-color: var(--menu-gold-border); }
+.overlay .dialog .deck-customizer-toolbar p b,
+.overlay .dialog .deck-bulk-button,
+.overlay .dialog .deck-bulk-button small { color: var(--menu-white); }
+.overlay .dialog .deck-bulk-button { background: var(--menu-field); border-color: var(--menu-gold-border); }
+.overlay .dialog .card-grid-suit { color: var(--menu-white); background: transparent; }
+.overlay .dialog .card-grid-suit.red-card { color: var(--menu-error); }
+.overlay .dialog .visual-deal-map { background: var(--menu-forest); border-color: var(--menu-gold-border); }
+.overlay .dialog :is(.visual-deal-btn,.visual-deal-count,.visual-deal-nav,.visual-assign,.visual-option,.visual-deal-seat-name:not(.visual-deal-seat-shape)) { color: var(--menu-white); background: var(--menu-field); border-color: var(--menu-gold-border); }
+.overlay .dialog .visual-option.is-selected { background: var(--menu-gold); color: var(--menu-dark-ink); }
+.overlay .dialog .visual-stock-button { color: var(--menu-white); background: var(--menu-field); border-color: var(--menu-gold-border); }
+
+/* Small task overlays keep a gold outline and the same menu colors. */
+.overlay .themed-choice-sheet { background: var(--menu-forest); color: var(--menu-white); border-color: var(--menu-gold-border); }
+.overlay .themed-choice-heading { color: var(--menu-gold-text); border-color: var(--menu-line); }
+.overlay .themed-choice-close { background: var(--menu-field); color: var(--menu-gold); border-color: var(--menu-gold-border); }
+.overlay .themed-choice-option { color: var(--menu-white); border-bottom-color: var(--menu-line); }
+.overlay .themed-choice-option[aria-selected="true"] { background: var(--menu-gold); color: var(--menu-dark-ink); border-color: var(--menu-gold-border); }
+.overlay .themed-choice-option[aria-selected="true"] .themed-choice-mark { color: var(--menu-dark-ink); }
+.overlay .themed-confirm-sheet .themed-confirm-copy { color: var(--menu-white); }
+.overlay .themed-confirm-actions button,
+.overlay .themed-copy-sheet textarea { background: var(--menu-field); color: var(--menu-white); border-color: var(--menu-gold-border); }
+.overlay .themed-confirm-actions .confirm-destructive { background: var(--menu-gold); color: var(--menu-dark-ink); border-color: var(--menu-gold-border); }
+/* The common card cells deliberately keep their existing cream face and black/red suits. */
+.overlay .dialog .card-cell-grid .card-cell { color-scheme: light; }
+.overlay .dialog :is(button,input,select,summary):focus-visible { outline-color: var(--menu-gold); }
+
+.overlay .dialog .rules-content .preset-search-control input::placeholder { color: var(--menu-muted); }
+.overlay .dialog .rules-content .new-game-reset:disabled { color: var(--menu-disabled-ink); }
+.overlay .dialog .rules-content .preset-option[aria-selected="true"]:hover { background: var(--menu-gold); color: var(--menu-dark-ink); }
+.overlay .dialog .new-game-menu-row:not(:disabled):focus-visible { outline: 3px solid var(--menu-gold-text); outline-offset: 2px; }
+
+.overlay .dialog .capture-order-list li { background: var(--menu-field); border-color: var(--menu-gold-border); }
+.overlay .dialog .capture-order-list li > b { color: var(--menu-white); }
+.overlay .dialog .capture-order-position { color: var(--menu-muted); }
+.overlay .dialog .capture-order-list li > button { background: var(--menu-field); color: var(--menu-gold-text); border-color: var(--menu-gold-border); }
+.overlay .dialog .deal-failure { background: var(--menu-error-panel); border-color: var(--menu-error); color: var(--menu-error); }
+.overlay .dialog .rules-content :is(.rules-preset,.rules-accordion,.variation-card,.rules-panel-issues) { background: var(--menu-field); border-color: var(--menu-gold-border); color: var(--menu-white); }
+.overlay .dialog .rules-content :is(.rules-preset small,.rules-accordion-head small,.variation-row > span small) { color: var(--menu-muted); }
+.overlay .dialog .rules-content :is(.rules-accordion-head,.variation-row,.preset-choice) { color: var(--menu-white); }
+.overlay .dialog .rules-content :is(.rules-preset.selected,.rules-accordion-head[aria-expanded="true"]) { background: var(--menu-raised); border-color: var(--menu-gold-border); }
+.overlay .dialog .rules-content :is(.rules-accordion-head[aria-expanded="true"] b,.rules-advanced-intro b,.preset-choice > b) { color: var(--menu-gold-text); }
+.overlay .dialog .rules-content .rules-panel-issues { background: var(--menu-error-panel); border-color: var(--menu-error); color: var(--menu-error); }

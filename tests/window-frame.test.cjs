@@ -1,0 +1,94 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const app=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
+const css=fs.readFileSync(path.join(__dirname,'../src/rules-menu.css'),'utf8');
+
+function geometryHarness(){
+ let reduced=false,rect={width:340,height:240};
+ const calls=[];
+ const panel={
+  getBoundingClientRect:()=>({...rect}),
+  animate(frames,options){
+   const motion={frames,options,cancelled:false,cancel(){this.cancelled=true;this.oncancel?.();}};
+   calls.push(motion);return motion;
+  }
+ };
+ const source=app.slice(app.indexOf('  function windowMotionEnabled()'),app.indexOf('  function windowSnapshot('));
+ const api=new Function('app',source+'return {read:readWindowSize,animate:animateWindowResize};')({
+  ownerDocument:{defaultView:{matchMedia:()=>({matches:reduced})}}
+ });
+ return {panel,calls,...api,set:(width,height)=>{rect={width,height};},reduce:()=>{reduced=true;}};
+}
+
+test('Fixed customization and full-size editors use precisely the same viewport-bounded frame',()=>{
+ const rule=css.match(/\.overlay \.dialog:has\(> \.new-game-content\[data-setup-frame="fixed"\]\),[\s\S]*?\n\}/)?.[0];
+ assert.ok(rule);
+ assert.match(rule,/\.dialog:has\(> \.deck-customizer-content\)/);
+ assert.match(rule,/\.dialog:has\(> \.opening-deal-popup-content\)/);
+ assert.match(rule,/--setup-frame-height: min\(94dvh, calc\(100dvh/);
+ assert.match(rule,/height: var\(--setup-frame-height\);/);
+ assert.match(rule,/max-height: var\(--setup-frame-height\);/);
+ assert.match(css,/\.dialog:has\(> \.new-game-content\[data-setup-frame="fixed"\]\) > \.dialog-content,[\s\S]*?flex: 1 1 auto; min-height: 0; overflow-y: auto;/);
+});
+
+test('A content-driven size change animates both frame dimensions without scaling text',()=>{
+ const h=geometryHarness(),before=h.read(h.panel);
+ h.set(390,790);h.animate(h.panel,before);
+ assert.equal(h.calls.length,1);
+ const {frames,options}=h.calls[0];
+ assert.deepEqual(frames,[{width:'340px',height:'240px',maxWidth:'340px',maxHeight:'240px'},{width:'390px',height:'790px',maxWidth:'390px',maxHeight:'790px'}]);
+ assert.equal(options.duration,200);assert.equal(options.easing,'ease-in-out');
+ h.calls[0].onfinish();
+ h.animate(h.panel,h.read(h.panel));assert.equal(h.calls.length,1);
+});
+
+test('Rapid changes resume from the actual displayed size and cancel the previous animation',()=>{
+ const h=geometryHarness(),before=h.read(h.panel);
+ h.set(390,790);h.animate(h.panel,before);
+ h.set(360,460);const visible=h.read(h.panel);
+ assert.deepEqual(visible,{width:360,height:460});assert.ok(h.calls[0].cancelled);
+ h.set(390,600);h.animate(h.panel,visible);
+ assert.equal(h.calls[1].frames[0].height,'460px');
+ assert.equal(h.calls[1].frames[1].height,'600px');
+});
+
+test('Stable preset frames do not replay a size animation, and reduced motion is respected',()=>{
+ const h=geometryHarness();
+ h.set(390,790);const fixed=h.read(h.panel);
+ h.animate(h.panel,fixed);assert.equal(h.calls.length,0);
+ h.reduce();assert.equal(h.read(h.panel),null);
+ h.set(390,440);h.animate(h.panel,fixed);assert.equal(h.calls.length,0);
+});
+
+test('Both main and nested dialogs capture and animate geometry around rendering',()=>{
+ assert.match(app,/const previous=readWindowSize\(old\?\.querySelector\(':scope > \.dialog'\)\);\s*renderApp\(mode\);[\s\S]*?animateWindowResize\(panel,previous\)/);
+ assert.match(app,/const panel=popup\.querySelector\('\.dialog'\),previous=readWindowSize\(panel\);\s*syncDialogContent\(panel,markup\);[\s\S]*?animateWindowResize\(panel,previous\)/);
+});
+
+test('The flat hub retains touch targets, subtle dividers and a full-width primary button',()=>{
+ assert.match(css,/\.customize-hub \.customize-category-row \{[\s\S]*?min-height: 44px;[\s\S]*?border: 0; border-bottom: 1px solid var\(--rules-divider\);[\s\S]*?background: transparent;/);
+ assert.match(css,/\.customize-hub \.new-game-preset-row \{[\s\S]*?background: var\(--rules-green-soft\)/);
+ assert.match(css,/\.rules-content\.customize-hub \.new-game-utilities \.rules-reset \{[\s\S]*?min-height: 44px;[\s\S]*?border: 0;[\s\S]*?background: transparent/);
+ assert.match(css,/\.dialog:has\(> \.customize-hub\) > \.rules-footer \.dialog-actions > \.action-btn\.primary \{ flex: 1 1 100%; \}/);
+});
+
+test('The flat palette preserves signature gold without disguising disabled actions',()=>{
+ assert.match(css,/\.overlay \.dialog \{ background: var\(--menu-cream\); border: 1px solid var\(--menu-gold-border\)/);
+ assert.match(css,/\.overlay \.dialog:has\(> \.customize-hub\) > \.rules-footer \.dialog-actions > \.action-btn\.primary:not\(:disabled\) \{\s*background: var\(--menu-gold\); border-color: var\(--menu-gold-border\); color: var\(--rules-ink\)/);
+ assert.match(css,/\.overlay \.dialog \.dialog-actions \.action-btn\.primary:disabled \{ background: #dedfd2/);
+});
+
+test('The setup flow fills the viewport instead of retaining a centered popup',()=>{
+ assert.match(app,/const setupPage=modal==='settings'&&!!newGameStage/);
+ assert.match(app,/setupPage\?' setup-page':''/);
+ assert.match(app,/setupPage\?'region':'dialog'/);
+ assert.match(css,/\.overlay\.setup-page > \.dialog:has\(> \.new-game-content\[data-setup-frame="fixed"\]\),[\s\S]*?width: 100%; max-width: none; height: 100dvh; max-height: 100dvh;[\s\S]*?border: 0; border-radius: 0/);
+ assert.match(css,/\.overlay\.setup-page > \.dialog > \.dialog-content \{ flex: 1 1 auto; min-height: 0; overflow-y: auto; \}/);
+});
+test('Forest and Gold is shared across menus and choice sheets; card art and errors remain distinct',()=>{
+ assert.match(css,/--menu-forest: #123b2b;/);
+ assert.match(css,/--rules-paper: var\(--menu-forest\);[\s\S]*?--rules-ink: var\(--menu-white\);[\s\S]*?--rules-error: var\(--menu-error\)/);
+ assert.match(css,/\.overlay \.dialog \.customize-hub \.new-game-preset-row \{\s*background: var\(--menu-gold\);/);
+ assert.match(css,/\.overlay \.themed-choice-sheet \{ background: var\(--menu-forest\); color: var\(--menu-white\);/);
+ assert.match(css,/\.overlay \.dialog \.menu-row\.danger-row \{ background: var\(--menu-error-panel\)/);
+ assert.match(css,/\.card-cell-grid \.card-cell \{[\s\S]*?background:#fffdf7;color:#272a23/);
+});

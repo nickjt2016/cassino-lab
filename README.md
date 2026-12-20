@@ -6,7 +6,24 @@ A single-player browser card game based on classic **Cassino**, designed as the 
 
 Once GitHub Pages is enabled, open **https://nickjt2016.github.io/cassino-lab/** on Android, desktop, or another modern browser. This is a hosted browser app: updates to `index.html` will be published at the same URL.
 
-Current release: **v0.13.6**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
+Current release: **v0.13.7**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
+
+## v0.13.7 — Forest & Gold navigation and simplified customization
+
+- New Game, Customize, Choose Preset, Players, all remaining rule categories and the deck editor use a shared full-screen page. The preset list opens and scrolls without resizing or recentering. The opening deal editor is a generously sized task popup.
+- Fade smoothly between full-screen pages. Continue to animate any content-driven task dialog size change, respecting reduced-motion preferences.
+- Simplify Customize into flat, divider-separated navigation rows. Highlight the active preset, show only useful player and card-count summaries, use secondary text actions for Reset and Rules Lab, and keep Start Game as the sole footer action. Hide healthy validation status; preserve actual warnings and exact conflict links.
+- Preserve visible signature gold: use the home-screen gold for Start Game and the shared gold outline for dialog frames. Use gold for meaningful selection highlights and keep disabled actions neutral.
+- Forest & Gold throughout menus: full-screen New Game and Customize destinations, Back-only navigation, forest surfaces, warm-white text, gold outlines and primary selections, and retained cream playing-card faces. Smaller task popups retain consistent themed styling and distinct warnings.
+- Release policy: keep changes on a draft branch; merge and deploy only upon explicit user request.
+
+### UI conventions for future menus
+
+- Use flat dark forest-green menu backgrounds, warm-white text, gold outlines and gold blocks with dark text for primary actions and meaningful selections. Keep cream on playing-card faces and preserve meaningful gameplay colors. Avoid gradients and decorative shadows; reserve warning/error colors for genuine warnings and conflicts.
+- Reduce redundant headings, descriptions, success messages and buttons. Use straightforward English and useful setting summaries only when they reduce the need to navigate. Keep help available on demand.
+- Prefer one coherent settings surface with thin dividers, comfortable touch targets (at least 44px), and minimal visual borders. Keep one clear primary action, text-style secondary actions, and scrolling only when needed.
+- Preserve a shared card-cell appearance, consistent, full-screen top-aligned customization pages, Back-only navigation, smooth transitions and reduced-motion support; reserve popups for smaller tasks. Do not use native platform pickers or confirmations.
+- Maintain draft-only release workflow: no publication without explicit instructions.
 
 ## v0.13.6 — flatter menus and consistent customization graphics
 - Simplified the home screen to Resume Game (when saved), New Game and Settings; hide unimplemented multiplayer. Move global preferences and troubleshooting into Settings, and retain Rules Lab in Customize and saved variants in Choose Preset.
