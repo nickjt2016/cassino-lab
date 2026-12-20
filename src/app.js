@@ -3619,7 +3619,8 @@
   function dealStock(step,model){
     const remaining=Math.max(0,model.left),total=E.makeDeck(draft).length;
     return visualDealButton(step,'deck','<svg viewBox="0 0 64 86" aria-hidden="true">'+
-      [9,6,3,0].map(d=>'<rect x="'+(1+d)+'" y="'+(1+d)+'" width="52" height="74" rx="5" fill="'+(d?'#fff9ed':'#f5c461')+'" stroke="#123b2b"/>').join('')+
+      [9,6,3].map(d=>'<rect x="'+(1+d)+'" y="'+(1+d)+'" width="52" height="74" rx="5" fill="#fff9ed" stroke="#123b2b"/>').join('')+
+      '</svg><svg class="deal-top" viewBox="0 0 64 86" aria-hidden="true"><rect x="1" y="1" width="52" height="74" rx="5" fill="#f5c461" stroke="#123b2b"/>'+
       '<g transform="translate(27 28) scale(1.65)">'+dealFish+'</g><text x="27" y="62" font-size="'+(total>99?11:14)+'" fill="currentColor" text-anchor="middle">'+remaining+'/'+total+'</text></svg>',
       'aria-label="View deck: '+remaining+' cards remaining of '+total+'"',false,'deal-pack');
   }
@@ -3648,13 +3649,13 @@
   // Measure the actual rendered slots, including rotated fans and split deals.
   function dealSnapshot(){
     const root=app.querySelector('.opening-deal-popup .visual-deal-editor');
-    const pack=root?.querySelector('.deal-pack svg > rect:last-of-type');
+    const pack=root?.querySelector('.deal-pack .deal-top > rect');
     const layer=root?.querySelector('.deal-flight-layer');
     if(!pack||!layer||!windowMotionEnabled()||!layer.animate)return null;
     const origin=layer.getBoundingClientRect();
     const read=node=>{
       const r=node.getBoundingClientRect();
-      return {node,x:r.left+r.width/2,y:r.top+r.height/2,width:node.hasAttribute('data-deal-slot')?36*Math.hypot(node.getScreenCTM().a,node.getScreenCTM().b):r.width,angle:Number(node.dataset.angle)||0};
+      return {node,art:node.cloneNode(true),x:r.left+r.width/2,y:r.top+r.height/2,width:node.hasAttribute('data-deal-slot')?36*Math.hypot(node.getScreenCTM().a,node.getScreenCTM().b):r.width,angle:Number(node.dataset.angle)||0};
     };
     return {layer,origin,pack:read(pack),slots:new Map(Array.from(root.querySelectorAll('[data-deal-slot]'),node=>[node.dataset.dealSlot,read(node)]))};
   }
@@ -3668,20 +3669,24 @@
         const ghost=app.ownerDocument.createElement('div');
         ghost.inert=true;ghost.setAttribute('aria-hidden','true');
         ghost.className='deal-flight';
-        ghost.innerHTML='<svg viewBox="0 0 48 68" aria-hidden="true"><rect x="1" y="1" width="46" height="66" rx="4" fill="#f5c461" stroke="#fff9ed"/><g transform="translate(24 34) scale(1.35)">'+dealFish+'</g></svg>';
+        // Keep a solid card underneath the gold artwork throughout the flight.
+        ghost.innerHTML='<svg viewBox="0 0 48 68" aria-hidden="true" text-anchor="middle" style="font:700 14px sans-serif"><g transform="translate(24 34) scale(1.27777778)"><g class="deal-gold"><rect x="-18" y="-25" width="36" height="50" rx="3" fill="#f5c461" stroke="#fff9ed"/><g transform="scale(1.1)">'+dealFish+'</g></g></g></svg>';
+        const gold=ghost.querySelector('.deal-gold');
+        card.art.removeAttribute('transform');
+        card.art.removeAttribute('data-deal-slot');
+        gold.before(card.art);
         after.layer.appendChild(ghost);
         const frame=(point,scale)=>({transform:'translate3d('+(point.x-after.origin.left-24)+'px,'+(point.y-after.origin.top-34)+'px,0) rotate('+point.angle+'deg) scale('+scale+')'});
         const frames=[frame(pack,pack.width/52),frame(card,card.width/46)];
         const timing={duration:245,delay:Math.min(index++,8)*30,easing:'cubic-bezier(.25,.65,.3,1)',fill:'backwards'};
-        // Blend into the actual slot during the final approach, including face-up cards.
         const blend=110;
         const flight=ghost.animate(adding?frames:frames.reverse(),timing);
-        if(adding){
-          const fade={duration:blend,delay:timing.delay+timing.duration-blend,fill:'backwards'};
-          ghost.animate([{opacity:1},{opacity:0}],fade);
-          card.node.animate([{opacity:0},{opacity:1}],fade);
-        }
-        const clean=()=>ghost.remove();
+        gold.animate([{opacity:1},{opacity:0}],{
+          duration:blend,delay:timing.delay+(adding?timing.duration-blend:0),
+          direction:adding?'normal':'reverse',fill:'both'
+        });
+        const hidden=adding?card.node.animate([{visibility:'hidden'},{visibility:'hidden'}],{...timing,fill:'both'}):null;
+        const clean=()=>{hidden?.cancel();ghost.remove();};
         flight.onfinish=flight.oncancel=clean;
       }
     }
