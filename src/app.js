@@ -3637,16 +3637,14 @@
   // Draw the bent index and fingertips behind the card, then the thumb in front.
   const gripStyle=' fill="#efce79" stroke="#14382c" stroke-width=".85" stroke-linejoin="round" stroke-linecap="round"';
   const dealFingers='<g class="deal-fingers" transform="translate(1.8 3) scale(.83)"'+gripStyle+'>'+
-    '<path d="M6 20Q5 24 4 26Q3 29 7 28L7 30Q7 32 10 32L17 32L20 17L16 12Z" fill="#dca754"/>'+
-    '<path d="M4 28Q7 27 8 25M7 30L10 28" fill="none"/></g>';
+    '<path d="M6 20Q5 24 4 26Q3 29 7 28L7 30Q7 32 10 32L17 32L20 17L16 12Z"/></g>';
   const dealGrip='<g class="deal-grip" transform="translate(1.8 3) scale(.83)"'+gripStyle+'>'+
-    '<path d="M18.2 13Q20 11 21.5 13.2L25 18.2Q26.8 20.5 26.5 24L26.3 29L27 33L15 35L14 32Q10 30 9.7 26L6 17.7Q4.5 13.1 8 12.3Q10.9 11.8 12.5 15L16 21.5Q18.5 22.3 19.3 24.5L20 21L18.2 18.5Z"/>'+
-    '<path d="M18.3 18.4L20 21L22 22M19.3 24.5L18 26.5M10 21L13.5 19.5" fill="none" stroke="#966128" stroke-width=".65"/>'+
-    '<path d="M7.7 17.6L6.7 15Q6.5 13.6 8.3 13.4Q10 13.1 10.8 14.8L11.3 16.6Q10.2 18 7.7 17.6Z" fill="#fff1bf" stroke="none"/></g>';
+    '<path d="M18.2 13Q20 11 21.5 13.2L25 18.2Q26.8 20.5 26.5 24L26.3 29L27 33L15 35L14 32Q10 30 9.7 26L6 17.7Q4.5 13.1 8 12.3Q10.9 11.8 12.5 15L16 21.5Q18.5 22.3 19.3 24.5L20 21L18.2 18.5Z"/></g>';
   const dealQuiet='<g class="deal-quiet" transform="translate(0 4)" stroke="white" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round">'+
-    '<path d="M-5.4 9.6A11 11 0 1 1 8.7 6.7"/>'+
+    '<path d="M-.5 11A11 11 0 1 1 10.2 4"/>'+
     '<g fill="white" stroke="none"><circle cx="-4" cy="-2.5" r="1.25"/><circle cx="4" cy="-2.5" r="1.25"/></g>'+
-    '<path d="M-3 3H-1.6M1.6 3H3M-1 14L-4 9Q-4.8 6.6-2.8 6.8L-1.5 8V1.5A1.5 1.5 0 0 1 1.5 1.5V6L5.5 7.2Q7.2 7.6 6.5 10L5.5 14Z"/></g>';
+    '<ellipse cy="2.6" rx="2.2" ry="2.6" stroke-width="1.35"/>'+
+    '<path fill="white" stroke="none" d="M4 15L1 10Q.3 8.3 2 7.5L1 4.1C.5 2.1 3 1.3 3.7 3.2L5.2 7.5Q6 6.1 7.5 6.6L10 7.6Q11.5 8.3 11 10L10 15Z"/></g>';
   function dealCardArt(slot,color,card){
     const suit=card&&(suitGlyph[card.jokerSuit||card.suit]||'');
     const rank=card?(card.suit==='X'?'★':rankLabel(card.rank)):'?';
