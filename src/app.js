@@ -3641,12 +3641,10 @@
   const dealGrip='<g class="deal-grip"'+gripStyle+'>'+
     '<path d="M13 30Q10.5 28.5 9.8 24.5L6.6 17Q5.3 13.3 8.5 12.8Q10.6 12.5 12 15.4L15 21.4Q18 23.3 18.6 26L18.5 29.5" stroke="none"/>'+
     '<path d="M13 30Q10.5 28.5 9.8 24.5L6.6 17Q5.3 13.3 8.5 12.8Q10.6 12.5 12 15.4L15 21.4Q18 23.3 18.6 26" fill="none"/></g>';
-  const dealQuiet=color=>'<g class="deal-quiet" color="'+color+'" transform="translate(0 4)" stroke="white" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round">'+
+  const dealQuiet='<g class="deal-quiet" transform="translate(0 4)" stroke="white" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round">'+
     '<path d="M-3.6 10.4A11 11 0 1 1 8.8 6.6"/>'+
     '<g fill="white" stroke="none"><circle cx="-4" cy="-2.5" r="1.25"/><circle cx="4" cy="-2.5" r="1.25"/>'+
-    '<circle cy="3.4" r="2" fill="none" stroke="white" stroke-width="1.15"/>'+
-    '<path stroke="currentColor" stroke-width=".55" d="M-2.7 15.5Q-2 12.5-2.2 9Q-2.3 7.8-1.3 7.4L-.93 1Q-1.2-1.5-.45-1.5Q.75-1.5 .93 1L1.24 6.35Q5 4.85 4.8 6.7L4.65 8.9Q5.2 9.1 5.35 9.9C7.65 9.2 7.1 11.65 4.8 11.65Q4.6 13 2 15.5Z"/>'+
-    '<path fill="none" stroke="currentColor" stroke-width=".58" d="M-1.35 7.4L1.3 6.3M-1 8.95Q2 7.2 4.6 6.95M-.6 10.5Q4 7.9 4.7 9M1.9 11.6Q3.8 10.3 4.8 11.7"/></g></g>';
+    '<path d="M-2.4 15Q-2 12-2.1 9Q-2.1 8-1.25 7.4L-1 .1Q-1-1.2 0-1.2T1 .1L1.25 6.4L3.5 5.7Q5 5.3 5 7L5.3 10Q5.4 11.5 2 15Z"/></g></g>';
   function dealCardArt(slot,color,card){
     const suit=card&&(suitGlyph[card.jokerSuit||card.suit]||'');
     const rank=card?(card.suit==='X'?'★':rankLabel(card.rank)):'?';
@@ -3655,7 +3653,7 @@
     const corner='<text x="-10" y="-11" font-size="'+(rank==='10'?11:14)+'">'+rank+'</text><text x="-10" y="1" font-size="13">'+(suit||'')+'</text>';
     const tag='<g class="deal-assignment" fill="white"><text x="-15" y="-12" text-anchor="start" font-size="13">'+rank+suit+'</text></g>';
     const marks=face?corner+(held?'':'<g transform="rotate(180)">'+corner+'</g>'):
-      card?tag+dealQuiet(color):'<g transform="scale(1.1)">'+dealFish+'</g>';
+      card?tag+dealQuiet:'<g transform="scale(1.1)">'+dealFish+'</g>';
     return '<g color="white" fill="'+ink+'">'+(held?dealFingers:'')+
       '<rect x="-18" y="-25" width="36" height="50" rx="3" fill="'+(face?'#fff9ed':color)+'" stroke="#14382c" stroke-width="2"/><rect x="-18" y="-25" width="36" height="50" rx="3" fill="none" stroke="white" stroke-width=".8"/>'+marks+(held?dealGrip:'')+'</g>';
   }
