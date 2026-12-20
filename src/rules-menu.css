@@ -1549,7 +1549,6 @@
   box-shadow: none;
   padding-inline: 0;
 }
-.overlay .dialog .visual-deal-toolbar { border-bottom: 1px solid var(--menu-line); }
 .overlay .dialog .visual-deal-map { padding-block: 4px; }
 
 /* Settings, sound tests and the current-rules overview use the same
@@ -1806,4 +1805,6 @@
 .opening-deal-popup .visual-deal-editor:has(.deal-flight-layer) { position:relative; isolation:isolate; }
 .deal-flight-layer { position:absolute; inset:0; z-index:10; pointer-events:none; }
 .deal-flight-layer .deal-flight { position:absolute; top:0; left:0; width:48px; }
-.opening-deal-popup .visual-deal-toolbar .deal-pack { position:relative; z-index:11; transform:translateZ(0); }
+.opening-deal-popup .dialog .visual-deal-toolbar .deal-pack { display:grid; grid-template-columns:100%; }
+.deal-pack > svg { grid-area:1 / 1; }
+.deal-pack > .deal-top { position:relative; z-index:11; transform:translateZ(0); }
