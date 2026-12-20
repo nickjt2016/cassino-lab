@@ -3333,6 +3333,158 @@ html,body,#app{background:#005d0b;color:#fff}
 .overlay .dialog .rules-content :is(.rules-accordion-head[aria-expanded="true"] b,.rules-advanced-intro b,.preset-choice > b) { color: var(--menu-gold-text); }
 .overlay .dialog .rules-content .rules-panel-issues { background: var(--menu-error-panel); border-color: var(--menu-error); color: var(--menu-error); }
 
+/* Compact, borderless Players page. Related controls share one row. */
+.rules-content .player-setup-group { background: transparent; border: 0; padding: 0; }
+.rules-content .player-setup-controls {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; align-items: start;
+}
+.rules-content .player-setup-controls > .rules-setting {
+  grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto; align-items: start;
+  min-width: 0; min-height: 0; gap: 5px; padding: 0; border: 0;
+}
+.rules-content .player-setup-controls .rules-setting.has-rule-conflict { padding: 6px; }
+.rules-content .player-setup-controls :is(.rules-select-control,.team-cycle-control) {
+  width: 100%; min-width: 0; min-height: 46px; box-sizing: border-box;
+}
+.rules-content .player-setup-controls .team-cycle-control { padding: 9px; gap: 4px; font-size: .875rem; }
+.rules-content .player-setup-controls .team-cycle-control > span { overflow-wrap: normal; }
+.rules-content .player-control-note {
+  display: block; margin: 7px 0 0; font-size: .75rem; line-height: 1.4; color: var(--menu-muted);
+}
+.rules-content .player-setup-group .setup-table-figure { padding: 4px 0; }
+.rules-content .player-setup-group .setup-table-svg { max-width: 280px; }
+.rules-content .player-difficulty { margin-top: 4px; padding-top: 3px; border-top-color: var(--menu-line); }
+
+/* Forest & Gold contrast: never inherit cream-era ink on dark surfaces.
+   Explicitly pair secondary text and headings with the dark menu panels. */
+.overlay .dialog .rules-content .difficulty-explanations b { color: var(--menu-white); }
+.overlay .dialog .rules-content .difficulty-explanations .current b { color: var(--menu-gold-text); }
+.overlay .dialog .rules-content .difficulty-explanations > div { border-color: var(--menu-line); }
+.overlay .dialog .rules-content :is(.build-bound > label,.variant-editor > label,.preset-search-control .preset-open,
+  .rules-accordion-head i,.rules-main-label,.sequence-step-toggle > span:last-child) { color: var(--menu-gold-text); }
+.overlay .dialog .rules-content :is(.saved-variant-source,.variant-message,.inactive-rule-note,.rules-replace-note,
+  .rules-advanced-intro small,.rules-status-line small,.setup-preview-note,.sequence-allocation-options small,
+  .preset-empty,.hand-size-bounds) { color: var(--menu-muted); }
+.overlay .dialog .rules-content :is(.preset-preview-note,.variant-message.variant-error,.rules-panel-issues .rule-warning) { color: var(--menu-warning); }
+.overlay .dialog .rules-content .variant-message.variant-error { color: var(--menu-error); }
+.overlay .dialog .rules-content :is(.build-bound.has-rule-conflict,.rule-conflict-message,.card-point-editor .rule-conflict-message) {
+  color: var(--menu-error);
+}
+.overlay .dialog .rules-content .build-bound.has-rule-conflict { background: var(--menu-error-panel); border-color: var(--menu-error); }
+.overlay .dialog .rules-content :is(.preset-search-control,.preset-filter-options,.variant-editor) {
+  background: var(--menu-field); color: var(--menu-white); border-color: var(--menu-gold-border);
+}
+.overlay .dialog .rules-content .variant-editor .variant-save-primary { background: var(--menu-gold); color: var(--menu-dark-ink); }
+.overlay .dialog .rules-content .team-cycle-control:disabled { color: var(--menu-muted); }
+.overlay .dialog .rules-content .sequence-allocation-options > label:has(input:checked) :is(b,small) { color: var(--menu-dark-ink); }
+.overlay .dialog .rules-content .rules-setting.has-rule-conflict :is(.rules-label,.rules-setting-label small) { color: var(--menu-error); }
+.overlay .dialog .rules-content .sequence-requirement-heading .rules-reset { color: var(--menu-error); }
+.overlay .dialog .deck-customizer-footer > p { color: var(--menu-white); }
+
+/* One continuous menu surface. Structural groups organize content; they
+   are not embedded windows. Keep real inputs, choices, cards, task dialog
+   frames and conflict states visibly distinct. */
+.overlay .dialog .rules-content :is(
+  .rules-group, .player-setup-group, .custom-value-editor, .card-point-editor,
+  .deck-checklist, .variant-editor, .preset-filter-options, .preset-results,
+  .inline-setting-info, .rule-option-help, .difficulty-explanations,
+  .rules-lab-result, .sequence-calculation, .sequence-step, .sequence-refill,
+  .sequence-requirement, .sequence-allocation, .sequence-card-source,
+  .sequence-requirements, .sequence-legacy-settings, .sequence-add,
+  .rules-accordion, .variation-card
+):not(.has-rule-conflict):not(.rule-error) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding-inline: 0;
+}
+.overlay .dialog .rules-content :is(.rules-subheading,.sequence-section-heading) {
+  color: var(--menu-gold-text);
+}
+.overlay .dialog .rules-content .rules-group { margin-bottom: 0; }
+.overlay .dialog .rules-content .rules-group > .rules-setting:last-child {
+  border-bottom: 0;
+}
+.overlay .dialog .rules-content :is(.custom-value-editor,.card-point-editor,.variant-editor):not(.has-rule-conflict) {
+  margin-block: 4px 8px;
+  padding-block: 6px 8px;
+}
+.overlay .dialog .rules-content :is(.inline-setting-info,.rule-option-help,.difficulty-explanations) {
+  padding-block: 4px;
+}
+.overlay .dialog .rules-content :is(.rule-option-help p + p,.difficulty-explanations > div) {
+  border-color: var(--menu-line);
+}
+/* Presets remain a bounded, scrollable list, without a second frame. */
+.overlay .dialog .rules-content .preset-results .preset-option {
+  border-radius: 0;
+  border-bottom-color: var(--menu-line);
+}
+.overlay .dialog .rules-content .preset-results .preset-option:last-child { border-bottom: 0; }
+
+/* Opening steps read as a linear list, not a stack of inset cards. */
+.overlay .dialog .rules-content :is(.sequence-step,.sequence-requirement,.rules-accordion):not(.has-rule-conflict) {
+  border-bottom: 1px solid var(--menu-line);
+}
+.overlay .dialog .rules-content :is(.sequence-allocation,.sequence-requirements,.sequence-card-source,.sequence-legacy-settings):not(.has-rule-conflict) {
+  border-top: 1px solid var(--menu-line);
+}
+.overlay .dialog .rules-content :is(.sequence-step-heading,.sequence-refill details[open] > summary,.rules-accordion-head[aria-expanded="true"]) {
+  background: transparent;
+  border-radius: 0;
+}
+.overlay .dialog .rules-content :is(.sequence-step-toggle,.sequence-refill summary,.sequence-step-body,.sequence-allocation-options,
+  .sequence-requirement,.sequence-card-source > summary,.sequence-requirements > summary,.sequence-allocation > summary,
+  .sequence-legacy-settings > summary,.rules-accordion-head,.rules-accordion-body) {
+  padding-inline: 0;
+}
+.overlay .dialog .rules-content .sequence-step-actions { margin-right: 0; }
+.overlay .dialog .rules-content .sequence-step { margin-bottom: 3px; }
+.overlay .dialog .rules-content .sequence-step-body { padding-block: 6px 10px; }
+.overlay .dialog .rules-content .sequence-allocation-options { border-top-color: var(--menu-line); }
+.overlay .dialog .rules-content .sequence-add > summary {
+  border: 1px solid var(--menu-gold-border);
+  border-radius: 8px;
+  background: var(--menu-field);
+  color: var(--menu-gold-text);
+}
+.overlay .dialog .rules-content .sequence-add > div { padding: 0; }
+.overlay .dialog .rules-content .sequence-add button:not(:last-child) { border-bottom: 1px solid var(--menu-line); }
+
+/* The Deal cards task itself retains its window and interactive counters,
+   but the arrangement diagram and allocation toolbar share its surface. */
+.overlay .dialog :is(.visual-deal-map,.visual-deal-toolbar) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding-inline: 0;
+}
+.overlay .dialog .visual-deal-toolbar { border-bottom: 1px solid var(--menu-line); }
+.overlay .dialog .visual-deal-map { padding-block: 4px; }
+
+/* Settings, sound tests and the current-rules overview use the same
+   borderless grouping. Buttons and the selected state stay recognizable. */
+.overlay .dialog :is(.cpu-playtest-options,.soundboard-category,.soundboard-status,.soundboard-summary,.rules-points) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding-inline: 0;
+  color: var(--menu-white);
+}
+.overlay .dialog .cpu-playtest-options { margin: 0; padding-block: 0; }
+.overlay .dialog .cpu-playtest-options h3 { color: var(--menu-gold-text); }
+.overlay .dialog .cpu-playtest-options p { color: var(--menu-muted); }
+.overlay .dialog .cpu-playtest-options .cpu-test-toggle[aria-pressed="true"] {
+  background: var(--menu-gold); color: var(--menu-dark-ink); border-color: var(--menu-gold-border);
+}
+.overlay .dialog .cpu-playtest-options .cpu-test-toggle[aria-pressed="true"] em { color: var(--menu-dark-ink); }
+.overlay .dialog .soundboard-category { padding-block: 4px 8px; border-bottom: 1px solid var(--menu-line); }
+.overlay .dialog .soundboard-status { color: var(--menu-muted); }
+.overlay .dialog .soundboard-summary { color: var(--menu-muted); border-top: 1px solid var(--menu-line); }
+
 </style></head><body><div id="app"></div>
 <script>/* Fishing Lab — dependency-free, deterministic rules engine.
    This file is shared by the browser and the Node.js test suite. */
@@ -10299,7 +10451,7 @@ html,body,#app{background:#005d0b;color:#fff}
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.7';
+  const APP_VERSION = '0.13.8';
   let availableUpdate = null;
   let updateReloading = false;
   let checkingForUpdate = false;
@@ -13326,8 +13478,8 @@ html,body,#app{background:#005d0b;color:#fff}
       (canCycle?'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-3V4M17 7a7 7 0 0 0-12 4M4 17h3v3M7 17a7 7 0 0 0 12-4"/></svg>':'')+'</button>';
   }
   function teamModeSetting(){
-    return '<div '+ruleRowAttributes('teamMode','rules-setting team-mode-setting')+'><label class="rules-setting-label" for="rule-teamMode"><span class="rules-label">'+ruleLabel('teamMode','Teams')+'</span></label>'+ruleInfo('teamMode','Teams')+
-      teamCycleControl()+ruleIssueNote('teamMode')+ruleExplanation('teamMode',playerTeamOptions(draft.playerCount))+'</div>';
+    return '<div '+ruleRowAttributes('teamMode','rules-setting team-mode-setting')+'><label class="rules-setting-label" for="rule-teamMode"><span class="rules-label">'+ruleLabel('teamMode','Teams')+'</span></label>'+
+      teamCycleControl()+ruleIssueNote('teamMode')+'</div>';
   }
   function playerTeamHelp(count){
     return playerTeamOptions(count).map(([mode,label])=>[label,
@@ -13343,10 +13495,16 @@ html,body,#app{background:#005d0b;color:#fff}
     return 'FISHING LAB · '+rules.playerCount+' PLAYERS · VS '+(rules.playerCount===2?'BOT':'BOTS');
   }
   function playerCountSetting(){
-    const n=draft.playerCount,counts=[2,3,4,5,6],disabled=!!draft.presetBlocker,presetCounts=draftPlayerCounts();
+    const n=draft.playerCount,counts=[2,3,4,5,6],disabled=!!draft.presetBlocker;
+    return '<div '+ruleRowAttributes('playerCount','rules-setting rules-select player-count-setting',disabled)+'><label class="rules-setting-label" for="rule-playerCount-trigger"><span class="rules-label">'+ruleLabel('playerCount','Players')+'</span></label>'+
+      ruleSelectControl('<select id="rule-playerCount" data-setting="playerCount" aria-label="Number of players" '+(disabled?'disabled':'')+ruleControlAttributes('playerCount')+'>'+counts.map(v=>'<option value="'+v+'" '+(v===n?'selected':'')+'>'+v+' players</option>').join('')+'</select>',String(n))+ruleIssueNote('playerCount')+'</div>';
+  }
+  function playerSetupNotes(){
+    if(draft.presetBlocker)return '';
+    const presetCounts=draftPlayerCounts();
     const resetOpening=Array.isArray(draft.openingSequence)&&draft.openingSequence.some(step=>step.kind==='deal'&&(step.visual!=null||step.to==='chosen'||step.source?.kind==='cards'));
-    return '<div '+ruleRowAttributes('playerCount','rules-setting rules-select player-count-setting',disabled)+'><label class="rules-setting-label" for="rule-playerCount"><span class="rules-label">'+ruleLabel('playerCount','Number of players')+'</span>'+(!disabled&&draftPreset!=='custom'&&presetCounts.length<counts.length?'<small>Preset: '+presetCounts.join(', ')+' · other counts use Custom rules</small>':'')+(!disabled&&resetOpening?'<small>Changing player count resets customized opening card allocations and assignments.</small>':'')+'</label>'+ruleInfo('playerCount','Number of players')+
-      ruleSelectControl('<select id="rule-playerCount" data-setting="playerCount" aria-label="Number of players" '+(disabled?'disabled':'')+ruleControlAttributes('playerCount')+'>'+counts.map(v=>'<option value="'+v+'" '+(v===n?'selected':'')+'>'+v+' players</option>').join('')+'</select>',n+' players')+ruleIssueNote('playerCount')+ruleExplanation('playerCount')+'</div>';
+    return (draftPreset!=='custom'&&presetCounts.length<5?'<small class="player-control-note">Preset: '+presetCounts.join(', ')+' players; other counts use Custom.</small>':'')+
+      (resetOpening?'<small class="player-control-note">Changing player count resets customized opening card allocations and assignments.</small>':'');
   }
   // A polar rectangle is a fixed radial band and fixed angular interval.
   // All seats keep exactly the same shape at every player count; only
@@ -13378,8 +13536,8 @@ html,body,#app{background:#005d0b;color:#fff}
       groups+'</svg></div>';
   }
   function playerSetupContent(){
-    return '<div class="rules-group player-setup-group">'+playerCountSetting()+
-      teamModeSetting()+
+    return '<div class="player-setup-group"><div class="player-setup-controls">'+playerCountSetting()+
+      teamModeSetting()+'</div>'+playerSetupNotes()+
       '<div id="player-seating-preview">'+seatingDiagram()+'</div></div><div class="player-difficulty">'+renderDifficulty()+'</div>';
   }
   function handMaximum(){
@@ -13643,7 +13801,7 @@ html,body,#app{background:#005d0b;color:#fff}
       if(option.type==='number')return ruleNumber(option.key,option.label,option.min??0,option.max??1000,false,option.hint||'');
       return ruleSelect(option.key,option.label,option.options||[],false,option.hint||'');
     }).join('');
-    return '<section class="rules-page-section" id="rules-area-'+key+'" '+(typeof newGameStage!=='undefined'&&newGameStage==='category'?'role="region" aria-label="'+escapeHtml(title)+'"':'role="tabpanel" aria-labelledby="rules-tab-'+key+'" tabindex="0"')+(activeRulesTab()===key?'':' hidden')+'><div class="rules-page-heading"><h3>'+title+'</h3><small>'+escapeHtml(summary)+'</small></div>'+notes+'<div class="rules-page-body">'+content+(mechanics?ruleGroup('Variant mechanics',mechanics):'')+'</div></section>';
+    return '<section class="rules-page-section" id="rules-area-'+key+'" '+(typeof newGameStage!=='undefined'&&newGameStage==='category'?'role="region" aria-label="'+escapeHtml(title)+'"':'role="tabpanel" aria-labelledby="rules-tab-'+key+'" tabindex="0"')+(activeRulesTab()===key?'':' hidden')+'>'+(key==='players'&&typeof newGameStage!=='undefined'&&newGameStage==='category'?'':'<div class="rules-page-heading"><h3>'+title+'</h3><small>'+escapeHtml(summary)+'</small></div>')+notes+'<div class="rules-page-body">'+content+(mechanics?ruleGroup('Variant mechanics',mechanics):'')+'</div></section>';
   }
   function renderLab(){
     let results='';
@@ -14874,6 +15032,8 @@ html,body,#app{background:#005d0b;color:#fff}
       if(![2,3,4,5,6].includes(value)||draft.playerCount===value)return;
       const entry=builtinPresetEntry(draftPreset,draft.playerCount);
       draft.playerCount=value;
+      // A changed player count starts with individual competition (1 vs. 1 or FFA).
+      draft.teamMode='freeForAll';
       resetOpeningAssignmentsForPlayerCount();
       rulesIssuesOpen=false;labResult=null;
       if(entry?.players.includes(value)){draft=E.normalizeRules(draft);render('overlay');return;}
@@ -15132,7 +15292,7 @@ html,body,#app{background:#005d0b;color:#fff}
       // The change event commits the configuration and revalidates dealing.
       const n=Number(target.value);
       if(![2,3,4,5,6].includes(n)||draft.presetBlocker)return;
-      const allowed=E.teamModesFor(n),mode=allowed.includes(draft.teamMode)?draft.teamMode:'freeForAll';
+      const mode=n===draft.playerCount?draft.teamMode:'freeForAll';
       const preview={...draft,playerCount:n,teamMode:mode};
       const output=app.querySelector('#player-count-output');if(output)output.textContent=String(n);
       for(const tick of app.querySelectorAll('[data-player-tick]'))tick.classList.toggle('active',Number(tick.dataset.playerTick)===n);

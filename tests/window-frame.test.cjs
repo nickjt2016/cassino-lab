@@ -92,3 +92,28 @@ test('Forest and Gold is shared across menus and choice sheets; card art and err
  assert.match(css,/\.overlay \.dialog \.menu-row\.danger-row \{ background: var\(--menu-error-panel\)/);
  assert.match(css,/\.card-cell-grid \.card-cell \{[\s\S]*?background:#fffdf7;color:#272a23/);
 });
+
+test('Forest and Gold text pairs meet 4.5:1 contrast, including expanded difficulty headings',()=>{
+ const token=name=>[...css.matchAll(new RegExp('--menu-'+name+': *(#[0-9a-f]{6});','gi'))].at(-1)[1];
+ const luminance=hex=>hex.slice(1).match(/../g).map(n=>parseInt(n,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);
+ for(const [fg,bg] of [...['forest','field','raised'].flatMap(bg=>['white','muted','gold-text'].map(fg=>[fg,bg])),['dark-ink','gold'],['muted','disabled'],['error','error-panel']]){
+  const vals=[luminance(token(fg)),luminance(token(bg))].sort((a,b)=>b-a);
+  assert.ok((vals[0]+.05)/(vals[1]+.05)>=4.5,fg+' on '+bg);
+ }
+ assert.match(css,/\.overlay \.dialog \.rules-content \.difficulty-explanations b \{ color: var\(--menu-white\); \}/);
+ assert.match(css,/\.overlay \.dialog \.rules-content \.difficulty-explanations \.current b \{ color: var\(--menu-gold-text\); \}/);
+ assert.match(css,/\.player-setup-controls \{\s*display: grid; grid-template-columns: repeat\(2,minmax\(0,1fr\)\)/);
+});
+
+test('Structural menu sections share one borderless surface and preserve actual controls and conflicts',()=>{
+ const flat=css.slice(css.indexOf('/* One continuous menu surface.'));
+ const rule=flat.slice(0,flat.indexOf('padding-inline: 0;')+'padding-inline: 0;'.length);
+ for(const selector of ['rules-group','player-setup-group','custom-value-editor','card-point-editor','preset-filter-options','preset-results','difficulty-explanations','rule-option-help','sequence-step','sequence-refill','sequence-requirement','sequence-allocation','sequence-legacy-settings']){
+  assert.ok(rule.includes('.'+selector),selector);
+ }
+ assert.match(rule,/:not\(\.has-rule-conflict\):not\(\.rule-error\)\s*\{\s*background: transparent;\s*border: 0;\s*border-radius: 0;\s*box-shadow: none;/);
+ for(const selector of ['.card-cell','.rules-select-control','.team-cycle-control','.visual-deal-btn','.action-btn'])assert.ok(!rule.includes(selector),selector);
+ assert.match(flat,/\.visual-deal-map,\.visual-deal-toolbar\) \{\s*background: transparent;\s*border: 0;/);
+ assert.match(flat,/\.cpu-playtest-options,\.soundboard-category,\.soundboard-status,\.soundboard-summary,\.rules-points\) \{\s*background: transparent;\s*border: 0;/);
+ assert.match(flat,/\.sequence-add > summary \{\s*border: 1px solid var\(--menu-gold-border\)/);
+});

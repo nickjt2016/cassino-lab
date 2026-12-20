@@ -173,3 +173,15 @@ test('An actual nonblocking warning remains visible without preventing Start Gam
  assert.doesNotMatch(h.html(),/data-action="apply-settings"[^>]*disabled/);
  h.issues();assert.match(h.html(),/data-action="rules-jump" data-value="capture" data-key="forcedCapture"/);
 });
+
+test('Players category is borderless, uses paired controls, and does not repeat its title or summary',()=>{
+ const h=harness();h.open('newgame','choice');h.navigate('customize');h.navigate('category','players');const html=h.html();
+ assert.match(html,/class="player-setup-group"><div class="player-setup-controls">/);
+ assert.doesNotMatch(html,/class="rules-group player-setup-group"|<h3>Player Setup<\/h3>|data-action="info-setting" data-key="(?:playerCount|teamMode)"/);
+ assert.match(html,/id="rule-playerCount-trigger"/);
+ assert.match(html,/id="rule-teamMode"/);
+ assert.match(html,/data-action="difficulty-info"/);
+ h.set('playerCount',6);h.set('teamMode','pairs');h.set('playerCount',5);
+ assert.match(h.html(),/id="rule-teamMode"[^>]*disabled[^>]*><span>FFA<\/span>/);
+ assert.equal(h.rules().teamMode,'freeForAll');
+});
