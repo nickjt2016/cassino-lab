@@ -14362,12 +14362,14 @@ html,body,#app{background:#005d0b;color:#fff}
     const origin=layer.getBoundingClientRect();
     const read=node=>{
       const r=node.getBoundingClientRect();
-      return {node,art:node.cloneNode(true),x:r.left+r.width/2,y:r.top+r.height/2,width:node.hasAttribute('data-deal-slot')?36*Math.hypot(node.getScreenCTM().a,node.getScreenCTM().b):r.width,angle:Number(node.dataset.angle)||0};
+      return {node,art:node.cloneNode(true),matrix:node.getScreenCTM(),
+        group:node.closest('[data-deal-group]')?.dataset.dealGroup,x:r.left+r.width/2,y:r.top+r.height/2,width:node.hasAttribute('data-deal-slot')?36*Math.hypot(node.getScreenCTM().a,node.getScreenCTM().b):r.width,angle:Number(node.dataset.angle)||0};
     };
     return {layer,origin,pack:read(pack),slots:new Map(Array.from(root.querySelectorAll('[data-deal-slot]'),node=>[node.dataset.dealSlot,read(node)]))};
   }
   function animateDealChange(before,after){
     if(!before||!after)return;
+    const delays=new Map();
     let index=0;
     function send(from,to,adding){
       for(const [key,card] of from.slots){
@@ -14389,6 +14391,7 @@ html,body,#app{background:#005d0b;color:#fff}
         const frames=[frame(target,pack.width/52),frame(card,card.width/46)];
         const timing={duration:adding?245:230,delay:Math.min(index++,8)*(adding?30:22),
           easing:adding?'cubic-bezier(.25,.65,.3,1)':'cubic-bezier(.34,.08,.62,.82)',fill:'backwards'};
+        if(!delays.has(card.group))delays.set(card.group,timing.delay);
         const blend=110;
         const flight=ghost.animate(adding?frames:frames.reverse(),timing);
         gold.animate([{opacity:1},{opacity:0}],{
@@ -14401,8 +14404,28 @@ html,body,#app{background:#005d0b;color:#fff}
       }
     }
     send(after,before,true);send(before,after,false);
+    // Express the previous screen pose in the new fan's coordinates. The SVG
+    // scale and center can both change as the hand grows or shrinks.
+    const moves=[];
+    for(const [key,card] of after.slots){
+      const old=before.slots.get(key);
+      if(!old?.matrix||!card.matrix)continue;
+      const parent=card.node.parentNode.getScreenCTM();
+      if(!parent||!parent.a&&!parent.b)continue;
+      const inverse=parent.inverse();
+      const start=inverse.multiply(old.matrix),end=inverse.multiply(card.matrix);
+      if(['a','b','c','d','e','f'].every(k=>Math.abs(start[k]-end[k])<0.0001))continue;
+      moves.push({card,start,end});
+    }
+    for(const {card,start,end} of moves){
+      card.node.dealMotion=card.node.animate(
+        [start,end].map(matrix=>({transform:'matrix('+[matrix.a,matrix.b,matrix.c,matrix.d,matrix.e,matrix.f].join(',')+')'})),
+        {duration:205,delay:delays.get(card.group)||0,fill:'backwards',easing:'cubic-bezier(.3,.08,.3,1)'});
+    }
   }
   function commitVisualCount(before){
+    // Snapshot first so a second tap continues from the visible position.
+    if(before)for(const card of before.slots.values())card.node.dealMotion?.cancel();
     commitDraftEdit();
     if(before)animateDealChange(before,dealSnapshot());
   }
