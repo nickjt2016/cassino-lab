@@ -14,7 +14,7 @@
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.6';
+  const APP_VERSION = '0.13.7';
   let availableUpdate = null;
   let updateReloading = false;
   let checkingForUpdate = false;
@@ -2084,9 +2084,37 @@
   function windowMotionEnabled(){
     return !!app.ownerDocument&&!app.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   }
+  // Measure the displayed frame before a content update. If a previous size
+  // animation is still running, continue from its visible dimensions rather
+  // than jumping back to either endpoint. No transforms: text stays sharp.
+  const windowSizeAnimations=new WeakMap();
+  function readWindowSize(panel){
+    if(!panel||!windowMotionEnabled()||!panel.getBoundingClientRect)return null;
+    const {width,height}=panel.getBoundingClientRect();
+    const running=windowSizeAnimations.get(panel);
+    if(running){windowSizeAnimations.delete(panel);running.cancel();}
+    return width>0&&height>0?{width,height}:null;
+  }
+  function animateWindowResize(panel,previous){
+    if(!panel?.animate||!previous||!windowMotionEnabled())return;
+    const {width,height}=panel.getBoundingClientRect();
+    if(Math.abs(width-previous.width)<.5&&Math.abs(height-previous.height)<.5)return;
+    const frame=size=>({width:size.width+'px',height:size.height+'px',maxWidth:size.width+'px',maxHeight:size.height+'px'});
+    const animation=panel.animate([frame(previous),frame({width,height})],{duration:200,easing:'ease-in-out'});
+    windowSizeAnimations.set(panel,animation);
+    const clear=()=>{if(windowSizeAnimations.get(panel)===animation)windowSizeAnimations.delete(panel);};
+    animation.onfinish=clear;animation.oncancel=clear;
+  }
   function windowSnapshot(node){
     if(!node||!windowMotionEnabled())return null;
     const copy=node.cloneNode(true);
+    // Freeze a fading frame at its actual size even mid-resize. Its clone
+    // otherwise reflows immediately to the new natural size.
+    const panel=node.querySelector(':scope > .dialog'),copyPanel=copy.querySelector(':scope > .dialog');
+    if(panel&&copyPanel){
+      const {width,height}=panel.getBoundingClientRect();
+      Object.assign(copyPanel.style,{width:width+'px',height:height+'px',maxWidth:width+'px',maxHeight:height+'px'});
+    }
     const originals=[node,...node.querySelectorAll('*')],clones=[copy,...copy.querySelectorAll('*')];
     const scroll=originals.map((el,i)=>({el:clones[i],top:el.scrollTop,left:el.scrollLeft})).filter(p=>p.top||p.left);
     copy.classList.remove('window-enter');copy.classList.add('window-fade-ghost');
@@ -2134,8 +2162,9 @@
       popup=root.querySelector(':scope > .opening-deal-popup');popup.dataset.popupView=key;fadeWindowIn(popup);
     }else{
       const change=popup.dataset.popupView!==key,snapshot=change?windowSnapshot(popup):null;
-      const panel=popup.querySelector('.dialog');
+      const panel=popup.querySelector('.dialog'),previous=readWindowSize(panel);
       syncDialogContent(panel,markup);popup.dataset.popupView=key;
+      animateWindowResize(panel,previous);
       if(change){fadeWindowOut(snapshot);fadeWindowIn(panel);}
     }
     if(parent){parent.inert=true;parent.setAttribute('data-deal-popup-parent','');parent.setAttribute('aria-hidden','true');parent.setAttribute('aria-modal','false');}
@@ -2147,12 +2176,15 @@
     if(!app.ownerDocument)return renderApp(mode);
     const old=app.querySelector('.overlay'),oldKey=old?.dataset.windowKey||'',key=mainWindowKey();
     const changed=!!old&&oldKey!==key,snapshot=changed?windowSnapshot(old):null;
+    const previous=readWindowSize(old?.querySelector(':scope > .dialog'));
     renderApp(mode);
     const next=app.querySelector('.overlay');
     if(next){
       next.dataset.windowKey=key;
+      const panel=next.querySelector(':scope > .dialog');
+      animateWindowResize(panel,previous);
       if(!old)fadeWindowIn(next);
-      else if(changed)fadeWindowIn(next.querySelector(':scope > .dialog'));
+      else if(changed)fadeWindowIn(panel);
     }
     fadeWindowOut(snapshot);
     syncOpeningDealPopup();
@@ -3894,7 +3926,7 @@
       content=stage==='customize'?content+reset:reset+content;
     }
     return '<div class="dialog-head rules-header"><div>'+back+'<h2 id="setup-dialog-title" tabindex="-1">'+escapeHtml(title)+'</h2></div><button type="button" data-action="close" class="icon-close" aria-label="Close game setup">×</button></div>'+
-      '<div class="dialog-content variations-content unified-setup rules-content new-game-content">'+content+'</div>'+(choice?'':rulesFooter(stage==='customize'));
+      '<div class="dialog-content variations-content unified-setup rules-content new-game-content" data-setup-frame="'+(choice?'compact':'fixed')+'">'+content+'</div>'+(choice?'':rulesFooter(stage==='customize'));
   }
   function renderSettings(){
     if(!draft)draft=E.normalizeRules(game.rules);

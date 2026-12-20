@@ -1,0 +1,65 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const app=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
+const css=fs.readFileSync(path.join(__dirname,'../src/rules-menu.css'),'utf8');
+
+function geometryHarness(){
+ let reduced=false,rect={width:340,height:240};
+ const calls=[];
+ const panel={
+  getBoundingClientRect:()=>({...rect}),
+  animate(frames,options){
+   const motion={frames,options,cancelled:false,cancel(){this.cancelled=true;this.oncancel?.();}};
+   calls.push(motion);return motion;
+  }
+ };
+ const source=app.slice(app.indexOf('  function windowMotionEnabled()'),app.indexOf('  function windowSnapshot('));
+ const api=new Function('app',source+'return {read:readWindowSize,animate:animateWindowResize};')({
+  ownerDocument:{defaultView:{matchMedia:()=>({matches:reduced})}}
+ });
+ return {panel,calls,...api,set:(width,height)=>{rect={width,height};},reduce:()=>{reduced=true;}};
+}
+
+test('Fixed customization and full-size editors use precisely the same viewport-bounded frame',()=>{
+ const rule=css.match(/\.overlay \.dialog:has\(> \.new-game-content\[data-setup-frame="fixed"\]\),[\s\S]*?\n\}/)?.[0];
+ assert.ok(rule);
+ assert.match(rule,/\.dialog:has\(> \.deck-customizer-content\)/);
+ assert.match(rule,/\.dialog:has\(> \.opening-deal-popup-content\)/);
+ assert.match(rule,/--setup-frame-height: min\(94dvh, calc\(100dvh/);
+ assert.match(rule,/height: var\(--setup-frame-height\);/);
+ assert.match(rule,/max-height: var\(--setup-frame-height\);/);
+ assert.match(css,/\.dialog:has\(> \.new-game-content\[data-setup-frame="fixed"\]\) > \.dialog-content,[\s\S]*?flex: 1 1 auto; min-height: 0; overflow-y: auto;/);
+});
+
+test('A content-driven size change animates both frame dimensions without scaling text',()=>{
+ const h=geometryHarness(),before=h.read(h.panel);
+ h.set(390,790);h.animate(h.panel,before);
+ assert.equal(h.calls.length,1);
+ const {frames,options}=h.calls[0];
+ assert.deepEqual(frames,[{width:'340px',height:'240px',maxWidth:'340px',maxHeight:'240px'},{width:'390px',height:'790px',maxWidth:'390px',maxHeight:'790px'}]);
+ assert.equal(options.duration,200);assert.equal(options.easing,'ease-in-out');
+ h.calls[0].onfinish();
+ h.animate(h.panel,h.read(h.panel));assert.equal(h.calls.length,1);
+});
+
+test('Rapid changes resume from the actual displayed size and cancel the previous animation',()=>{
+ const h=geometryHarness(),before=h.read(h.panel);
+ h.set(390,790);h.animate(h.panel,before);
+ h.set(360,460);const visible=h.read(h.panel);
+ assert.deepEqual(visible,{width:360,height:460});assert.ok(h.calls[0].cancelled);
+ h.set(390,600);h.animate(h.panel,visible);
+ assert.equal(h.calls[1].frames[0].height,'460px');
+ assert.equal(h.calls[1].frames[1].height,'600px');
+});
+
+test('Stable preset frames do not replay a size animation, and reduced motion is respected',()=>{
+ const h=geometryHarness();
+ h.set(390,790);const fixed=h.read(h.panel);
+ h.animate(h.panel,fixed);assert.equal(h.calls.length,0);
+ h.reduce();assert.equal(h.read(h.panel),null);
+ h.set(390,440);h.animate(h.panel,fixed);assert.equal(h.calls.length,0);
+});
+
+test('Both main and nested dialogs capture and animate geometry around rendering',()=>{
+ assert.match(app,/const previous=readWindowSize\(old\?\.querySelector\(':scope > \.dialog'\)\);\s*renderApp\(mode\);[\s\S]*?animateWindowResize\(panel,previous\)/);
+ assert.match(app,/const panel=popup\.querySelector\('\.dialog'\),previous=readWindowSize\(panel\);\s*syncDialogContent\(panel,markup\);[\s\S]*?animateWindowResize\(panel,previous\)/);
+});

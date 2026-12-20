@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fishing Lab — window frame checks</title>
+<style>
+body{margin:16px;background:#12442d;color:#f9f5e9;font:14px/1.5 system-ui,sans-serif}
+iframe{max-width:100%;border:1px solid #cbbf9f;background:#12442d}pre{white-space:pre-wrap}select,button{font:inherit;padding:8px}
+</style></head>
+<body>
+<h1>Customization window checks</h1>
+<label>Viewport <select id="viewport"><option>390x844</option><option>320x568</option><option>360x640</option><option>844x390</option><option>1280x800</option></select></label>
+<button id="run">Run checks</button>
+<pre id="results" role="status">Loading…</pre>
+<iframe id="game" title="Isolated game under test" sandbox="allow-scripts" width="390" height="844"></iframe>
+<script>
+const frame=document.getElementById('game'),result=document.getElementById('results');
+let timer;
+async function run(){
+ clearTimeout(timer);result.textContent='Running…';
+ const [w,h]=document.getElementById('viewport').value.split('x');frame.width=w;frame.height=h;
+ try{
+  const response=await fetch('../index.html',{cache:'no-store'});
+  if(!response.ok)throw Error('Build index.html first');
+  let html=await response.text(),marker='  render(); // The main menu';
+  if(!html.includes(marker))throw Error('App bootstrap marker missing');
+  // No real game state is read or written by this sandbox.
+  html=html.replace("  const E = globalThis.CassinoEngine;","  const auditStorage=new Map(); const localStorage={getItem:k=>auditStorage.get(k)||null,setItem:(k,v)=>auditStorage.set(k,String(v)),removeItem:k=>auditStorage.delete(k)}; const E = globalThis.CassinoEngine;");
+  html=html.replace(marker, `
+   setTimeout(async()=>{
+    const results=[],settle=()=>new Promise(r=>setTimeout(r,260));
+    const click=selector=>{const node=app.querySelector(selector);if(!node)throw Error('Missing '+selector);node.click();};
+    const bounds=(selector='.overlay > .dialog')=>{const r=app.querySelector(selector).getBoundingClientRect();return [r.top,r.bottom,r.height,r.width];};
+    const check=(name,got,expected)=>{if(got.some((n,i)=>Math.abs(n-expected[i])>1))throw Error(name+': '+got+' vs '+expected);results.push(name);};
+    try{
+     click('[data-action="setup-new-game"]');await settle();
+     const compact=bounds();click('[data-action="new-game-customize"]');
+     const hubPanel=app.querySelector('.overlay > .dialog');
+     if(windowMotionEnabled() && hubPanel.animate && !windowSizeAnimations.has(hubPanel))throw Error('Expected a smooth resize from the compact entry screen');
+     await settle();const hub=bounds();
+     if(!(hub[2]>compact[2]))throw Error('Customize did not expand beyond the entry screen');
+     click('[data-action="new-game-category"][data-value="preset"]');await settle();check('Preset closed',bounds(),hub);
+     click('[data-action="toggle-preset-picker"]');check('Preset open immediately',bounds(),hub);await settle();check('Preset open settled',bounds(),hub);
+     const input=app.querySelector('#preset-search');input.value='scopa';input.dispatchEvent(new Event('input',{bubbles:true}));await settle();check('Preset search',bounds(),hub);
+     click('[data-action="toggle-preset-filter"]');await settle();check('Player filters',bounds(),hub);
+     click('[data-action="toggle-preset-picker"]');await settle();check('Preset list closed',bounds(),hub);
+     click('[data-action="new-game-back"]');await settle();check('Back to customize',bounds(),hub);
+     for(const key of ['players','deck','deal','turn','values','capture','build','score']){
+      click('[data-action="new-game-category"][data-value="'+key+'"]');await settle();check(key,bounds(),hub);
+      if(key==='deck'){click('[data-action="customize-deck"]');await settle();check('Deck editor',bounds(),hub);click('[data-action="deck-editor-back"]');await settle();}
+      if(key==='deal'){click('[data-action="opening-visual-open"]');await settle();check('Deal cards editor',bounds('.opening-deal-popup .dialog'),hub);click('[data-action="opening-visual-close"]');await settle();}
+      click('[data-action="new-game-back"]');await settle();
+     }
+     parent.postMessage({kind:'frame-checks',passed:results},'*');
+    }catch(error){parent.postMessage({kind:'frame-checks',passed:results,error:String(error.stack||error)},'*');}
+   },0);
+  `+marker);
+  frame.srcdoc=html;
+  timer=setTimeout(()=>result.textContent='No results received — check the browser console.',20000);
+ }catch(error){result.textContent=String(error);}
+}
+addEventListener('message',event=>{
+ if(event.source!==frame.contentWindow||event.data?.kind!=='frame-checks')return;
+ clearTimeout(timer);result.textContent=(event.data.error?'FAIL: '+event.data.error:'PASS: '+event.data.passed.length+' checks')+'\n'+event.data.passed.join('\n');
+});
+document.getElementById('run').onclick=run;
+run();
+</script></body></html>

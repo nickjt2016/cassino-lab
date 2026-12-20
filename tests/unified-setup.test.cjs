@@ -4,7 +4,7 @@ const E=require('../src/engine.js'),app=fs.readFileSync(path.join(__dirname,'../
 function harness(saved=null,current=E.rulesFor(),ui=null){
   const markup=app.slice(app.indexOf('  const SETTING_INFO = {'),app.indexOf('  function renderMenu()'));
   const state=app.slice(app.indexOf('  function openSettings('),app.indexOf("  app.addEventListener('change'"));
-  return new Function('E','customRules','current','ui',"let game={rules:current},hasSavedMatch=true,draft=null,draftPreset='classic',customDraft=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app=ui||{querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;function startNewMatch(rules){game={rules:E.normalizeRules(rules)};modal='';draft=null;}"+markup+state+"return {open:openSettings,navigate:navigateNewGame,back:backNewGame,previous:startPreviousRules,played:()=>game.rules,choose:selectVariation,set:updateDraftSetting,html:renderSettings,info:()=>{difficultyInfoOpen=true;},difficulty:v=>{draft.difficulty=v;},issues:()=>{rulesIssuesOpen=true;},rules:()=>({...draft}),preset:()=>draftPreset,effective:effectiveDraftRules,reset:resetDefaults,jump:jumpToRule,stage:()=>newGameStage,section:()=>rulesSection};")(E,saved,current,ui);
+  return new Function('E','customRules','current','ui',"let game={rules:current},hasSavedMatch=true,draft=null,draftPreset='classic',customDraft=null;let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';const app=ui||{querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;function startNewMatch(rules){game={rules:E.normalizeRules(rules)};modal='';draft=null;}"+markup+state+"return {open:openSettings,navigate:navigateNewGame,back:backNewGame,previous:startPreviousRules,played:()=>game.rules,choose:selectVariation,set:updateDraftSetting,html:renderSettings,info:()=>{difficultyInfoOpen=true;},difficulty:v=>{draft.difficulty=v;},issues:()=>{rulesIssuesOpen=true;},rules:()=>({...draft}),preset:()=>draftPreset,effective:effectiveDraftRules,reset:resetDefaults,jump:jumpToRule,stage:()=>newGameStage,section:()=>rulesSection,picker:(open,filter=false)=>{presetPickerOpen=open;presetFilterOpen=filter;}};")(E,saved,current,ui);
 }
 const make=()=>{const h=harness();h.open('newgame');return h;};
 const blocked=h=>/data-action="apply-settings"[^>]*disabled/.test(h.html());
@@ -113,4 +113,20 @@ test('The simplified main menu still provides access to the Rules Lab and saved 
  assert.doesNotMatch(h.html(),/data-action="(?:reset-defaults|apply-settings)"/);
  h.back();assert.match(h.html(),/data-action="new-game-lab"/);
  h.navigate('preset');assert.match(h.html(),/data-action="save-variant-as"/);
+});
+
+
+test('Every customization page uses a fixed frame, including open and closed preset results',()=>{
+ const h=harness();h.open('newgame','choice');
+ assert.match(h.html(),/data-setup-frame="compact"/);
+ h.navigate('customize');assert.match(h.html(),/data-setup-frame="fixed"/);
+ h.navigate('preset');
+ assert.match(h.html(),/data-setup-frame="fixed"/);
+ assert.doesNotMatch(h.html(),/id="preset-results"/);
+ h.picker(true);assert.match(h.html(),/data-setup-frame="fixed"/);assert.match(h.html(),/id="preset-results"/);
+ h.picker(true,true);assert.match(h.html(),/data-setup-frame="fixed"/);assert.match(h.html(),/id="preset-count-filters"/);
+ h.picker(false);assert.match(h.html(),/data-setup-frame="fixed"/);assert.doesNotMatch(h.html(),/id="preset-results"/);
+ for(const category of ['players','deck','deal','turn','values','capture','build','score','lab']){
+  h.back();h.navigate('category',category);assert.match(h.html(),/data-setup-frame="fixed"/,category);
+ }
 });
