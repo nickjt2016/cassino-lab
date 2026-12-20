@@ -10,13 +10,14 @@ function harness(storage){
     let game={rules:E.rulesFor()},draft=null,draftPreset='classic',customDraft=null,customRules=null;
     let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';
     const app={querySelector:()=>null,querySelectorAll:()=>[]},render=()=>{},escapeHtml=String;
+    const windowMotionEnabled=()=>!app.reduced;
     const isRed=c=>['H','D'].includes(c.suit),prettySuit=c=>c.suit;
     const localStorage={getItem:k=>entries.get(k)||null,setItem:(k,v)=>entries.set(k,v)};
     ${section('  function jokerEmblem()', '  function renderCard(')}
     ${section('  const SETTING_INFO = {','  function renderMenu()')}
     ${section('  function openSettings(',"  app.addEventListener('change'")}
     openSettings('newgame');
-    return {set:updateDraftSetting,html:renderSettings,popup:renderOpeningDealPopup,steps:openingSteps,rules:()=>draft,act:(action,data)=>openingEditorAction('opening-visual-'+action,{dataset:data}),select:selectVariation,refill:(key,value)=>updateReplenishmentControl({dataset:{field:key},type:'select-one',value}),save:saveNamedVariant,preview:openingPreview};
+    return {app,set:updateDraftSetting,html:renderSettings,popup:renderOpeningDealPopup,steps:openingSteps,rules:()=>draft,act:(action,data)=>openingEditorAction('opening-visual-'+action,{dataset:data}),select:selectVariation,refill:(key,value)=>updateReplenishmentControl({dataset:{field:key},type:'select-one',value}),save:saveNamedVariant,preview:openingPreview};
   `)(E,entries);
 }
 test('Visual seat and table counters, flipping, and assignment drive the actual deal',()=>{
@@ -91,16 +92,16 @@ test('Duplicate physical assignments and un-revealed loose table cards are rejec
   assert.equal(E.makeState(reveal,1).table.length,3);
 });
 
-test('Roomy cream deal map has distinct seat, table, and stock cells for every player count',()=>{
+test('Deal map has distinct seat and table cells with a separate stock button for every player count',()=>{
   for(let n=2;n<=6;n++){
     const h=harness();h.set('playerCount',n);
     const id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
     act('open');let html=h.popup();
     assert.match(html,new RegExp('data-player-count="'+n+'"'));
-    assert.equal((html.match(/class="polar-seat"/g)||[]).length,n);
+    assert.equal((html.match(/data-seat-color=/g)||[]).length,n+1);
     const positions=[...html.matchAll(/style="grid-column:(\d);grid-row:(\d) \/ span (\d)" data-deal-group="([^"]+)"/g)];
     assert.equal(positions.length,n+1);
-    const occupied=new Set(['2:3']); // Deck
+    const occupied=new Set();
     for(const [,column,row,span] of positions)for(let i=0;i<Number(span);i++){
       const cell=column+':'+(Number(row)+i);assert.ok(!occupied.has(cell),cell);occupied.add(cell);
     }
@@ -115,7 +116,7 @@ test('Roomy cream deal map has distinct seat, table, and stock cells for every p
     act('back');assert.match(h.popup(),/visual-deal-map/);
     if(n===6){
       h.set('teamMode','pairs');html=h.popup();
-      for(const color of ['#346da8','#ac4847','#367c55'])assert.equal((html.match(new RegExp('fill="'+color+'"','g'))||[]).length,2);
+      for(const color of ['#346da8','#ac4847','#367c55'])assert.equal((html.match(new RegExp('data-seat-color="'+color+'"','g'))||[]).length,2);
     }
   }
   const css=fs.readFileSync(path.join(__dirname,'../src/rules-menu.css'),'utf8');
@@ -204,4 +205,58 @@ test('Player-count reset discards concrete chosen-seat lists and explicit custom
   h.set('playerCount',6);
   const step=h.steps()[0];assert.equal(step.to,'all');assert.deepEqual(step.chosen,[]);assert.deepEqual(step.source,{kind:'stock'});
   assert.deepEqual(h.preview().results[0].allocation,Array(6).fill(1));
+});
+
+test('Deal editor animates actual slot changes in both directions, including grouped and rapid changes',()=>{
+  const h=harness();h.set('playerCount',6);
+  const id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
+  act('open');
+  const flights=[],live=new Set();
+  const pack={
+    dataset:{},animate(){},getBoundingClientRect:()=>({left:0,top:0,width:48,height:68}),
+    cloneNode:()=>({
+      setAttribute(){},removeAttribute(){},querySelector:()=>null,remove(){live.delete(this);},
+      animate(frames,timing){const effect={frames,timing};flights.push(effect);return effect;}
+    })
+  };
+  const editor={querySelector:()=>pack,querySelectorAll:()=>[...h.popup().matchAll(/data-deal-slot="([^"]+)"/g)].map(([_,dealSlot],i)=>({
+    dataset:{dealSlot},getBoundingClientRect:()=>({left:100+i,top:150,width:30,height:42}),animate:()=>({cancel(){}})
+  }))};
+  h.app.ownerDocument={body:{appendChild(node){live.add(node);}}};
+  h.app.querySelector=selector=>selector.includes('.visual-deal-editor')?editor:null;
+  const change=(group,delta)=>act('count',{group,delta:String(delta)});
+  change('all',1);assert.equal(flights.length,7);
+  change('all',-1);assert.equal(flights.length,14);
+  for(const f of flights.slice(0,7))assert.match(f.frames[0].transform,/translate3d\(0px,0px/);
+  for(const f of flights.slice(7))assert.match(f.frames[1].transform,/translate3d\(0px,0px/);
+  change('0',1);change('0',-1);change('table',1);change('table',-1);
+  act('select',{group:'1'});change('1',1);change('1',-1);
+  assert.equal(flights.length,20);
+  flights.forEach((f,i)=>i%2?f.onfinish():f.oncancel());assert.equal(live.size,0);
+  h.app.reduced=true;change('1',1);assert.equal(flights.length,20);
+});
+test('Deck shows undealt only, global controls are unnumbered and reset restores just the deal',()=>{
+  const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
+  act('open');const start=h.preview().results[0].after;
+  assert.match(h.popup(),new RegExp('>'+start+'/52<'));
+  assert.doesNotMatch(h.popup(),/All players \+ table|polar-seat|7–8/);
+  act('count',{group:'0',delta:'1'});
+  assert.match(h.popup(),new RegExp('>'+(start-1)+'/52<'));
+  act('reset');assert.equal(h.preview().results[0].after,start);
+});
+
+test('Six hands plus table can exhaust the deck and return one card without losing a slot',()=>{
+  const h=harness();h.set('playerCount',6);
+  const id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
+  act('open');
+  for(let i=0;i<3;i++)act('count',{group:'all',delta:1});
+  for(const group of ['0','1','2'])act('count',{group,delta:1});
+  const html=h.popup();
+  assert.match(html,/>0\/52</);
+  assert.equal((html.match(/data-deal-slot=/g)||[]).length,52);
+  assert.equal((html.match(/data-deal-count="8"/g)||[]).length,3);
+  assert.equal((html.match(/data-deal-count="7"/g)||[]).length,4);
+  act('count',{group:'table',delta:1});assert.equal(h.preview().results[0].after,0);
+  act('count',{group:'table',delta:-1});assert.match(h.popup(),/>1\/52</);
+  act('count',{group:'table',delta:1});assert.match(h.popup(),/>0\/52</);
 });

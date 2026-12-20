@@ -1727,3 +1727,37 @@
 .overlay .dialog .rules-content :is(.rule-conflict-message,.variant-error,.visual-orphaned,.rule-error),
 .overlay .dialog .rules-footer .rule-error { color: var(--menu-error); }
 .overlay .dialog .rules-footer .rule-warning { color: var(--menu-warning); }
+
+/* Opening editor: packed deck and card fans. */
+.overlay .dialog .visual-deal-toolbar { justify-content:flex-start; padding:4px 0 10px; gap:12px; }
+.opening-deal-popup .dialog .visual-deal-editor .deal-pack,
+.deal-flight {
+  display:block; width:56px; padding:0; border:none; color:#123d50; background:transparent;
+  font:700 14px sans-serif; box-shadow:none;
+}
+.deal-pack svg,.deal-flight svg { width:100%; display:block; }
+body > .deal-flight { position:fixed; top:0; left:0; z-index:2147483646; pointer-events:none; width:48px; margin:0; }
+.opening-deal-popup .dialog .visual-deal-toolbar .deal-reset {
+  margin-left:auto; color:var(--menu-gold); background:transparent; border:none; font-size: .84rem; padding:8px 2px;
+}
+.opening-deal-popup .dialog .visual-deal-map {
+  grid-template-rows:auto auto auto auto; min-height:0; gap:8px 4px; align-content:space-evenly;
+}
+.opening-deal-popup .dialog .visual-deal-seat .visual-deal-seat-name {
+  display:flex; flex-direction:column; align-items:center; width:100%; max-width:none; height:auto;
+  padding:0; background:transparent; border:none; color:var(--menu-white); gap:3px;
+}
+.opening-deal-popup .visual-deal-seat-name svg.deal-fan {
+  display:block; width:100%; max-width:174px; height:auto; max-height:var(--fan-height); overflow:visible;
+  font:700 14px sans-serif;
+}
+.opening-deal-popup .visual-deal-seat .visual-deal-counter { background:var(--menu-field); border-radius:9px; gap:0; }
+.opening-deal-popup .dialog .visual-deal-counter .visual-deal-btn { color:var(--menu-gold); border:none; }
+.opening-deal-popup .dialog .visual-deal-counter .visual-deal-count { color:var(--menu-white); }
+.overlay .dialog .deck-customizer-content .card-cell-grid .card-cell[data-count="0"] { border:2px dotted var(--cell-excluded-border); }
+.opening-deal-popup .dialog .visual-stock-grid .card-cell.assign-choice { box-shadow:none; border:1px solid var(--menu-gold-border); }
+.assign-choice .quantity-dots .free-copy { background:currentColor; }
+.opening-deal-popup .dialog .visual-stock-grid .card-cell.assign-choice.copies-used,
+.opening-deal-popup .dialog .visual-stock-grid .copies-used .quantity-dots {
+  color:#a3b0aa !important; border-color:#66756f; background:#303e39; opacity:1;
+}
