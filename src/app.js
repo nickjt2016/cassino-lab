@@ -3883,7 +3883,9 @@
     for(const key of Object.keys(slots)){
       const [group,i]=key.split(':');if(Number(i)>=(group==='table'?table:counts[Number(group)]??0))delete slots[key];
     }
-    step.basis=basis;step.pattern='fixed';step.to='all';step.visible='up';
+    step.basis=basis;step.pattern='fixed';step.to='all';
+    // Retained slots have explicit faces. New slots inherit a concealed deal.
+    step.visible=step.visible==='down'?'down':'up';
     step.visual.counts=counts.map((count,i)=>count+(basis==='total'?(model.beforeAllotted[model.order[i]]||0):0));step.visual.table=table;
   }
   function openingVisualAction(action,node){

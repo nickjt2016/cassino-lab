@@ -315,3 +315,21 @@ test('Fish stay centered with identical artwork in the detail view and crowded f
   assert.equal((h.popup().match(art)||[]).length,8);
   act('select',{group:'0'});assert.equal((h.popup().match(art)||[]).length,8);
 });
+test('Random hand and face-up table defaults respect a concealed preset on add and reset',()=>{
+  for(const preset of ['classic','seepTwoPlayer']){
+    const h=harness();h.select(preset);
+    const step=h.steps()[0],id=step.id,act=(action,data={})=>h.act(action,{id,...data});
+    const verify=()=>{
+      const slots=h.preview().results[0].slots;
+      assert.ok(slots.some(s=>s.group==='table')&&slots.some(s=>s.group!=='table'));
+      for(const s of slots){
+        assert.equal(s.card,null);assert.ok(!s.onTable);
+        assert.equal(s.up,s.group==='table'&&preset==='classic');
+      }
+    };
+    act('open');verify();
+    act('count',{group:'table',delta:'1'});verify();
+    act('count',{group:'all',delta:'1'});verify();
+    act('flip',{slot:'table:0'});act('reset');verify();
+  }
+});
