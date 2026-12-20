@@ -127,7 +127,7 @@ test('Green selector cells preserve legible ink and distinct copy counts',()=>{
  }
  assert.match(css,/\.card-cell\.is-excluded\{background:var\(--menu-forest\);border-color:var\(--cell-excluded-border\)/);
  assert.match(css,/\.deck-count-cell\.card-cell\[data-count="2"\] \{\s*background: var\(--menu-field\);\s*border: 2px solid var\(--menu-gold\)/);
- assert.match(css,/\.deck-count-cell\.card-cell\[data-count="2"\]::after \{[^}]*border: 1px solid var\(--menu-gold\)/);
+ assert.match(css,/\.deck-count-cell\.card-cell\[data-count="2"\]::after \{[^}]*border: 2px solid var\(--menu-gold\)/);
  assert.doesNotMatch(css,/\[data-count="2"\][^{]*\{[^}]*background:\s*var\(--menu-gold\)/);
 });
 

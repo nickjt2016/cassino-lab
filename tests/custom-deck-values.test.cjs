@@ -114,12 +114,26 @@ test('Reset to preset default restores only the preset card quantities and keeps
  }
 });
 
-test('All deck cells use two dots with accessible counts for each state',()=>{
+test('All deck cells show one solid dot per copy with accessible counts for each state',()=>{
  const h=harness();h.open('newgame');h.openDeck();
  for(const n of [0,1,2]){
   h.setAll(n);const html=h.html();
-  assert.equal((html.match(/class="quantity-dots" aria-hidden="true"><i><\/i><i><\/i>/g)||[]).length,58);
+  const dots=[...html.matchAll(/class="quantity-dots" aria-hidden="true">([^]*?)<\/span>/g)];
+  assert.equal(dots.length,58);
+  for(const [,content] of dots)assert.equal(content,'<i></i>'.repeat(n));
   assert.equal((html.match(new RegExp('data-count="'+n+'" aria-label="[^"]+: '+n+' '+(n===1?'copy':'copies'),'g'))||[]).length,58);
   assert.doesNotMatch(html,/class="deck-cell-count"/);
+ }
+});
+
+test('Single card taps leave adjacent counts and bulk buttons intact',()=>{
+ const h=harness();h.open('newgame');h.openDeck();h.setAll(1);
+ const count=id=>h.html().split('data-id="'+id+'"')[1].split('</button>')[0].match(/<i><\/i>/g)?.length||0;
+ for(const n of [2,0,1]){
+  h.cycleCard('S1');
+  assert.equal(count('S1'),n);
+  assert.equal(count('H1'),1);
+  const buttons=h.html().match(/<button [^>]*data-action="deck-count-all"[^>]*>[^<]*<\/button>/g);
+  assert.deepEqual(buttons.map(b=>b.split('>')[1].split('<')[0]),['0×','1×','2×']);
  }
 });
