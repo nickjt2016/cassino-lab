@@ -1803,6 +1803,14 @@
 .opening-deal-popup .visual-deal-editor:has(.deal-flight-layer) { position:relative; isolation:isolate; }
 .deal-flight-layer { position:absolute; inset:0; z-index:10; pointer-events:none; }
 .deal-flight-layer .deal-flight { position:absolute; top:0; left:0; width:48px; }
-.opening-deal-popup .dialog .visual-deal-toolbar .deal-pack { display:grid; grid-template-columns:100%; }
+/* Keep both deck layers in one cell in seating, player and table views. */
+.opening-deal-popup .dialog .visual-deal-editor .deal-pack { display:grid; grid-template-columns:100%; }
+.visual-deal-editor > .deal-pack { justify-self:center; }
+.visual-deal-editor > .visual-detail-head {
+  display:grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+}
+.visual-detail-head > :first-child { justify-self:start; }
+.visual-detail-head > :last-child { justify-self:end; }
+.visual-deal-editor > .visual-deal-cards { padding-top:0; }
 .deal-pack > svg { grid-area:1 / 1; }
 .deal-pack > .deal-top { position:relative; z-index:11; transform:translateZ(0); }

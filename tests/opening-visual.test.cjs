@@ -35,13 +35,14 @@ test('Visual seat and table counters, flipping, and assignment drive the actual 
   plan=h.preview().results[0];
   assert.equal(plan.allocation[1],initial.allocation[1]);
   act('select',{group:'table'});assert.match(h.popup(),/visual-deal-card-slot/);
+  assert.doesNotMatch(h.popup(),/Tap a card to flip|Assign a specific card/);
   act('flip',{slot:'table:0'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').up,false);
   act('pick',{slot:'table:0'});assert.match(h.popup(),/visual-stock-grid/);
   act('assign',{card:'S1'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').card,'S1');
   act('flip',{slot:'table:0'});act('back');act('deck');assert.match(h.popup(),/dealt by step 1/i);
   const deckView=h.popup();
   assert.doesNotMatch(deckView,/deck-cell-count|Counts show assigned/);
-  assert.match(deckView,/● Available　○ Assigned/);
+  assert.doesNotMatch(deckView,/Available　○ Assigned|Gold = specified/);
   assert.equal((deckView.match(/class="free-copy"/g)||[]).length,51);
   assert.equal((deckView.match(/<i><\/i>/g)||[]).length,1);
   act('back-deck');act('close');assert.equal(h.popup(),'');assert.doesNotMatch(h.html(),/class="visual-deal-map"\b|class="visual-deal-map" /);h.refill('when','turn');

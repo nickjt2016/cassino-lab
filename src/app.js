@@ -3744,8 +3744,7 @@
   }
   function renderVisualDealHand(step,model,group){
     const cards=model.slots.filter(slot=>slot.group===group),name=visualGroupLabel(group,model),deck=E.makeDeck(draft);
-    return '<div class="visual-detail-head">'+visualDealButton(step,'back','‹ Seating','aria-label="Back to seating diagram"',false,'visual-deal-nav')+'<b>'+escapeHtml(name)+' · '+cards.length+' cards</b><div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="'+group+'" data-delta="-1" aria-label="Remove a card"',visualCountDisabled(step,model,group,-1))+visualDealButton(step,'count','+','data-group="'+group+'" data-delta="1" aria-label="Add a card"',visualCountDisabled(step,model,group,1))+'</div></div>'+
-      '<p class="sequence-help">Tap a card to flip it. Assign a specific card or leave it random.'+(group==='table'?'':' Face up means visible to every player; face down means private to its owner.')+'</p>'+
+    return '<div class="visual-detail-head">'+visualDealButton(step,'back','‹ Back','aria-label="Back to seating diagram"',false,'visual-deal-nav')+'<b>'+escapeHtml(name)+' · '+cards.length+(cards.length===1?' card':' cards')+'</b><div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="'+group+'" data-delta="-1" aria-label="Remove a card"',visualCountDisabled(step,model,group,-1))+visualDealButton(step,'count','+','data-group="'+group+'" data-delta="1" aria-label="Add a card"',visualCountDisabled(step,model,group,1))+'</div></div>'+
       dealStock(step,model)+'<div class="visual-deal-cards">'+cards.map(slot=>{const card=deck.find(c=>c.id===slot.card),name=card?E.cardName(card)+(card.copy===2?' (copy 2)':''):'Random card',face=card?escapeHtml(E.cardName(card)):'?';
         return '<div class="visual-deal-card-slot" data-deal-slot="'+slot.key+'">'+visualDealButton(step,'flip','<span class="visual-card-face">'+(slot.up?face:'◆')+'</span><small>'+(slot.up?'Face up':'Face down')+'</small>','data-slot="'+slot.key+'" aria-label="'+escapeHtml(name)+', '+(slot.up?'face up':'face down')+'. Flip" aria-pressed="'+slot.up+'"',false,'visual-card '+(slot.up?'face-up':'face-down')+(slot.up&&card&&isRed(card)?' red-card':''))+
           visualDealButton(step,'pick',card?escapeHtml(E.cardName(card)):'Assign','data-slot="'+slot.key+'" aria-label="Assign card '+(slot.index+1)+': '+escapeHtml(name)+'"',false,'visual-assign')+'</div>';}).join('')+(cards.length?'':'<p class="sequence-help">No cards allocated. Tap + to add one.</p>')+'</div>';
@@ -3763,7 +3762,6 @@
     };
     const assigned=Array.from(assignments.entries()).map(([id,entry])=>{const card=deck.find(c=>c.id===id);return '<span>'+escapeHtml((card?E.cardName(card):id)+(card?.copy===2?' @2':'')+(entry.number>stepNumber?' · reserved for step ':' · dealt by step ')+entry.number)+'</span>';}).join('');
     return '<div class="visual-detail-head">'+visualDealButton(step,'back-deck','‹ Back','aria-label="Back from deck"',false,'visual-deal-nav')+'<b>'+(slot?'Assign card':'Opening deck')+'</b><span>'+Math.max(0,model.left)+' left</span></div>'+
-      '<p class="sequence-help">● Available　○ Assigned</p>'+
       (slot?visualDealButton(step,'random','Use a random card','data-slot="'+slot.key+'"',!slot.card,'visual-deal-nav'):'')+
       '<div class="deck-count-grid visual-stock-grid card-cell-grid">'+cardCellGrid(E.allCards(draft),tile)+'</div>'+
       '<div class="visual-assignment-list"><b>Specified cards ('+assignments.size+')</b>'+(assigned||'<span>None</span>')+'</div>';
