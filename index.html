@@ -13612,7 +13612,7 @@ html,body,#app{background:#005d0b;color:#fff}
     const n=draft.playerCount,disabled=!!draft.presetBlocker,issue=ruleControlAttributes('playerCount');
     const step=(delta,label,symbol,limit)=>'<button type="button" id="player-count-'+(delta<0?'minus':'plus')+'" data-action="player-count-step" data-delta="'+delta+'" aria-label="'+label+'"'+issue+(disabled||limit?' disabled':'')+'>'+symbol+'</button>';
     return '<div '+ruleRowAttributes('playerCount','rules-setting player-count-setting',disabled)+'><div class="rules-setting-label" id="player-count-label"><span class="rules-label">'+ruleLabel('playerCount','Players')+'</span></div>'+
-      '<div id="rule-playerCount" class="player-count-stepper" role="group" tabindex="-1" aria-labelledby="player-count-label"'+issue+'>'+
+      '<div id="rule-playerCount" class="player-count-stepper" data-setting="playerCount" role="group" tabindex="-1" aria-labelledby="player-count-label"'+issue+'>'+
       step(-1,'Decrease number of players','−',n<=2)+'<output id="player-count-output" aria-live="polite" aria-label="Number of players">'+n+'</output>'+step(1,'Increase number of players','+',n>=6)+'</div></div>';
   }
   function playerSetupIssueNotes(){
