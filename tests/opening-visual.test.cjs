@@ -290,11 +290,14 @@ test('Player placement cycles independently of assignment and survives count edi
   act('count',{group:'0',delta:'1'});assert.equal(get().onTable,true);
   assert.match(h.popup(),/<small>Blind<\/small>/);assert.equal(grips(),4);
   assert.match(h.popup(),/class="deal-assignment".*?>7♦<\/text>/);
+  assert.match(h.popup(),/class="deal-assignment" fill="white"/);
+  assert.equal((h.popup().match(/class="deal-quiet"/g)||[]).length,1);
   assert.equal((h.popup().match(/class="deal-assignment"/g)||[]).length,1);
   act('flip',{slot});assert.equal(get().up,false);assert.ok(!get().onTable);assert.equal(get().card,'D7');
   assert.equal(grips(),5);
   assert.equal((h.popup().match(/class="deal-fingers"/g)||[]).length,5);
   assert.doesNotMatch(h.popup(),/class="deal-assignment"/);
+  assert.doesNotMatch(h.popup(),/class="deal-quiet"/);
   assert.match(h.popup(),/>♦<\/text>/);
   act('back');assert.equal(grips(),9);act('select',{group:'table'});
   for(const up of [false,true]){
