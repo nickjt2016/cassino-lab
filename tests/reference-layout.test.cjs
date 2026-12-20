@@ -74,7 +74,7 @@ test('Exit confirmation supports restart, keep playing and save-and-exit',()=>{
  assert.match(html,/data-action="cancel-exit"[^>]*>Keep playing<\/button>/);
  assert.match(html,/data-action="confirm-exit"[^>]*>Exit to menu<\/button>/);
  assert.match(app,/if \(action === 'new-match'\) return startNewMatch\(game.rules, true\)/);
- assert.match(app,/confirm\('Start a new match\? Your current match will be replaced\.'\)/);
+ assert.match(app,/showThemedConfirmation\('Restart game\?', 'Your current match will be replaced\.'/);
 });
 
 test('The simplified home menu offers only available main actions',()=>{
@@ -112,4 +112,59 @@ test('Closing the Soundboard returns to Settings',()=>{
  const calls=[];
  assert.equal(run(()=>calls.push('stop'),area=>calls.push(area),()=>calls.push('update')),'menu');
  assert.deepEqual(calls,['stop','overlay','update']);
+});
+
+test('Flat menu palette removes decorative gradients without changing shared card state highlights',()=>{
+ const rules=fs.readFileSync(path.join(root,'src/rules-menu.css'),'utf8');
+ const flat=rules.slice(rules.indexOf('/* Flat Fishing Lab palette'));
+ assert.match(flat,/--menu-forest: #12442d/);
+ assert.match(flat,/--menu-gold: #e9cc78/);
+ assert.match(flat,/\.launch-screen \{ background: var\(--menu-forest\); \}/);
+ assert.match(flat,/\.launch-screen \.launch-actions \.launch-primary \{ background: var\(--menu-gold\)/);
+ assert.doesNotMatch(flat,/gradient\(/);
+ assert.match(flat,/card-cell:not\(\.selected,\.is-current,\.is-assigned,\.is-reserved\)/);
+});
+
+test('All destructive confirmations are app-rendered instead of native browser prompts',()=>{
+ assert.doesNotMatch(app,/\b(?:confirm|alert|prompt)\s*\(/);
+ for(const label of ['Restart game?','Delete saved variant?','Start a new match?']){
+  assert.ok(app.includes("showThemedConfirmation('"+label+"'"),label);
+ }
+ const source=app.slice(app.indexOf('  let themedChoicePanel=null;'),app.indexOf('  function showThemedCopy('));
+ const doc={activeElement:null};
+ class Node {
+  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.events={};this.inert=false;this.disabled=false;}
+  append(...nodes){for(const node of nodes){this.children.push(node);node.parent=this;}}
+  remove(){if(this.parent){this.parent.children=this.parent.children.filter(n=>n!==this);this.parent=null;}}
+  get isConnected(){return this===panel||!!this.parent?.isConnected;}
+  setAttribute(k,v){this.attrs[k]=v;}
+  removeAttribute(k){delete this.attrs[k];}
+  addEventListener(type,cb){this.events[type]=cb;}
+  focus(){doc.activeElement=this;}
+ }
+ const panel=new Node('panel');panel.ownerDocument=doc;
+ const trigger=new Node('button'),previouslyInert=new Node('section');previouslyInert.inert=true;
+ panel.append(trigger,previouslyInert);trigger.focus();
+ doc.createElement=tag=>new Node(tag);
+ const h=new Function('app',source+'return {show:showThemedConfirmation,close:closeThemedChoice};')({querySelector:()=>panel});
+ let confirmed=0;
+ const show=()=>{
+  h.show('Delete saved variant?','Keep the current match.','Delete',()=>confirmed++);
+  const shade=panel.children.at(-1),sheet=shade.children[0],[cancel,accept]=sheet.children[2].children;
+  assert.equal(sheet.attrs.role,'alertdialog');assert.equal(doc.activeElement,cancel);
+  assert.ok(trigger.inert);assert.equal(confirmed,0);
+  return {shade,cancel,accept};
+ };
+ const event={stopPropagation(){},preventDefault(){}};
+ let {shade,cancel,accept}=show();
+ shade.events.keydown({...event,key:'Tab'});assert.equal(doc.activeElement,accept);
+ shade.events.keydown({...event,key:'Escape'});
+ assert.equal(confirmed,0);assert.equal(doc.activeElement,trigger);
+ assert.equal(trigger.inert,false);assert.equal(previouslyInert.inert,true);
+ assert.equal(panel.children.length,2);
+ ({cancel}=show());cancel.events.click(event);
+ assert.equal(confirmed,0);assert.equal(panel.children.length,2);
+ ({accept}=show());accept.events.click(event);
+ assert.equal(confirmed,1);assert.equal(panel.children.length,2);
+ assert.equal(trigger.inert,false);assert.equal(previouslyInert.inert,true);
 });

@@ -4273,7 +4273,7 @@
     });
   }
   function startNewMatch(rules = game.rules, ask = true) {
-    if (ask && game.phase === 'playing' && !confirm('Start a new match? Your current match will be replaced.')) return;
+    if (ask && game.phase === 'playing') return showThemedConfirmation('Restart game?', 'Your current match will be replaced.', 'Restart', ()=>startNewMatch(rules, false));
     let next;
     try{next=E.newMatch(rules);}catch(error){dealFailure='Could not complete the opening: '+error.message;toast=dealFailure;render(modal?'overlay':'full');return false;}
     if (pendingBot !== null) { clearTimeout(pendingBot); pendingBot = null; }
@@ -4847,9 +4847,11 @@
   let themedChoicePanel=null;
   function closeThemedChoice(refocus=true){
     if(!themedChoicePanel)return false;
-    const {overlay,trigger}=themedChoicePanel;themedChoicePanel=null;
+    const {overlay,trigger,restoreInert,onCancel,isConfirmation}=themedChoicePanel;themedChoicePanel=null;
     const wasOpen=overlay.isConnected;
-    overlay.remove();trigger?.setAttribute('aria-expanded','false');trigger?.removeAttribute('aria-controls');
+    overlay.remove();restoreInert?.();
+    if(!isConfirmation){trigger?.setAttribute('aria-expanded','false');trigger?.removeAttribute('aria-controls');}
+    if(refocus&&isConfirmation)onCancel?.();
     if(refocus&&trigger?.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});
     return wasOpen;
   }
@@ -4894,6 +4896,32 @@
     themedChoicePanel={overlay,trigger};trigger.setAttribute('aria-expanded','true');trigger.setAttribute('aria-controls',list.id);
     const first=list.querySelector('[aria-selected="true"]:not(:disabled)')||enabled()[0]||close;first.focus({preventScroll:true});first.scrollIntoView({block:'nearest'});
   }
+  function showThemedConfirmation(title,message,confirmLabel,onConfirm){
+    closeThemedChoice(false);
+    const panel=app.querySelector('.overlay .dialog');if(!panel)return;
+    const doc=panel.ownerDocument,trigger=doc.activeElement,overlay=doc.createElement('div');
+    overlay.className='themed-choice-shade';
+    const sheet=doc.createElement('div');sheet.className='themed-choice-sheet themed-confirm-sheet';
+    sheet.setAttribute('role','alertdialog');sheet.setAttribute('aria-modal','true');sheet.setAttribute('aria-labelledby','themed-confirm-title');sheet.setAttribute('aria-describedby','themed-confirm-message');
+    const head=doc.createElement('div');head.className='themed-choice-heading';
+    const heading=doc.createElement('b');heading.id='themed-confirm-title';heading.textContent=title;head.append(heading);
+    const copy=doc.createElement('p');copy.className='themed-confirm-copy';copy.id='themed-confirm-message';copy.textContent=message;
+    const actions=doc.createElement('div');actions.className='themed-confirm-actions';
+    const cancel=doc.createElement('button');cancel.type='button';cancel.textContent='Cancel';
+    const accept=doc.createElement('button');accept.type='button';accept.className='confirm-destructive';accept.textContent=confirmLabel;
+    const siblings=[...panel.children].map(node=>[node,node.inert]);
+    siblings.forEach(([node])=>{node.inert=true;});
+    actions.append(cancel,accept);sheet.append(head,copy,actions);overlay.append(sheet);panel.append(overlay);
+    themedChoicePanel={overlay,trigger,isConfirmation:true,restoreInert:()=>siblings.forEach(([node,value])=>{node.inert=value;})};
+    cancel.addEventListener('click',event=>{event.stopPropagation();closeThemedChoice();});
+    accept.addEventListener('click',event=>{event.stopPropagation();if(!closeThemedChoice(false))return;onConfirm();});
+    overlay.addEventListener('click',event=>event.stopPropagation());
+    overlay.addEventListener('keydown',event=>{
+      if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeThemedChoice();return;}
+      if(event.key==='Tab'){event.preventDefault();event.stopPropagation();(doc.activeElement===cancel?accept:cancel).focus();}
+    });
+    cancel.focus({preventScroll:true});
+  }
   function showThemedCopy(title,value){
     closeThemedChoice(false);const panel=app.querySelector('.overlay .dialog');if(!panel)return;
     const doc=panel.ownerDocument,trigger=doc.activeElement,overlay=doc.createElement('div');overlay.className='themed-choice-shade';
@@ -4906,7 +4934,7 @@
   }
   app.addEventListener('click', event => {
     if(modal==='settings'&&(presetPickerOpen||presetFilterOpen)&&!event.target.closest('.preset-picker')){
-      closePresetPicker();setTimeout(()=>{if(modal==='settings'&&!presetPickerOpen&&!presetFilterOpen)render('overlay');},0);
+      closePresetPicker();setTimeout(()=>{if(modal==='settings'&&!presetPickerOpen&&!presetFilterOpen){if(themedChoicePanel?.isConfirmation){themedChoicePanel.onCancel=()=>render('overlay');}else render('overlay');}},0);
     }
     const label=event.target.closest('label[for]');
     if(label){
@@ -4982,10 +5010,12 @@
     }
     if(modal==='settings'&&action==='delete-saved-variant'){
       const entry=savedVariant(savedVariantSource);
-      if(!entry||!confirm('Delete saved variant "'+entry.name+'"? Your current game and rules will not be deleted.'))return;
-      const result=removeNamedVariant(entry.id);
-      if(!result.ok){variantMessage=result.reason;variantMessageError=true;}
-      render('overlay');return;
+      if(!entry)return;
+      return showThemedConfirmation('Delete saved variant?', 'Delete '+entry.name+'? Your current game and rules will not be deleted.', 'Delete', ()=>{
+        const result=removeNamedVariant(entry.id);
+        if(!result.ok){variantMessage=result.reason;variantMessageError=true;}
+        render('overlay');
+      });
     }
     if(action==='cycle-team-mode'&&modal==='settings'){
       if(node.disabled)return;
@@ -5062,9 +5092,12 @@
       if(entry)nextRules.presetEntryId=entry.id;else delete nextRules.presetEntryId;
       if(saved)nextRules.savedVariantId=saved.id;else delete nextRules.savedVariantId;
       if(!E.validateRules(nextRules).playable)return;
-      if (screen === 'game' && game.phase === 'playing' && !confirm('Start a new match with these rules?')) return;
-      if (draftPreset==='custom') {customRules = {...draft,name:nextRules.name};saveCustomRules();}
-      return startNewMatch(nextRules, false);
+      const start=()=>{
+        if (draftPreset==='custom') {customRules = {...draft,name:nextRules.name};saveCustomRules();}
+        return startNewMatch(nextRules, false);
+      };
+      if (screen === 'game' && game.phase === 'playing') return showThemedConfirmation('Start a new match?', 'Your current match will be replaced.', 'Start Game', start);
+      return start();
     }
     if (action === 'hand') {
       if (!isHumanTurn()||game.opening?.stage==='bid'||mechanicStatus().some(status=>status.handSelectable===false)) return;
