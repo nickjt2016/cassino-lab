@@ -275,3 +275,29 @@ test('Six hands plus table can exhaust the deck and return one card without losi
   act('count',{group:'table',delta:-1});assert.match(h.popup(),/>1\/52</);
   act('count',{group:'table',delta:1});assert.match(h.popup(),/>0\/52</);
 });
+
+test('Player placement cycles independently of assignment and survives count edits',()=>{
+  const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
+  const slot='0:0',get=()=>h.preview().results[0].slots.find(s=>s.key===slot);
+  act('open');act('select',{group:'0'});
+  assert.match(h.popup(),/<small>Private<\/small>/);
+  act('flip',{slot});assert.equal(get().up,false);assert.equal(get().onTable,true);
+  assert.ok(h.preview().warnings.some(t=>t.includes('preview-only')));
+  act('pick',{slot});act('assign',{card:'D7'});
+  act('count',{group:'0',delta:'1'});assert.equal(get().onTable,true);
+  assert.match(h.popup(),/<small>Face down<\/small>/);
+  assert.match(h.popup(),/>♦<\/text>/);
+  act('flip',{slot});assert.equal(get().up,true);
+  assert.match(h.popup(),/<small>Face up<\/small>/);
+  act('flip',{slot});assert.equal(get().up,false);assert.ok(!get().onTable);assert.equal(get().card,'D7');
+  act('back');act('select',{group:'table'});
+  for(const up of [false,true]){act('flip',{slot:'table:0'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').up,up);assert.doesNotMatch(h.popup(),/<small>Private/);}
+});
+test('Fish stay centered with identical artwork in the detail view and crowded fans',()=>{
+  const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
+  act('open');
+  for(let i=0;i<4;i++)act('count',{group:'0',delta:'1'});
+  const art=/<g transform="scale\(1.1\)"><path fill="currentColor"/g;
+  assert.equal((h.popup().match(art)||[]).length,12);
+  act('select',{group:'0'});assert.equal((h.popup().match(art)||[]).length,8);
+});

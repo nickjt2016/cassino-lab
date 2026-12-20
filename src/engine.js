@@ -3519,7 +3519,7 @@
     const faceUp=step.visible==='up'?plan.toTable:step.visible==='top'?Math.min(1,plan.toTable):step.visible==='count'?step.exposed:0;
     const add=(group,index,seat,up)=>{
       const key=group+':'+index,override=overrides[key]||{};
-      slots.push({key,group,index,seat,up:override.up??up,card:override.card??(source.kind==='cards'?source.cards?.[slots.length]:null)??null});
+      slots.push({key,group,index,seat,up:override.up??up,...(group!=='table'&&override.onTable?{onTable:true}:{}),card:override.card??(source.kind==='cards'?source.cards?.[slots.length]:null)??null});
     };
     for(let i=0;i<plan.toTable;i++)add('table',i,null,i>=plan.toTable-faceUp);
     const left=plan.allocation.slice(),position=left.map(()=>0);
@@ -3591,6 +3591,7 @@
             const keys=new Set(slots.map(slot=>slot.key));
             for(const [key,value] of Object.entries(step.visual.slots)){
               if(!keys.has(key)||!value||typeof value!=='object'||Array.isArray(value)||value.up!=null&&typeof value.up!=='boolean')throw Error('A visual card assignment no longer fits this deal.');
+              if(value.onTable!=null&&(typeof value.onTable!=='boolean'||key.startsWith('table:')))throw Error('Choose a valid player card location.');
               if(value.card!=null&&(!availableIds.has(value.card)||assigned.has(value.card)))throw Error('The specified physical card '+value.card+' is unavailable or assigned twice.');
               if(value.card!=null)assigned.add(value.card);
             }
@@ -3624,6 +3625,7 @@
           }
           for(let i=0;i<n;i++){hands[i]+=planned.allocation[i];allotted[i]+=planned.allocation[i];}
           if(table!=null)table+=planned.toTable;stock-=planned.total;
+          if(slots.some(slot=>slot.onTable&&!slot.up))warnings.push('Face-down player cards are preview-only. During play they enter the owner’s private hand.');
           visibility.push(...slots.filter(slot=>slot.group==='table').map(slot=>slot.up));hidden=visibility.filter(v=>!v).length;
           if(restrictions.length){conditional=true;countConditional=countConditional||restrictions.some(s=>['move','aside'].includes(s.action));warnings.push('Step '+step.id+': card requirements are checked against the actual dealt cards. Later quantities are provisional until corrections finish.');}
           result.after=stock;result.text=planned.allocation.filter((_,i)=>recipients.includes(i)).join(' / ')+' to selected hands · '+planned.toTable+' to table · '+stock+' in stock';
