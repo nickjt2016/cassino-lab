@@ -8,6 +8,12 @@ Once GitHub Pages is enabled, open **https://nickjt2016.github.io/cassino-lab/**
 
 Current release: **v0.13.7**. Choose from 147 playable preset entries covering 83 source-specific fishing-game profiles and their player-count variants, or configure Custom rules. The editor has ten category tabs, searchable presets, an opening-sequence editor, separate hand replenishment, a card-by-card deck editor, linked conflict markers, saved custom variants, an embedded soundboard, offline saves and automatic updates at the main menu. The historical Skwitz research preview remains explicitly unplayable.
 
+## Unreleased v0.13.8 — readable, compact player setup
+
+- Remove the embedded Players panel and duplicate section heading; place player count and teams side by side, retain real warnings, and remove redundant help buttons. Keep the seating graphic compact.
+- Changing the number of players resets teams to individual competition (1 vs. 1 or FFA) and retains the existing reset of custom opening assignments. Choosing a preset still applies that preset's teams.
+- Improve text contrast in difficulty explanations and other secondary menu labels; use warm-white or gold on forest and dark ink on gold selections. Keep the shared card-cell art unchanged.
+
 ## v0.13.7 — Forest & Gold navigation and simplified customization
 
 - New Game, Customize, Choose Preset, Players, all remaining rule categories and the deck editor use a shared full-screen page. The preset list opens and scrolls without resizing or recentering. The opening deal editor is a generously sized task popup.
@@ -19,7 +25,7 @@ Current release: **v0.13.7**. Choose from 147 playable preset entries covering 8
 
 ### UI conventions for future menus
 
-- Use flat dark forest-green menu backgrounds, warm-white text, gold outlines and gold blocks with dark text for primary actions and meaningful selections. Keep cream on playing-card faces and preserve meaningful gameplay colors. Avoid gradients and decorative shadows; reserve warning/error colors for genuine warnings and conflicts.
+- Use flat dark forest-green menu backgrounds, warm-white text, gold outlines and gold blocks with dark text for primary actions and meaningful selections. Keep cream on playing-card faces and preserve meaningful gameplay colors. Avoid gradients and decorative shadows; reserve warning/error colors for genuine warnings and conflicts. Check normal, selected, disabled, and expanded-help text against its actual background; aim for at least 4.5:1 text contrast.
 - Reduce redundant headings, descriptions, success messages and buttons. Use straightforward English and useful setting summaries only when they reduce the need to navigate. Keep help available on demand.
 - Prefer one coherent settings surface with thin dividers, comfortable touch targets (at least 44px), and minimal visual borders. Keep one clear primary action, text-style secondary actions, and scrolling only when needed.
 - Preserve a shared card-cell appearance, consistent, full-screen top-aligned customization pages, Back-only navigation, smooth transitions and reduced-motion support; reserve popups for smaller tasks. Do not use native platform pickers or confirmations.

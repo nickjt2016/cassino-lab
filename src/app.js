@@ -14,7 +14,7 @@
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.7';
+  const APP_VERSION = '0.13.8';
   let availableUpdate = null;
   let updateReloading = false;
   let checkingForUpdate = false;
@@ -3041,8 +3041,8 @@
       (canCycle?'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-3V4M17 7a7 7 0 0 0-12 4M4 17h3v3M7 17a7 7 0 0 0 12-4"/></svg>':'')+'</button>';
   }
   function teamModeSetting(){
-    return '<div '+ruleRowAttributes('teamMode','rules-setting team-mode-setting')+'><label class="rules-setting-label" for="rule-teamMode"><span class="rules-label">'+ruleLabel('teamMode','Teams')+'</span></label>'+ruleInfo('teamMode','Teams')+
-      teamCycleControl()+ruleIssueNote('teamMode')+ruleExplanation('teamMode',playerTeamOptions(draft.playerCount))+'</div>';
+    return '<div '+ruleRowAttributes('teamMode','rules-setting team-mode-setting')+'><label class="rules-setting-label" for="rule-teamMode"><span class="rules-label">'+ruleLabel('teamMode','Teams')+'</span></label>'+
+      teamCycleControl()+ruleIssueNote('teamMode')+'</div>';
   }
   function playerTeamHelp(count){
     return playerTeamOptions(count).map(([mode,label])=>[label,
@@ -3058,10 +3058,16 @@
     return 'FISHING LAB · '+rules.playerCount+' PLAYERS · VS '+(rules.playerCount===2?'BOT':'BOTS');
   }
   function playerCountSetting(){
-    const n=draft.playerCount,counts=[2,3,4,5,6],disabled=!!draft.presetBlocker,presetCounts=draftPlayerCounts();
+    const n=draft.playerCount,counts=[2,3,4,5,6],disabled=!!draft.presetBlocker;
+    return '<div '+ruleRowAttributes('playerCount','rules-setting rules-select player-count-setting',disabled)+'><label class="rules-setting-label" for="rule-playerCount-trigger"><span class="rules-label">'+ruleLabel('playerCount','Players')+'</span></label>'+
+      ruleSelectControl('<select id="rule-playerCount" data-setting="playerCount" aria-label="Number of players" '+(disabled?'disabled':'')+ruleControlAttributes('playerCount')+'>'+counts.map(v=>'<option value="'+v+'" '+(v===n?'selected':'')+'>'+v+' players</option>').join('')+'</select>',String(n))+ruleIssueNote('playerCount')+'</div>';
+  }
+  function playerSetupNotes(){
+    if(draft.presetBlocker)return '';
+    const presetCounts=draftPlayerCounts();
     const resetOpening=Array.isArray(draft.openingSequence)&&draft.openingSequence.some(step=>step.kind==='deal'&&(step.visual!=null||step.to==='chosen'||step.source?.kind==='cards'));
-    return '<div '+ruleRowAttributes('playerCount','rules-setting rules-select player-count-setting',disabled)+'><label class="rules-setting-label" for="rule-playerCount"><span class="rules-label">'+ruleLabel('playerCount','Number of players')+'</span>'+(!disabled&&draftPreset!=='custom'&&presetCounts.length<counts.length?'<small>Preset: '+presetCounts.join(', ')+' · other counts use Custom rules</small>':'')+(!disabled&&resetOpening?'<small>Changing player count resets customized opening card allocations and assignments.</small>':'')+'</label>'+ruleInfo('playerCount','Number of players')+
-      ruleSelectControl('<select id="rule-playerCount" data-setting="playerCount" aria-label="Number of players" '+(disabled?'disabled':'')+ruleControlAttributes('playerCount')+'>'+counts.map(v=>'<option value="'+v+'" '+(v===n?'selected':'')+'>'+v+' players</option>').join('')+'</select>',n+' players')+ruleIssueNote('playerCount')+ruleExplanation('playerCount')+'</div>';
+    return (draftPreset!=='custom'&&presetCounts.length<5?'<small class="player-control-note">Preset: '+presetCounts.join(', ')+' players; other counts use Custom.</small>':'')+
+      (resetOpening?'<small class="player-control-note">Changing player count resets customized opening card allocations and assignments.</small>':'');
   }
   // A polar rectangle is a fixed radial band and fixed angular interval.
   // All seats keep exactly the same shape at every player count; only
@@ -3093,8 +3099,8 @@
       groups+'</svg></div>';
   }
   function playerSetupContent(){
-    return '<div class="rules-group player-setup-group">'+playerCountSetting()+
-      teamModeSetting()+
+    return '<div class="player-setup-group"><div class="player-setup-controls">'+playerCountSetting()+
+      teamModeSetting()+'</div>'+playerSetupNotes()+
       '<div id="player-seating-preview">'+seatingDiagram()+'</div></div><div class="player-difficulty">'+renderDifficulty()+'</div>';
   }
   function handMaximum(){
@@ -3358,7 +3364,7 @@
       if(option.type==='number')return ruleNumber(option.key,option.label,option.min??0,option.max??1000,false,option.hint||'');
       return ruleSelect(option.key,option.label,option.options||[],false,option.hint||'');
     }).join('');
-    return '<section class="rules-page-section" id="rules-area-'+key+'" '+(typeof newGameStage!=='undefined'&&newGameStage==='category'?'role="region" aria-label="'+escapeHtml(title)+'"':'role="tabpanel" aria-labelledby="rules-tab-'+key+'" tabindex="0"')+(activeRulesTab()===key?'':' hidden')+'><div class="rules-page-heading"><h3>'+title+'</h3><small>'+escapeHtml(summary)+'</small></div>'+notes+'<div class="rules-page-body">'+content+(mechanics?ruleGroup('Variant mechanics',mechanics):'')+'</div></section>';
+    return '<section class="rules-page-section" id="rules-area-'+key+'" '+(typeof newGameStage!=='undefined'&&newGameStage==='category'?'role="region" aria-label="'+escapeHtml(title)+'"':'role="tabpanel" aria-labelledby="rules-tab-'+key+'" tabindex="0"')+(activeRulesTab()===key?'':' hidden')+'>'+(key==='players'&&typeof newGameStage!=='undefined'&&newGameStage==='category'?'':'<div class="rules-page-heading"><h3>'+title+'</h3><small>'+escapeHtml(summary)+'</small></div>')+notes+'<div class="rules-page-body">'+content+(mechanics?ruleGroup('Variant mechanics',mechanics):'')+'</div></section>';
   }
   function renderLab(){
     let results='';
@@ -4589,6 +4595,8 @@
       if(![2,3,4,5,6].includes(value)||draft.playerCount===value)return;
       const entry=builtinPresetEntry(draftPreset,draft.playerCount);
       draft.playerCount=value;
+      // A changed player count starts with individual competition (1 vs. 1 or FFA).
+      draft.teamMode='freeForAll';
       resetOpeningAssignmentsForPlayerCount();
       rulesIssuesOpen=false;labResult=null;
       if(entry?.players.includes(value)){draft=E.normalizeRules(draft);render('overlay');return;}
@@ -4847,7 +4855,7 @@
       // The change event commits the configuration and revalidates dealing.
       const n=Number(target.value);
       if(![2,3,4,5,6].includes(n)||draft.presetBlocker)return;
-      const allowed=E.teamModesFor(n),mode=allowed.includes(draft.teamMode)?draft.teamMode:'freeForAll';
+      const mode=n===draft.playerCount?draft.teamMode:'freeForAll';
       const preview={...draft,playerCount:n,teamMode:mode};
       const output=app.querySelector('#player-count-output');if(output)output.textContent=String(n);
       for(const tick of app.querySelectorAll('[data-player-tick]'))tick.classList.toggle('active',Number(tick.dataset.playerTick)===n);

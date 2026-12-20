@@ -1386,3 +1386,51 @@
 .overlay .dialog .rules-content :is(.rules-preset.selected,.rules-accordion-head[aria-expanded="true"]) { background: var(--menu-raised); border-color: var(--menu-gold-border); }
 .overlay .dialog .rules-content :is(.rules-accordion-head[aria-expanded="true"] b,.rules-advanced-intro b,.preset-choice > b) { color: var(--menu-gold-text); }
 .overlay .dialog .rules-content .rules-panel-issues { background: var(--menu-error-panel); border-color: var(--menu-error); color: var(--menu-error); }
+
+/* Compact, borderless Players page. Related controls share one row. */
+.rules-content .player-setup-group { background: transparent; border: 0; padding: 0; }
+.rules-content .player-setup-controls {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; align-items: start;
+}
+.rules-content .player-setup-controls > .rules-setting {
+  grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto; align-items: start;
+  min-width: 0; min-height: 0; gap: 5px; padding: 0; border: 0;
+}
+.rules-content .player-setup-controls .rules-setting.has-rule-conflict { padding: 6px; }
+.rules-content .player-setup-controls :is(.rules-select-control,.team-cycle-control) {
+  width: 100%; min-width: 0; min-height: 46px; box-sizing: border-box;
+}
+.rules-content .player-setup-controls .team-cycle-control { padding: 9px; gap: 4px; font-size: .875rem; }
+.rules-content .player-setup-controls .team-cycle-control > span { overflow-wrap: normal; }
+.rules-content .player-control-note {
+  display: block; margin: 7px 0 0; font-size: .75rem; line-height: 1.4; color: var(--menu-muted);
+}
+.rules-content .player-setup-group .setup-table-figure { padding: 4px 0; }
+.rules-content .player-setup-group .setup-table-svg { max-width: 280px; }
+.rules-content .player-difficulty { margin-top: 4px; padding-top: 3px; border-top-color: var(--menu-line); }
+
+/* Forest & Gold contrast: never inherit cream-era ink on dark surfaces.
+   Explicitly pair secondary text and headings with the dark menu panels. */
+.overlay .dialog .rules-content .difficulty-explanations b { color: var(--menu-white); }
+.overlay .dialog .rules-content .difficulty-explanations .current b { color: var(--menu-gold-text); }
+.overlay .dialog .rules-content .difficulty-explanations > div { border-color: var(--menu-line); }
+.overlay .dialog .rules-content :is(.build-bound > label,.variant-editor > label,.preset-search-control .preset-open,
+  .rules-accordion-head i,.rules-main-label,.sequence-step-toggle > span:last-child) { color: var(--menu-gold-text); }
+.overlay .dialog .rules-content :is(.saved-variant-source,.variant-message,.inactive-rule-note,.rules-replace-note,
+  .rules-advanced-intro small,.rules-status-line small,.setup-preview-note,.sequence-allocation-options small,
+  .preset-empty,.hand-size-bounds) { color: var(--menu-muted); }
+.overlay .dialog .rules-content :is(.preset-preview-note,.variant-message.variant-error,.rules-panel-issues .rule-warning) { color: var(--menu-warning); }
+.overlay .dialog .rules-content .variant-message.variant-error { color: var(--menu-error); }
+.overlay .dialog .rules-content :is(.build-bound.has-rule-conflict,.rule-conflict-message,.card-point-editor .rule-conflict-message) {
+  color: var(--menu-error);
+}
+.overlay .dialog .rules-content .build-bound.has-rule-conflict { background: var(--menu-error-panel); border-color: var(--menu-error); }
+.overlay .dialog .rules-content :is(.preset-search-control,.preset-filter-options,.variant-editor) {
+  background: var(--menu-field); color: var(--menu-white); border-color: var(--menu-gold-border);
+}
+.overlay .dialog .rules-content .variant-editor .variant-save-primary { background: var(--menu-gold); color: var(--menu-dark-ink); }
+.overlay .dialog .rules-content .team-cycle-control:disabled { color: var(--menu-muted); }
+.overlay .dialog .rules-content .sequence-allocation-options > label:has(input:checked) :is(b,small) { color: var(--menu-dark-ink); }
+.overlay .dialog .rules-content .rules-setting.has-rule-conflict :is(.rules-label,.rules-setting-label small) { color: var(--menu-error); }
+.overlay .dialog .rules-content .sequence-requirement-heading .rules-reset { color: var(--menu-error); }
+.overlay .dialog .deck-customizer-footer > p { color: var(--menu-white); }
