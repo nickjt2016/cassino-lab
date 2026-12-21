@@ -3625,7 +3625,7 @@
       'aria-label="View deck: '+remaining+' cards remaining of '+total+'"',false,'deal-pack');
   }
   function dealSeatColor(seat){
-    if(seat===null)return '#ae7b13';
+    if(seat===null)return '#f5c461';
     const n=draft.playerCount,mode=E.teamModesFor(n).includes(draft.teamMode)?draft.teamMode:'freeForAll',free=mode==='freeForAll',colors=['#346da8','#ac4847','#367c55'],seats=E.seatAssignments(n,mode);
     const player=seats[seat];
     return free?(player.human?colors[0]:n===2?colors[1]:'#777b73'):colors[player.team]||'#777b73';
@@ -3641,22 +3641,27 @@
   const dealGrip='<g class="deal-grip"'+gripStyle+'>'+
     '<path d="M13 30Q10.5 28.5 9.8 24.5L6.6 17Q5.3 13.3 8.5 12.8Q10.6 12.5 12 15.4L15 21.4Q18 23.3 18.6 26L18.5 29.5" stroke="none"/>'+
     '<path d="M13 30Q10.5 28.5 9.8 24.5L6.6 17Q5.3 13.3 8.5 12.8Q10.6 12.5 12 15.4L15 21.4Q18 23.3 18.6 26" fill="none"/></g>';
-  const dealQuiet=color=>'<g class="deal-quiet" transform="translate(0 5)" stroke="white" fill="none" stroke-linecap="round">'+
+  const dealQuiet=(color,ink)=>'<g class="deal-quiet" transform="translate(0 5)" stroke="'+ink+'" fill="none" stroke-linecap="round">'+
     '<path stroke-width="1.55" d="M-5 10.36A11.5 11.5 0 1 1 7.15 9"/>'+
-    '<g fill="white" stroke="none"><ellipse cx="-3.7" cy="-3" rx="1.3" ry="1.65"/><ellipse cx="3.7" cy="-3" rx="1.3" ry="1.65"/>'+
-    '</g><g transform="translate(0 -.9) scale(1.14)"><path fill="white" stroke="none" d="M-2.9 11.65L-.94 1.05C-.65-.6 1.8-.23 1.5 1.5L.75 5.6Q2.1 5.7 3.1 6.6C4.25 4.7 6.25 6.55 5.2 8.1L3.3 11.1Q3 13.4 1 13.4H-1.65Q-3.2 13.4-2.9 11.65Z"/>'+
+    '<g fill="'+ink+'" stroke="none"><ellipse cx="-3.7" cy="-3" rx="1.3" ry="1.65"/><ellipse cx="3.7" cy="-3" rx="1.3" ry="1.65"/>'+
+    '</g><g transform="translate(0 -.9) scale(1.14)"><path fill="'+ink+'" stroke="none" d="M-2.9 11.65L-.94 1.05C-.65-.6 1.8-.23 1.5 1.5L.75 5.6Q2.1 5.7 3.1 6.6C4.25 4.7 6.25 6.55 5.2 8.1L3.3 11.1Q3 13.4 1 13.4H-1.65Q-3.2 13.4-2.9 11.65Z"/>'+
     '<path stroke="'+color+'" stroke-width=".72" d="M.65 7.35Q2.8 7.6 2.8 9M.1 9.35C3.4 9.45 2.3 12.65 .4 12.4C-1.2 12.25-.6 10.7 .4 11"/></g></g>';
-  function dealCardArt(slot,color,card){
+  function dealCardArt(slot,color,card,reverse=false){
     const suit=card&&(suitGlyph[card.jokerSuit||card.suit]||'');
     const rank=card?(card.suit==='X'?'★':rankLabel(card.rank)):'?';
     const held=dealCardState(slot)==='Hand',face=held||slot.up;
     const ink=card&&isRed(card)?'#b42d29':'#14382c';
     const corner='<text x="-10" y="-11" font-size="'+(rank==='10'?11:14)+'">'+rank+'</text><text x="-10" y="1" font-size="13">'+(suit||'')+'</text>';
-    const tag='<g class="deal-assignment" fill="white"><text x="-15" y="-12" text-anchor="start" font-size="13">'+rank+suit+'</text></g>';
-    const marks=face?corner+(held?'':'<g transform="rotate(180)">'+corner+'</g>'):
-      card?tag+dealQuiet(color):'<g transform="scale(1.1)">'+dealFish+'</g>';
-    return '<g color="white" fill="'+ink+'">'+(held?dealFingers:'')+
-      '<rect x="-18" y="-25" width="36" height="50" rx="3" fill="'+(face?'#fff9ed':color)+'" stroke="#14382c" stroke-width="2"/><rect x="-18" y="-25" width="36" height="50" rx="3" fill="none" stroke="white" stroke-width=".8"/>'+marks+(held?dealGrip:'')+'</g>';
+    // Upper fans overlap in reverse order. Keep the index on the visible edge.
+    const opposite=art=>'<g transform="rotate(180)">'+art+'</g>';
+    const visible=art=>reverse?opposite(art):art;
+    const grip=art=>reverse?'<g transform="scale(-1 1)">'+art+'</g>':art;
+    const backInk=slot.group==='table'?'#123b2b':'white';
+    const tag='<g class="deal-assignment" fill="'+backInk+'"><text x="-15" y="-12" text-anchor="start" font-size="'+(rank==='10'?10:12)+'">'+rank+suit+'</text></g>';
+    const marks=face?(held?visible(corner):corner+opposite(corner)):
+      card?visible(tag+dealQuiet(color,backInk)):'<g transform="scale(1.1)">'+dealFish+'</g>';
+    return '<g color="'+backInk+'" fill="'+ink+'">'+(held?grip(dealFingers):'')+
+      '<rect x="-18" y="-25" width="36" height="50" rx="3" fill="'+(face?'#fff9ed':color)+'" stroke="#14382c" stroke-width="2"/><rect x="-18" y="-25" width="36" height="50" rx="3" fill="none" stroke="white" stroke-width=".8"/>'+marks+(held?grip(dealGrip):'')+'</g>';
   }
   function dealFan(group,seat,color,slots,deck){
     const table=seat===null,n=slots.length,angle=table?0:360*seat/draft.playerCount;
@@ -3668,7 +3673,7 @@
       const x=table?offset:radius*Math.sin(arc);
       const y=table?0:radius*(Math.cos(arc)-1)+4;
       const tilt=-arc*180/Math.PI;
-      return '<g data-deal-slot="'+slot.key+'" data-angle="'+(angle+tilt)+'" transform="translate('+x+' '+y+') rotate('+tilt+')">'+dealCardArt(slot,color,deck.get(slot.card))+'</g>';
+      return '<g data-deal-slot="'+slot.key+'" data-angle="'+(angle+tilt)+'" transform="translate('+x+' '+y+') rotate('+tilt+')">'+dealCardArt(slot,color,deck.get(slot.card),reverse)+'</g>';
     });
     return '<svg aria-hidden="true" class="deal-fan" viewBox="0 0 '+width+' '+height+'" style="--fan-height:'+height+'px"><g text-anchor="middle" transform="translate('+width/2+' '+height/2+') rotate('+angle+')">'+(reverse?cards.reverse():cards).join('')+'</g></svg>';
   }
@@ -3773,13 +3778,13 @@
     const cards=model.slots.filter(slot=>slot.group===group),name=visualGroupLabel(group,model);
     const deck=new Map(E.makeDeck(draft).map(c=>[c.id,c]));
     const table=group==='table',color=dealSeatColor(table?null:model.order[Number(group)]);
-    return '<div class="visual-detail-head">'+visualDealButton(step,'back','‹ Back','aria-label="Back to seating diagram"',false,'visual-deal-nav')+'<b>'+escapeHtml(name)+' · '+cards.length+(cards.length===1?' card':' cards')+'</b><div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="'+group+'" data-delta="-1" aria-label="Remove a card"',visualCountDisabled(step,model,group,-1))+visualDealButton(step,'count','+','data-group="'+group+'" data-delta="1" aria-label="Add a card"',visualCountDisabled(step,model,group,1))+'</div></div>'+
+    return '<div class="visual-detail-head">'+visualDealButton(step,'back','‹ Back','aria-label="Back to seating diagram"',false,'visual-deal-nav')+'<b>'+escapeHtml(name)+' · '+cards.length+(cards.length===1?' card':' cards')+'</b><span></span></div>'+
       dealStock(step,model)+'<div class="visual-deal-cards">'+cards.map(slot=>{
         const card=deck.get(slot.card),name=card?E.cardName(card)+(card.copy===2?' (copy 2)':''):'Random card';
         const label=dealCardState(slot);
         const art='<svg aria-hidden="true" viewBox="-19 -26 38 60" overflow="visible" text-anchor="middle">'+dealCardArt(slot,color,card)+'</svg>';
         return '<div class="visual-deal-card-slot" data-deal-slot="'+slot.key+'">'+visualDealButton(step,'flip',art+'<small>'+label+'</small>','data-slot="'+slot.key+'" aria-label="'+escapeHtml(name)+', '+label+'. Change visibility"',false,'visual-card')+
-          visualDealButton(step,'pick',card?'Change':'Assign','data-slot="'+slot.key+'" aria-label="Assign card '+(slot.index+1)+': '+escapeHtml(name)+'"',false,'visual-assign')+'</div>';}).join('')+(cards.length?'':'<p class="sequence-help">No cards allocated. Tap + to add one.</p>')+'</div>';
+          visualDealButton(step,'pick',card?'Change':'Assign','data-slot="'+slot.key+'" aria-label="Assign card '+(slot.index+1)+': '+escapeHtml(name)+'"',false,'visual-assign')+'</div>';}).join('')+(cards.length?'':'<p class="sequence-help">Add cards on the seating screen.</p>')+'</div>';
   }
   function renderVisualDealDeck(step,model,sequence,slotKey){
     const deck=E.makeDeck(draft),assignments=visualAssignments(sequence),slot=model.slots.find(s=>s.key===slotKey);
@@ -3793,8 +3798,8 @@
       return visualDealButton(step,'assign',cardCellContent(card)+dots,'data-card="'+id+'" title="'+escapeHtml(details||label)+'" aria-label="'+escapeHtml(label+': '+used.length+' assigned of '+copies.length+(details?' ('+details+')':''))+'"',!slot||!available.length,'deck-count-cell visual-stock-cell assign-choice '+(used.length===copies.length?'copies-used ':'')+cardCellClasses(card,wide)+(copies.some(c=>c.id===current)?' is-current':''));
     };
     const assigned=Array.from(assignments.entries()).map(([id,entry])=>{const card=deck.find(c=>c.id===id);return '<span>'+escapeHtml((card?E.cardName(card):id)+(card?.copy===2?' @2':'')+(entry.number>stepNumber?' · reserved for step ':' · dealt by step ')+entry.number)+'</span>';}).join('');
-    return '<div class="visual-detail-head">'+visualDealButton(step,'back-deck','‹ Back','aria-label="Back from deck"',false,'visual-deal-nav')+'<b>'+(slot?'Assign card':'Opening deck')+'</b><span>'+Math.max(0,model.left)+' left</span></div>'+
-      (slot?visualDealButton(step,'random','Use a random card','data-slot="'+slot.key+'"',!slot.card,'visual-deal-nav'):'')+
+    return '<div class="visual-detail-head">'+visualDealButton(step,'back-deck','‹ Back','aria-label="Back from deck"',false,'visual-deal-nav')+'<b>'+(slot?'Assign card':'Opening deck')+'</b><span>'+(slot?'':Math.max(0,model.left)+' left')+'</span></div>'+
+      (slot?visualDealButton(step,'random','?','aria-label="Use a random card" data-slot="'+slot.key+'"',!slot.card,'visual-deal-nav'):'')+
       '<div class="deck-count-grid visual-stock-grid card-cell-grid">'+cardCellGrid(E.allCards(draft),tile)+'</div>'+
       '<div class="visual-assignment-list"><b>Specified cards ('+assignments.size+')</b>'+(assigned||'<span>None</span>')+'</div>';
   }
@@ -3907,6 +3912,7 @@
     if(action==='deck'||action==='pick'){visualDealView.deck=true;visualDealView.slot=action==='pick'?slotKey:null;render('overlay');return;}
     if(action==='back-deck'){visualDealView.deck=false;visualDealView.slot=null;render('overlay');return;}
     if(node.disabled||draft.presetBlocker)return;
+    if(action==='count'&&(visualDealView.group!==null||visualDealView.deck))return;
     const step=materializeOpening()?.find(s=>s.id===id);if(!step)return;
     if(action==='reset'){
       const before=dealSnapshot();

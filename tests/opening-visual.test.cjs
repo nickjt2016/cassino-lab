@@ -35,10 +35,13 @@ test('Visual seat and table counters, flipping, and assignment drive the actual 
   plan=h.preview().results[0];
   assert.equal(plan.allocation[1],initial.allocation[1]);
   act('select',{group:'table'});assert.match(h.popup(),/visual-deal-card-slot/);
+  assert.doesNotMatch(h.popup(),/opening-visual-count/);
   assert.doesNotMatch(h.popup(),/Tap a card to flip|Assign a specific card/);
   act('flip',{slot:'table:0'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').up,false);
   act('pick',{slot:'table:0'});assert.match(h.popup(),/visual-stock-grid/);
+  assert.match(h.popup(),/>[?]<\/button>/);assert.doesNotMatch(h.popup(),/\d+ left/);
   act('assign',{card:'S1'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').card,'S1');
+  assert.match(h.popup(),/class="deal-assignment" fill="#123b2b"/);assert.match(h.popup(),/fill="#f5c461"/);
   act('flip',{slot:'table:0'});act('back');act('deck');assert.match(h.popup(),/dealt by step 1/i);
   const deckView=h.popup();
   assert.doesNotMatch(deckView,/deck-cell-count|Counts show assigned/);
@@ -245,7 +248,8 @@ test('Deal editor animates actual slot changes in both directions, including gro
   for(const f of flights.slice(0,7))assert.match(f.frames[0].transform,/translate3d\(0px,0px/);
   for(const f of flights.slice(7))assert.match(f.frames[1].transform,/translate3d\(0px,0px/);
   change('0',1);change('0',-1);change('table',1);change('table',-1);
-  act('select',{group:'1'});change('1',1);change('1',-1);
+  act('select',{group:'1'});change('1',1);change('1',-1);assert.equal(flights.length,18);
+  act('back');change('1',1);change('1',-1);
   assert.equal(flights.length,20);
   flights.forEach((f,i)=>i%2?f.onfinish():f.oncancel());assert.equal(live.size,0);
   h.app.reduced=true;change('1',1);assert.equal(flights.length,20);
@@ -287,7 +291,9 @@ test('Player placement cycles independently of assignment and survives count edi
   act('pick',{slot});act('assign',{card:'D7'});
   act('flip',{slot});assert.equal(get().up,false);assert.equal(get().onTable,true);
   assert.ok(h.preview().warnings.some(t=>t.includes('preview-only')));
-  act('count',{group:'0',delta:'1'});assert.equal(get().onTable,true);
+  assert.doesNotMatch(h.popup(),/opening-visual-count/);
+  act('count',{group:'0',delta:'1'});assert.equal(grips(),3);
+  act('back');act('count',{group:'0',delta:'1'});act('select',{group:'0'});assert.equal(get().onTable,true);
   assert.match(h.popup(),/<small>Blind<\/small>/);assert.equal(grips(),4);
   assert.match(h.popup(),/class="deal-assignment".*?>7♦<\/text>/);
   assert.match(h.popup(),/class="deal-assignment" fill="white"/);

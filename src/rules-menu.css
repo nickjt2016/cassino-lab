@@ -1748,7 +1748,7 @@
 .opening-deal-popup .dialog .visual-deal-counter .visual-deal-btn { color:var(--menu-gold); border:none; }
 .opening-deal-popup .dialog .visual-deal-counter .visual-deal-count { color:var(--menu-white); }
 .overlay .dialog .deck-customizer-content .card-cell-grid .card-cell[data-count="0"] { border:2px dotted var(--cell-excluded-border); }
-.opening-deal-popup .dialog .visual-stock-grid .card-cell.assign-choice { opacity:1; box-shadow:none; border:1px solid var(--menu-gold-border); }
+.opening-deal-popup .dialog .visual-stock-grid .card-cell.assign-choice { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; opacity:1; box-shadow:none; border:1px solid var(--menu-gold-border); }
 .assign-choice .quantity-dots .free-copy { background:currentColor; }
 .opening-deal-popup .dialog .visual-stock-grid .card-cell.assign-choice.copies-used,
 .opening-deal-popup .dialog .visual-stock-grid .copies-used .quantity-dots {
@@ -1811,3 +1811,4 @@
 .visual-deal-editor > .visual-deal-cards { padding-top:0; }
 .deal-pack > svg { grid-area:1 / 1; }
 .deal-pack > .deal-top { position:relative; z-index:11; transform:translateZ(0); }
+.opening-deal-popup .dialog .visual-deal-editor [data-action="opening-visual-random"] { font-size:20px; }
