@@ -13,7 +13,7 @@
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.15';
+  const APP_VERSION = '0.13.16';
   let backNavigation=null;
   let availableUpdate = null;
   let updateReloading = false;
