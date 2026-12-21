@@ -1812,3 +1812,9 @@
 .deal-pack > svg { grid-area:1 / 1; }
 .deal-pack > .deal-top { position:relative; z-index:11; transform:translateZ(0); }
 .opening-deal-popup .dialog .visual-deal-editor [data-action="opening-visual-random"] { font-size:20px; }
+.visual-detail-head .deal-owner {
+  display:inline-block;
+  padding:7px 16px;
+  border-radius:6px;
+  font-weight:700;
+}

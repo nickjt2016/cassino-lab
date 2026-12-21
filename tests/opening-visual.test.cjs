@@ -41,7 +41,7 @@ test('Visual seat and table counters, flipping, and assignment drive the actual 
   act('pick',{slot:'table:0'});assert.match(h.popup(),/visual-stock-grid/);
   assert.match(h.popup(),/>[?]<\/button>/);assert.doesNotMatch(h.popup(),/\d+ left/);
   act('assign',{card:'S1'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').card,'S1');
-  assert.match(h.popup(),/class="deal-assignment" fill="#123b2b"/);assert.match(h.popup(),/fill="#f5c461"/);
+  assert.match(h.popup(),/class="deal-assignment" fill="#123d50"/);assert.match(h.popup(),/fill="#f5c461"/);
   act('flip',{slot:'table:0'});act('back');act('deck');assert.match(h.popup(),/dealt by step 1/i);
   const deckView=h.popup();
   assert.doesNotMatch(deckView,/deck-cell-count|Counts show assigned/);
@@ -296,15 +296,20 @@ test('Player placement cycles independently of assignment and survives count edi
   act('back');act('count',{group:'0',delta:'1'});act('select',{group:'0'});assert.equal(get().onTable,true);
   assert.match(h.popup(),/<small>Blind<\/small>/);assert.equal(grips(),4);
   assert.match(h.popup(),/class="deal-assignment".*?>7♦<\/text>/);
-  assert.match(h.popup(),/class="deal-assignment" fill="white"/);
+  assert.match(h.popup(),/class="deal-assignment" fill="#123d50"/);
   assert.equal((h.popup().match(/class="deal-quiet"/g)||[]).length,1);
+  assert.match(h.popup(),/class="deal-owner" style="background:#346da8/);
+  assert.doesNotMatch(h.popup(),/· [0-9]+ cards?/);
+  assert.match(h.popup(),/rx="3" fill="#f5c461"/);
+  act('back');assert.match(h.popup(),/class="deal-assignment" fill="white"/);
+  assert.match(h.popup(),/rx="3" fill="#346da8"/);act('select',{group:'0'});
   assert.equal((h.popup().match(/class="deal-assignment"/g)||[]).length,1);
   act('flip',{slot});assert.equal(get().up,false);assert.ok(!get().onTable);assert.equal(get().card,'D7');
   assert.equal(grips(),5);
   assert.equal((h.popup().match(/class="deal-fingers"/g)||[]).length,5);
   assert.doesNotMatch(h.popup(),/class="deal-assignment"/);
   assert.doesNotMatch(h.popup(),/class="deal-quiet"/);
-  assert.match(h.popup(),/>♦<\/text>/);
+  assert.match(h.popup(),/>7♦<\/text>/);
   act('back');assert.equal(grips(),9);act('select',{group:'table'});
   for(const up of [false,true]){
     act('flip',{slot:'table:0'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').up,up);
