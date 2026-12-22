@@ -3646,7 +3646,7 @@
     '<g fill="'+ink+'" stroke="none"><ellipse cx="-3.7" cy="-3" rx="1.3" ry="1.65"/><ellipse cx="3.7" cy="-3" rx="1.3" ry="1.65"/>'+
     '</g><g transform="translate(0 -.9) scale(1.14)"><path fill="'+ink+'" stroke="none" d="M-2.9 11.65L-.94 1.05C-.65-.6 1.8-.23 1.5 1.5L.75 5.6Q2.1 5.7 3.1 6.6C4.25 4.7 6.25 6.55 5.2 8.1L3.3 11.1Q3 13.4 1 13.4H-1.65Q-3.2 13.4-2.9 11.65Z"/>'+
     '<path stroke="'+color+'" stroke-width=".72" d="M.65 7.35Q2.8 7.6 2.8 9M.1 9.35C3.4 9.45 2.3 12.65 .4 12.4C-1.2 12.25-.6 10.7 .4 11"/></g></g>';
-  function dealCardArt(slot,color,card,reverse=false,backInk=slot.group==='table'?'#123b2b':'white'){
+  function dealCardArt(slot,color,card,{reverse=false,fanStep=0,backInk=slot.group==='table'?'#123b2b':'white'}={}){
     const suit=card&&(suitGlyph[card.jokerSuit||card.suit]||'');
     const rank=card?(card.suit==='X'?'★':rankLabel(card.rank)):'?';
     const held=dealCardState(slot)==='Hand',face=held||slot.up;
@@ -3655,9 +3655,12 @@
     // Upper fans overlap in reverse order. Keep the index on the visible edge.
     const opposite=art=>'<g transform="rotate(180)">'+art+'</g>';
     const visible=art=>reverse?opposite(art):art;
-    const grip=art=>reverse?'<g transform="scale(-1 1)">'+art+'</g>':art;
+    // Grip the exposed strip of each card so the next card cannot bury its thumb.
+    const scale=Math.min(1,fanStep/19);
+    const grip=art=>fanStep?'<g transform="translate('+(reverse?18:-18)+' 25) scale('+(reverse?scale:-scale)+' '+scale+') translate(-24.5 -25)">'+art+'</g>':art;
+    const heldIndex=reverse?'<g transform="translate(0 -27)">'+opposite(corner)+'</g>':corner;
     const tag='<g class="deal-assignment" fill="'+backInk+'">'+corner+'</g>';
-    const marks=face?(held?visible(corner):corner+opposite(corner)):
+    const marks=face?(held?heldIndex:corner+opposite(corner)):
       card?visible(tag+dealQuiet(color,backInk)):'<g transform="scale(1.1)">'+dealFish+'</g>';
     return '<g color="'+backInk+'" fill="'+ink+'">'+(held?grip(dealFingers):'')+
       '<rect x="-18" y="-25" width="36" height="50" rx="3" fill="'+(face?'#fff9ed':color)+'" stroke="#14382c" stroke-width="2"/><rect x="-18" y="-25" width="36" height="50" rx="3" fill="none" stroke="white" stroke-width=".8"/>'+marks+(held?grip(dealGrip):'')+'</g>';
@@ -3666,13 +3669,14 @@
     const table=seat===null,n=slots.length,angle=table?0:360*seat/draft.playerCount;
     const reverse=angle>90&&angle<270,radius=166;
     const width=table?160:174,height=table?60:angle%180?Math.min(174,Math.ceil(68+Math.min(122,24*Math.max(0,n-1))*Math.abs(Math.sin(angle*Math.PI/180)))):88;
+    const step=Math.min(table?39:24,122/Math.max(1,n-1));
     const cards=slots.map((slot,i)=>{
-      const offset=(i-(n-1)/2)*Math.min(table?39:24,122/Math.max(1,n-1));
+      const offset=(i-(n-1)/2)*step;
       const arc=table?0:offset/radius;
       const x=table?offset:radius*Math.sin(arc);
       const y=table?0:radius*(Math.cos(arc)-1)+4;
       const tilt=-arc*180/Math.PI;
-      return '<g data-deal-slot="'+slot.key+'" data-angle="'+(angle+tilt)+'" transform="translate('+x+' '+y+') rotate('+tilt+')">'+dealCardArt(slot,color,deck.get(slot.card),reverse)+'</g>';
+      return '<g data-deal-slot="'+slot.key+'" data-angle="'+(angle+tilt)+'" transform="translate('+x+' '+y+') rotate('+tilt+')">'+dealCardArt(slot,color,deck.get(slot.card),{reverse,fanStep:step})+'</g>';
     });
     return '<svg aria-hidden="true" class="deal-fan" viewBox="0 0 '+width+' '+height+'" style="--fan-height:'+height+'px"><g text-anchor="middle" transform="translate('+width/2+' '+height/2+') rotate('+angle+')">'+(reverse?cards.reverse():cards).join('')+'</g></svg>';
   }
@@ -3781,7 +3785,7 @@
       dealStock(step,model)+'<div class="visual-deal-cards">'+cards.map(slot=>{
         const card=deck.get(slot.card),name=card?E.cardName(card)+(card.copy===2?' (copy 2)':''):'Random card';
         const label=dealCardState(slot);
-        const art='<svg aria-hidden="true" viewBox="-19 -26 38 60" overflow="visible" text-anchor="middle">'+dealCardArt(slot,'#f5c461',card,false,'#123d50')+'</svg>';
+        const art='<svg aria-hidden="true" viewBox="-19 -26 38 60" overflow="visible" text-anchor="middle">'+dealCardArt(slot,'#f5c461',card,{backInk:'#123d50'})+'</svg>';
         return '<div class="visual-deal-card-slot" data-deal-slot="'+slot.key+'">'+visualDealButton(step,'flip',art+'<small>'+label+'</small>','data-slot="'+slot.key+'" aria-label="'+escapeHtml(name)+', '+label+'. Change visibility"',false,'visual-card')+
           visualDealButton(step,'pick',card?'Change':'Assign','data-slot="'+slot.key+'" aria-label="Assign card '+(slot.index+1)+': '+escapeHtml(name)+'"',false,'visual-assign')+'</div>';}).join('')+(cards.length?'':'<p class="sequence-help">Add cards on the seating screen.</p>')+'</div>';
   }

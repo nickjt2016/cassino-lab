@@ -347,3 +347,14 @@ test('Random hand and face-up table defaults respect a concealed preset on add a
     act('flip',{slot:'table:0'});act('reset');verify();
   }
 });
+test('Grips bracket each held card and follow the exposed edge in both fan directions',()=>{
+  const h=harness(),id=h.steps()[0].id;
+  h.act('open',{id});
+  const cards=h.popup().split('<g data-deal-slot="').slice(1).filter(c=>!c.startsWith('table:'));
+  assert.equal(cards.length,8);
+  for(const card of cards){
+    const fingers=card.indexOf('class="deal-fingers"'),face=card.indexOf('<rect x="-18"'),thumb=card.indexOf('class="deal-grip"');
+    assert.ok(fingers>=0&&fingers<face&&face<thumb);
+    assert.ok(card.includes(card.startsWith('0:')?'scale(-1 1)':'scale(1 1)'));
+  }
+});
