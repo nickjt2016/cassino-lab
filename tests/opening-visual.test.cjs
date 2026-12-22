@@ -393,7 +393,14 @@ test('Upper fan indices face their seat on the visible right edge, including ass
   }
 });
 test('Rows shrink before overlapping and stacks honor the 28px floor',()=>{
-  const fit=new Function(section('  function fitDealLine(', '  function positionDealMap(')+';return fitDealLine')();
+  const fit=new Function(section('  function dealSpacing(', '  function positionDealMap(')+';return fitDealLine')();
+  for(let count=2;count<=8;count++){
+    for(const width of [80,145,500]){
+      const {size,step}=fit(count,width,40,false,true);
+      assert.ok(step>0&&step<size);
+      assert.ok(size+(count-1)*step<=width+.001);
+    }
+  }
   assert.deepEqual(fit(4,200,40,false),{size:40,step:43});
   assert.deepEqual(fit(4,141,40,false),{size:33,step:36});
   assert.deepEqual(fit(4,100,40,false),{size:28,step:24});
