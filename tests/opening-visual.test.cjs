@@ -35,10 +35,13 @@ test('Visual seat and table counters, flipping, and assignment drive the actual 
   plan=h.preview().results[0];
   assert.equal(plan.allocation[1],initial.allocation[1]);
   act('select',{group:'table'});assert.match(h.popup(),/visual-deal-card-slot/);
+  assert.equal((h.popup().match(/opening-visual-count/g)||[]).length,2);
   assert.doesNotMatch(h.popup(),/Tap a card to flip|Assign a specific card/);
   act('flip',{slot:'table:0'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').up,false);
   act('pick',{slot:'table:0'});assert.match(h.popup(),/visual-stock-grid/);
+  assert.match(h.popup(),/>[?]<\/button>/);assert.doesNotMatch(h.popup(),/\d+ left/);
   act('assign',{card:'S1'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').card,'S1');
+  assert.match(h.popup(),/class="deal-assignment" fill="#123b2b"/);assert.match(h.popup(),/fill="#f5c461"/);
   act('flip',{slot:'table:0'});act('back');act('deck');assert.match(h.popup(),/dealt by step 1/i);
   const deckView=h.popup();
   assert.doesNotMatch(deckView,/deck-cell-count|Counts show assigned/);
@@ -245,7 +248,8 @@ test('Deal editor animates actual slot changes in both directions, including gro
   for(const f of flights.slice(0,7))assert.match(f.frames[0].transform,/translate3d\(0px,0px/);
   for(const f of flights.slice(7))assert.match(f.frames[1].transform,/translate3d\(0px,0px/);
   change('0',1);change('0',-1);change('table',1);change('table',-1);
-  act('select',{group:'1'});change('1',1);change('1',-1);
+  act('select',{group:'1'});change('1',1);change('1',-1);assert.equal(flights.length,18);
+  act('back');change('1',1);change('1',-1);
   assert.equal(flights.length,20);
   flights.forEach((f,i)=>i%2?f.onfinish():f.oncancel());assert.equal(live.size,0);
   h.app.reduced=true;change('1',1);assert.equal(flights.length,20);
@@ -276,43 +280,60 @@ test('Six hands plus table can exhaust the deck and return one card without losi
   act('count',{group:'table',delta:1});assert.match(h.popup(),/>0\/52</);
 });
 
-test('Player placement cycles independently of assignment and survives count edits',()=>{
+test('Personal cards move between zones without changing identity and only table cards flip',()=>{
   const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
   const slot='0:0',get=()=>h.preview().results[0].slots.find(s=>s.key===slot);
   act('open');act('select',{group:'0'});
-  const grips=()=> (h.popup().match(/class="deal-grip"/g)||[]).length;
-  assert.match(h.popup(),/<small>Hand<\/small>/);assert.equal(grips(),4);
-  act('flip',{slot});assert.equal(get().up,true);assert.equal(grips(),3);
-  assert.match(h.popup(),/<small>Exposed<\/small>/);
+  assert.equal((h.popup().match(/opening-visual-count/g)||[]).length,4);
+  assert.doesNotMatch(h.popup(),/deal-grip|deal-fingers|>Change<|>Assign</);
+  assert.match(h.popup(),/class="deal-owner" style="background:#346da8/);
+  assert.match(h.popup(),/data-zone="hand"/);
+  act('flip',{slot});assert.equal(get().up,false);assert.ok(!get().onTable);
+  act('move',{slot});assert.equal(get().up,true);assert.equal(get().onTable,true);
   act('pick',{slot});act('assign',{card:'D7'});
   act('flip',{slot});assert.equal(get().up,false);assert.equal(get().onTable,true);
   assert.ok(h.preview().warnings.some(t=>t.includes('preview-only')));
-  act('count',{group:'0',delta:'1'});assert.equal(get().onTable,true);
-  assert.match(h.popup(),/<small>Blind<\/small>/);assert.equal(grips(),4);
-  assert.match(h.popup(),/class="deal-assignment".*?>7♦<\/text>/);
-  assert.match(h.popup(),/class="deal-assignment" fill="white"/);
+  act('back');act('count',{group:'0',delta:'1'});
+  assert.match(h.popup(),/class="deal-assignment" fill="#123b2b"/);
+  assert.doesNotMatch(h.popup(),/rx="3" fill="#346da8"/);
+  act('select',{group:'0'});
+  assert.match(h.popup(),/class="deal-assignment".*?>7<\/text><text [^>]+>♦<\/text>/);
   assert.equal((h.popup().match(/class="deal-quiet"/g)||[]).length,1);
-  assert.equal((h.popup().match(/class="deal-assignment"/g)||[]).length,1);
-  act('flip',{slot});assert.equal(get().up,false);assert.ok(!get().onTable);assert.equal(get().card,'D7');
-  assert.equal(grips(),5);
-  assert.equal((h.popup().match(/class="deal-fingers"/g)||[]).length,5);
-  assert.doesNotMatch(h.popup(),/class="deal-assignment"/);
+  assert.match(h.popup(),/rx="3" fill="#f5c461"/);
+  act('flip',{slot});assert.equal(get().up,true);
+  act('flip',{slot});act('move',{slot});
+  assert.equal(get().up,false);assert.ok(!get().onTable);assert.equal(get().card,'D7');
   assert.doesNotMatch(h.popup(),/class="deal-quiet"/);
-  assert.match(h.popup(),/>♦<\/text>/);
-  act('back');assert.equal(grips(),9);act('select',{group:'table'});
+  act('back');act('select',{group:'table'});
   for(const up of [false,true]){
     act('flip',{slot:'table:0'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').up,up);
-    assert.equal(grips(),0);assert.match(h.popup(),up?/<small>Face up/:/<small>Face down/);
+    assert.doesNotMatch(h.popup(),/data-zone="hand"/);
   }
+});
+test('Separate zone counters preserve the other pile, including assigned blind cards',()=>{
+  const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
+  const cards=()=>h.preview().results[0].slots.filter(s=>s.group==='0');
+  const count=(zone,delta)=>act('count',{group:'0',zone,delta});
+  act('open');act('select',{group:'0'});
+  count('personal',-1);assert.equal(cards().length,4);
+  count('personal',1);assert.equal(cards()[4].up,true);
+  act('flip',{slot:'0:4'});act('pick',{slot:'0:4'});act('assign',{card:'S7'});
+  count('hand',-1);assert.equal(cards()[3].card,'S7');
+  assert.ok(cards()[3].onTable&&!cards()[3].up);
+  count('hand',1);assert.ok(!cards()[4].up&&!cards()[4].onTable);
+  act('pick',{slot:'0:4'});act('assign',{card:'H10'});
+  count('personal',-1);assert.equal(cards().length,4);
+  assert.equal(cards()[3].card,'H10');assert.ok(!cards()[3].onTable);
+  assert.ok(!cards().some(s=>s.card==='S7'));
 });
 test('Fish stay centered with identical artwork in the detail view and crowded fans',()=>{
   const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
   act('open');
   for(let i=0;i<4;i++)act('count',{group:'0',delta:'1'});
-  assert.equal((h.popup().match(/class="deal-grip"/g)||[]).length,12);
+  assert.equal((h.popup().match(/class="deal-grip"/g)||[]).length,2);
   assert.doesNotMatch(h.popup(),/rx="3" fill="#346da8"/);
   act('select',{group:'0'});
-  for(let i=0;i<8;i++)for(let j=0;j<2;j++)act('flip',{slot:'0:'+i});
+  for(let i=0;i<8;i++){act('move',{slot:'0:'+i});act('flip',{slot:'0:'+i});}
   act('back');
   const art=/<g transform="scale\(1.1\)"><path fill="currentColor"/g;
   assert.equal((h.popup().match(art)||[]).length,8);
@@ -335,4 +356,64 @@ test('Random hand and face-up table defaults respect a concealed preset on add a
     act('count',{group:'all',delta:'1'});verify();
     act('flip',{slot:'table:0'});act('reset');verify();
   }
+});
+test('A single grip surrounds held cards, and table cards remain in one line',()=>{
+  const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
+  act('open');
+  for(let i=0;i<6;i++)act('count',{group:'all',delta:1});
+  const html=h.popup();
+  assert.equal((html.match(/class="deal-grip"/g)||[]).length,2);
+  for(const hand of html.split('class="deal-fingers"').slice(1)){
+    assert.ok(hand.indexOf('data-line="hand"')>=0);
+    assert.ok(hand.indexOf('class="deal-grip"')>hand.indexOf('data-line="hand"'));
+  }
+  assert.ok(html.includes('<span>You</span><b>10</b>'));
+  assert.equal((html.match(/data-line="table"/g)||[]).length,1);
+  assert.equal((html.match(/data-deal-slot="table:/g)||[]).length,10);
+});
+test('Upper fan indices face their seat on the visible right edge, including assigned tens',()=>{
+  for(const count of [2,3,4,5,6]){
+    const h=harness();h.set('playerCount',count);
+    const id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
+    const group=String(Math.floor(count/2)),slot=group+':0';
+    act('open');act('select',{group});act('pick',{slot});act('assign',{card:'H10'});
+    for(const state of ['Hand','Exposed','Blind']){
+      if(state!=='Hand'){act('select',{group});act(state==='Exposed'?'move':'flip',{slot});}
+      act('back');
+      const art=h.popup().split('data-deal-slot="'+slot+'"')[1].split('</g>')[0];
+      assert.match(art,/<text x="10.8"[^>]*>10<\/text><text x="10.8"[^>]*>♥<\/text>/);
+      assert.doesNotMatch(art,/transform="rotate\(180\)"/);
+    }
+  }
+});
+test('Overlapping hands stay centered, with one clear gap before personal table cards',()=>{
+  const offsets=new Function(section('  function fanOffsets(', '  function positionDealMap(')+';return fanOffsets')();
+  for(const n of [1,4,8,15,52,108]){
+    for(const held of [0,Math.floor(n/2),n]){
+      const line=offsets(held,n-held,122,false);
+      assert.equal(line.length,n);
+      assert.ok(Math.abs(line[0]+line.at(-1))<1e-6);
+      for(let i=1;i<n;i++){
+        const delta=line[i]-line[i-1];
+        if(i===held)assert.ok(Math.abs(delta-49)<1e-6);
+        else assert.ok(delta>0&&delta<36);
+      }
+    }
+  }
+});
+test('The picker waits for the second tap and never flips a held card',()=>{
+  const actions=[],timers=new Map();
+  let next=1;
+  const tap=new Function('openingVisualAction','setTimeout','clearTimeout',
+    section('  let pendingDealTap=',"  app.addEventListener('pointerdown'")+';return tapDealCard')(
+    action=>actions.push(action),fn=>{timers.set(++next,fn);return next;},id=>timers.delete(id));
+  const card={isConnected:true,closest:()=>null};
+  tap(card,{detail:1});assert.deepEqual(actions,[]);
+  tap(card,{detail:2});assert.deepEqual(actions,['flip']);assert.equal(timers.size,0);
+  tap(card,{detail:1});
+  for(const fn of timers.values())fn();
+  assert.deepEqual(actions,['flip','pick']);
+  const held={isConnected:true,closest:()=>({})};
+  tap(held,{detail:1});tap(held,{detail:2});
+  assert.deepEqual(actions,['flip','pick','pick']);
 });

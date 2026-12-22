@@ -1,6 +1,6 @@
 {
   "name": "fishing-lab",
-  "version": "0.13.16",
+  "version": "0.13.17",
   "private": true,
   "description": "Offline single-player fishing games and configurable rules",
   "scripts": {
