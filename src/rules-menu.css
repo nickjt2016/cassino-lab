@@ -1818,3 +1818,41 @@
   border-radius:6px;
   font-weight:700;
 }
+
+/* The map uses measured card positions, independent of the control hit areas. */
+.opening-deal-popup .dialog .visual-deal-editor .visual-deal-map {
+  display:block;position:relative;min-height:0;padding:0;overflow:visible;
+}
+.opening-deal-popup .dialog .visual-deal-map .visual-deal-seat {display:contents}
+.opening-deal-popup .dialog .visual-deal-map .visual-deal-seat .visual-deal-seat-name {
+  position:absolute;display:block;max-width:none;min-height:0;padding:0;overflow:visible;
+}
+.opening-deal-popup .dialog .visual-deal-map .visual-deal-seat-name svg.deal-fan {
+  width:100%;height:100%;max-height:none;max-width:none;overflow:visible;
+}
+.opening-deal-popup .dialog .visual-deal-map .visual-deal-seat .visual-deal-counter {
+  position:absolute;display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;
+  z-index:1;max-width:none;border-radius:7px;gap:0;
+}
+.opening-deal-popup .dialog .visual-deal-map .visual-deal-counter .visual-deal-btn {
+  padding:0;min-width:0;min-height:0;font-size:17px;background:transparent;
+}
+.opening-deal-popup .dialog .visual-deal-map .visual-deal-counter .visual-deal-count {
+  font-size:12px;display:flex;gap:4px;align-items:center;justify-content:center;white-space:nowrap;
+}
+.visual-deal-map .visual-deal-count b {
+  border:1px solid var(--menu-gold);border-radius:50%;width:23px;height:23px;
+  font:700 11px/1 sans-serif;display:grid;place-items:center;background:var(--menu-forest);
+}
+.opening-deal-popup .dialog .visual-deal-map .visual-deal-table .visual-deal-seat-name::before {
+  content:"";position:absolute;inset:0 0 -18px;border-radius:11px;border:1px solid var(--menu-gold-border);
+}
+.opening-deal-popup .dialog .visual-deal-map .visual-deal-table .visual-deal-counter {outline:1px solid var(--menu-gold-border)}
+.opening-deal-popup .dialog:has(.visual-deal-map) .dialog-head>div {display:flex;align-items:center;gap:12px;flex-direction:row-reverse}
+.opening-deal-popup .dialog:has(.visual-deal-map) .dialog-head .rules-eyebrow {font-size:10px;margin:0}
+.opening-deal-popup .dialog .visual-deal-editor:has(.visual-deal-map) {gap:2px}
+.opening-deal-popup .dialog .visual-deal-editor .visual-deal-toolbar .deal-pack {width:39px}
+@media (orientation:landscape) and (max-height:400px) {
+  .opening-deal-popup > .dialog:has(.visual-deal-map) > :is(.dialog-head,.rules-footer) {padding-block:1px}
+  .opening-deal-popup > .dialog:has(.visual-deal-map) :is(.icon-close,.rules-footer .action-btn) {height:34px;min-height:34px;padding-block:0}
+}

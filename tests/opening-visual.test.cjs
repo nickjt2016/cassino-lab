@@ -310,7 +310,7 @@ test('Player placement cycles independently of assignment and survives count edi
   assert.doesNotMatch(h.popup(),/class="deal-assignment"/);
   assert.doesNotMatch(h.popup(),/class="deal-quiet"/);
   assert.match(h.popup(),/>7♦<\/text>/);
-  act('back');assert.equal(grips(),9);act('select',{group:'table'});
+  act('back');assert.equal(grips(),2);act('select',{group:'table'});
   for(const up of [false,true]){
     act('flip',{slot:'table:0'});assert.equal(h.preview().results[0].slots.find(s=>s.key==='table:0').up,up);
     assert.equal(grips(),0);assert.match(h.popup(),up?/<small>Face up/:/<small>Face down/);
@@ -320,7 +320,7 @@ test('Fish stay centered with identical artwork in the detail view and crowded f
   const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
   act('open');
   for(let i=0;i<4;i++)act('count',{group:'0',delta:'1'});
-  assert.equal((h.popup().match(/class="deal-grip"/g)||[]).length,12);
+  assert.equal((h.popup().match(/class="deal-grip"/g)||[]).length,2);
   assert.doesNotMatch(h.popup(),/rx="3" fill="#346da8"/);
   act('select',{group:'0'});
   for(let i=0;i<8;i++)for(let j=0;j<2;j++)act('flip',{slot:'0:'+i});
@@ -347,16 +347,35 @@ test('Random hand and face-up table defaults respect a concealed preset on add a
     act('flip',{slot:'table:0'});act('reset');verify();
   }
 });
-test('Grips bracket each held card and follow the exposed edge in both fan directions',()=>{
-  const h=harness(),id=h.steps()[0].id;
-  h.act('open',{id});
-  const cards=h.popup().split('<g data-deal-slot="').slice(1).filter(c=>!c.startsWith('table:'));
-  assert.equal(cards.length,8);
-  for(const card of cards){
-    const fingers=card.indexOf('class="deal-fingers"'),face=card.indexOf('<rect x="-18"'),thumb=card.indexOf('class="deal-grip"');
-    assert.ok(fingers>=0&&fingers<face&&face<thumb);
-    assert.ok(card.includes(card.startsWith('0:')?'scale(-1 1)':'scale(1 1)'));
+test('One grip brackets each hand and seat badges stay visible across the stack threshold',()=>{
+  const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
+  act('open');
+  for(let count=4;count<=9;count++){
+    const html=h.popup();
+    const hands=html.split('class="deal-fingers"').slice(1);
+    assert.equal(hands.length,2);
+    for(const hand of hands){
+      assert.ok(hand.indexOf('data-line="hand"')>=0);
+      assert.ok(hand.indexOf('class="deal-grip"')>hand.indexOf('data-line="hand"'));
+    }
+    assert.ok(html.includes('<span>You</span><b>'+count+'</b>'));
+    assert.equal(html.includes('data-line="hand" data-stack="true"'),count>8);
+    if(count<9)act('count',{group:'0',delta:'1'});
   }
+  for(let j=0;j<5;j++)act('count',{group:'table',delta:'1'});
+  assert.match(h.popup(),/data-line="table" data-stack="true"/);
+  act('count',{group:'table',delta:'-1'});
+  assert.match(h.popup(),/data-line="table" data-stack="false"/);
+  act('select',{group:'0'});
+  for(let i=0;i<6;i++){
+    act('flip',{slot:'0:'+i});
+    if(i%2)act('flip',{slot:'0:'+i});
+    if(i===4){act('back');assert.match(h.popup(),/data-line="front" data-stack="false"/);act('select',{group:'0'});}
+  }
+  act('back');
+  assert.match(h.popup(),/data-line="exposed" data-stack="true"/);
+  assert.match(h.popup(),/data-line="blind" data-stack="true"/);
+  assert.match(h.popup(),/<span>You<\/span><b>9<\/b>/);
 });
 test('Upper fan indices face their seat on the visible right edge, including assigned tens',()=>{
   for(const count of [2,3,4,5,6]){
@@ -370,6 +389,21 @@ test('Upper fan indices face their seat on the visible right edge, including ass
       const art=h.popup().split('data-deal-slot="'+slot+'"')[1].split('</text>')[0];
       assert.match(art,/<text x="15" text-anchor="end"[^>]*>10♥$/);
       assert.doesNotMatch(art,/transform="rotate\(180\)"/);
+    }
+  }
+});
+test('Rows shrink before overlapping and stacks honor the 28px floor',()=>{
+  const fit=new Function(section('  function fitDealLine(', '  function positionDealMap(')+';return fitDealLine')();
+  assert.deepEqual(fit(4,200,40,false),{size:40,step:43});
+  assert.deepEqual(fit(4,141,40,false),{size:33,step:36});
+  assert.deepEqual(fit(4,100,40,false),{size:28,step:24});
+  for(const preferred of [40,36,33,30,28]){
+    for(const space of [75,110,150,200]){
+      for(const stack of [true,false]){
+        const {size,step}=fit(8,space,preferred,stack);
+        assert.ok(size>=28&&size<=preferred);
+        assert.ok(size+step*7<=space+.001);
+      }
     }
   }
 });
