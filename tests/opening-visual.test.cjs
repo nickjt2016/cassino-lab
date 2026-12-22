@@ -358,3 +358,18 @@ test('Grips bracket each held card and follow the exposed edge in both fan direc
     assert.ok(card.includes(card.startsWith('0:')?'scale(-1 1)':'scale(1 1)'));
   }
 });
+test('Upper fan indices face their seat on the visible right edge, including assigned tens',()=>{
+  for(const count of [2,3,4,5,6]){
+    const h=harness();h.set('playerCount',count);
+    const id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
+    const group=String(Math.floor(count/2)),slot=group+':0';
+    act('open');act('select',{group});act('pick',{slot});act('assign',{card:'H10'});
+    for(const state of ['Hand','Exposed','Blind']){
+      if(state!=='Hand'){act('select',{group});act('flip',{slot});}
+      act('back');
+      const art=h.popup().split('data-deal-slot="'+slot+'"')[1].split('</text>')[0];
+      assert.match(art,/<text x="15" text-anchor="end"[^>]*>10♥$/);
+      assert.doesNotMatch(art,/transform="rotate\(180\)"/);
+    }
+  }
+});

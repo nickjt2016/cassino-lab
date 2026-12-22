@@ -14370,17 +14370,15 @@ html,body,#app{background:#005d0b;color:#fff}
     const rank=card?(card.suit==='X'?'★':rankLabel(card.rank)):'?';
     const held=dealCardState(slot)==='Hand',face=held||slot.up;
     const ink=card&&isRed(card)?'#b42d29':'#14382c';
-    const corner='<text x="-15" y="-12" text-anchor="start" font-size="'+(rank==='10'?10:card?12:14)+'">'+rank+(suit||'')+'</text>';
-    // Upper fans overlap in reverse order. Keep the index on the visible edge.
-    const opposite=art=>'<g transform="rotate(180)">'+art+'</g>';
-    const visible=art=>reverse?opposite(art):art;
+    // The fan already rotates to the seat. Only change which edge anchors the index.
+    const edge=reverse?'x="15" text-anchor="end"':'x="-15" text-anchor="start"';
+    const corner='<text '+edge+' y="-12" font-size="'+(rank==='10'?10:card?12:14)+'">'+rank+(suit||'')+'</text>';
     // Grip the exposed strip of each card so the next card cannot bury its thumb.
     const scale=Math.min(1,fanStep/19);
     const grip=art=>fanStep?'<g transform="translate('+(reverse?18:-18)+' 25) scale('+(reverse?scale:-scale)+' '+scale+') translate(-24.5 -25)">'+art+'</g>':art;
-    const heldIndex=reverse?'<g transform="translate(0 -27)">'+opposite(corner)+'</g>':corner;
     const tag='<g class="deal-assignment" fill="'+backInk+'">'+corner+'</g>';
-    const marks=face?(held?heldIndex:corner+opposite(corner)):
-      card?visible(tag+dealQuiet(color,backInk)):'<g transform="scale(1.1)">'+dealFish+'</g>';
+    const marks=face?(held?corner:corner+'<g transform="rotate(180)">'+corner+'</g>'):
+      card?tag+dealQuiet(color,backInk):'<g transform="scale(1.1)">'+dealFish+'</g>';
     return '<g color="'+backInk+'" fill="'+ink+'">'+(held?grip(dealFingers):'')+
       '<rect x="-18" y="-25" width="36" height="50" rx="3" fill="'+(face?'#fff9ed':color)+'" stroke="#14382c" stroke-width="2"/><rect x="-18" y="-25" width="36" height="50" rx="3" fill="none" stroke="white" stroke-width=".8"/>'+marks+(held?grip(dealGrip):'')+'</g>';
   }
