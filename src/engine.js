@@ -4213,8 +4213,8 @@
     if(rules.replenishment!=null&&!state.openingFlow){const conflict=replenishmentConflict(state.stock.length,n,getReplenishment(rules));if(conflict)throw Error(conflict);}
     return state;
   }
-  function newMatch(rules = rulesFor(), random = Math.random) {
-    return makeState(rules, null, [], 1, random);
+  function newMatch(rules = rulesFor(), random = Math.random, dealer = null) {
+    return makeState(rules, dealer, [], 1, random);
   }
   function specialOpeningDeal(state,random){
     const rules=state.rules,tableSize=rules.initialTableSize??4,n=state.players.length;

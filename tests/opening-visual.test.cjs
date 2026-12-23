@@ -33,7 +33,7 @@ test('Visual seat and table counters, flipping, and assignment drive the actual 
   assert.deepEqual(plan.allocation,initial.allocation.map(n=>n+1));
   act('count',{group:'1',delta:'-1'});
   plan=h.preview().results[0];
-  assert.equal(plan.allocation[1],initial.allocation[1]);
+  assert.equal(plan.allocation[plan.order[1]],initial.allocation[initial.order[1]]);
   act('select',{group:'table'});assert.match(h.popup(),/visual-deal-card-slot/);
   assert.equal((h.popup().match(/opening-visual-count/g)||[]).length,2);
   assert.doesNotMatch(h.popup(),/Tap a card to flip|Assign a specific card/);
@@ -49,7 +49,7 @@ test('Visual seat and table counters, flipping, and assignment drive the actual 
   assert.equal((deckView.match(/class="free-copy"/g)||[]).length,51);
   assert.equal((deckView.match(/<i><\/i>/g)||[]).length,1);
   act('back-deck');act('close');assert.equal(h.popup(),'');assert.doesNotMatch(h.html(),/class="visual-deal-map"\b|class="visual-deal-map" /);h.refill('when','turn');
-  const state=E.makeState(h.rules(),1,[],1,()=>.5);
+  const state=E.newMatch(h.rules(),()=>.5,0);
   assert.equal(state.table[0].card.id,'S1');
   assert.equal(state.stock.length,38);
   assert.equal(E.checkInvariants(state),null);
@@ -283,8 +283,8 @@ test('Six hands plus table can exhaust the deck and return one card without losi
 
 test('Personal cards move between zones without changing identity and only table cards flip',()=>{
   const h=harness(),id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
-  const slot='0:0',get=()=>h.preview().results[0].slots.find(s=>s.key===slot);
-  act('open');act('select',{group:'0'});
+  const slot='1:0',get=()=>h.preview().results[0].slots.find(s=>s.key===slot);
+  act('open');act('select',{group:'1'});
   assert.equal((h.popup().match(/opening-visual-count/g)||[]).length,4);
   assert.doesNotMatch(h.popup(),/deal-grip|deal-fingers|>Change<|>Assign</);
   assert.match(h.popup(),/class="deal-owner" style="background:#346da8/);
@@ -294,10 +294,10 @@ test('Personal cards move between zones without changing identity and only table
   act('pick',{slot});act('assign',{card:'D7'});
   act('flip',{slot});assert.equal(get().up,false);assert.equal(get().onTable,true);
   assert.ok(h.preview().warnings.some(t=>t.includes('preview-only')));
-  act('back');act('count',{group:'0',delta:'1'});
+  act('back');act('count',{group:'1',delta:'1'});
   assert.match(h.popup(),/class="deal-assignment" fill="#123b2b"/);
   assert.doesNotMatch(h.popup(),/rx="3" fill="#346da8"/);
-  act('select',{group:'0'});
+  act('select',{group:'1'});
   assert.match(h.popup(),/class="deal-assignment".*?>7<\/text><text [^>]+>♦<\/text>/);
   assert.equal((h.popup().match(/class="deal-quiet"/g)||[]).length,1);
   assert.match(h.popup(),/rx="3" fill="#f5c461"/);
@@ -376,7 +376,7 @@ test('Upper fan indices face their seat on the visible right edge, including ass
   for(const count of [2,3,4,5,6]){
     const h=harness();h.set('playerCount',count);
     const id=h.steps()[0].id,act=(action,data={})=>h.act(action,{id,...data});
-    const group=String(Math.floor(count/2)),slot=group+':0';
+    const group=String(h.preview().results[0].order.indexOf(Math.floor(count/2))),slot=group+':0';
     act('open');act('select',{group});act('pick',{slot});act('assign',{card:'H10'});
     for(const state of ['Hand','Exposed','Blind']){
       if(state!=='Hand'){act('select',{group});act(state==='Exposed'?'move':'flip',{slot});}
@@ -429,4 +429,22 @@ test('Opening timeline keeps distribution and card requirements inside Edit Deal
   assert.match(h.popup(),/Card requirements/);
   h.act('seating',{id});
   assert.match(h.popup(),/visual-deal-map/);
+});
+
+test('You deal, the opponent cuts and leads, and only checked targets have highlights',()=>{
+ const h=harness(),id=h.steps()[0].id;
+ h.act('open',{id});
+ assert.deepEqual(h.preview().results[0].order,[1,0]);
+ const state=E.newMatch(h.rules(),()=>.5,0);
+ assert.equal(state.dealer,0);
+ assert.equal(state.turn,1);
+ assert.match(h.popup(),/aria-label="Cutter, Opening player".*?Bot 1: 4 cards/);
+ assert.match(h.popup(),/aria-label="Dealer".*?You: 4 cards/);
+ h.act('rule',{id,index:'0'});
+ for(const group of ['0','1','table']){
+   assert.equal((h.popup().match(/deal-target-highlight/g)||[]).length,3);
+   h.act('toggle-target',{id,group});
+   assert.equal((h.popup().match(/deal-target-highlight/g)||[]).length,2);
+   h.act('select',{id,group});
+ }
 });

@@ -1935,3 +1935,7 @@
 #rules-area-deal .sequence-step-toggle[aria-haspopup] > span:last-child {display:none}
 .dialog .rules-header:has(.opening-reset) #setup-dialog-title:focus {outline:none}
 .opening-deal-popup .dialog:has(.visual-deal-map) .dialog-head>div {justify-content:flex-end;flex:1}
+.visual-deal-map .deal-target-highlight {
+  position:absolute;pointer-events:none;border-radius:13px;
+  background:#eacd7221;border:1px solid #eacd7299;
+}

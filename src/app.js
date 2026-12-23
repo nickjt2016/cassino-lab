@@ -1031,7 +1031,7 @@
       hasSavedMatch = true;
     }
   } catch (error) { /* local storage may be unavailable on file:// */ }
-  if (!game) game = E.newMatch();
+  if (!game) game = E.newMatch(undefined,Math.random,0);
   try {
     const stored = JSON.parse(localStorage.getItem(CUSTOM_STORE) || 'null');
     if (stored && typeof stored === 'object') customRules = E.normalizeRules(stored);
@@ -3518,7 +3518,7 @@
     return sequence.map((step,index)=>({...step,id:String(step.id??'step-'+index)}));
   }
   function openingPreview(){
-    return E.openingSequencePreview?E.openingSequencePreview(draft):{results:[],errors:[],warnings:[],valid:true};
+    return E.openingSequencePreview?E.openingSequencePreview(draft,{dealer:0}):{results:[],errors:[],warnings:[],valid:true};
   }
   function stepRequirements(step){return step.rules?.length?step.rules:step.rule?[step.rule]:[];}
   function openingField(step,key,label,options,extra={}){
@@ -3567,7 +3567,7 @@
   }
 
   function visualDealModel(step,index,preview,result){
-    const n=draft.playerCount,deck=E.makeDeck(draft),dealer=draft.turnDirection===-1?1:n-1;
+    const n=draft.playerCount,deck=E.makeDeck(draft),dealer=0;
     const order=result?.order||Array.from({length:n},(_,i)=>E.seatAfter(draft,dealer,i+1));
     const before=result?.before??preview.results?.[index-1]?.after??deck.length;
     const beforeAllotted=result?.beforeAllotted||Array.from({length:n},(_,i)=>(preview.results||[]).slice(0,index).reduce((sum,p)=>sum+(p.allocation?.[i]||0),0));
@@ -3750,9 +3750,10 @@
       position(counter,x,barY,barW,barH);
       const marks=counter.querySelector?.('.role-marks');
       if(marks){
-        marks.style.top=below?'auto':'0px';
-        marks.style.bottom=below?'0px':'auto';
-        marks.style.transform='translate(-50%,'+(below?'50%':'-50%')+')';
+        const under=below&&n!==2;
+        marks.style.top=under?'auto':'0px';
+        marks.style.bottom=under?'0px':'auto';
+        marks.style.transform='translate(-50%,'+(under?'50%':'-50%')+')';
       }
       const reverse=angle>90&&angle<270;
       if(wide&&Number(svg.dataset.direction)>90&&Number(svg.dataset.direction)<270){
@@ -3773,6 +3774,12 @@
       const bw=Math.min(2*Math.min(x,w-x),side&&!wide?barW:Math.max(54,(length+42)*scale));
       const bh=Math.max(34,Math.min(side&&!wide?(length+54)*scale:78*scale,2*(Math.abs(barY-cy)-barH/2)));
       position(button,x,cy,bw,bh);
+      const highlight=seat.querySelector('.deal-target-highlight');
+      if(highlight){
+        const top=Math.min(barY-barH/2,cy-bh/2),bottom=Math.max(barY+barH/2,cy+bh/2);
+        const width=Math.min(!wide&&n>=4?barW:Math.max(bw,barW)+2,2*Math.min(x,w-x));
+        position(highlight,x,(top+bottom)/2,width,bottom-top+6);
+      }
       svg.firstElementChild.setAttribute('transform','translate('+bw/2+' '+bh/2+') rotate('+angle+') scale('+scale+')');
       for(const [i,card] of [...(reverse?hands.reverse():hands),...(reverse?front.reverse():front)].entries()){
         card.dataset.angle=angle-(table?0:offsets[i]/radius*180/Math.PI);
@@ -3878,7 +3885,7 @@
   }
   function renderVisualDealMap(step,model){
     const picking=visualDealView.ruleSelection;
-    const dealer=draft.turnDirection===-1?1:draft.playerCount-1;
+    const dealer=0;
     function roleMarks(seat){
       if(seat===null)return '';
       const roles=[0,1,2].filter(i=>seat===E.seatAfter(draft,dealer,i-1));
@@ -3896,6 +3903,7 @@
       return '<span hidden data-seat-color="'+color+'"></span>'+dealFan(seat,model.slots.filter(slot=>slot.group===group),deck);
     };
     const control=(group,count,label,row,column,span=1,seat=null)=>'<div class="visual-deal-seat'+(group==='table'?' visual-deal-table':'')+'" style="grid-column:'+column+';grid-row:'+row+' / span '+span+'" data-deal-group="'+group+'" data-row="'+row+'" data-col="'+column+'">'+
+      (picking&&picking.targets.includes(seat??'table')?'<span class="deal-target-highlight" aria-hidden="true"></span>':'')+
       visualDealButton(step,'select',seatFace(seat,label,group), 'data-group="'+group+'" aria-label="Edit '+escapeHtml(label)+' cards"',false,'visual-deal-seat-name'+(seat===null?'':' visual-deal-seat-shape'))+
       '<div class="visual-deal-counter">'+roleMarks(seat)+(picking?check(group,seat,label):visualDealButton(step,'count','−','data-group="'+group+'" data-delta="-1" aria-label="Remove one card from '+escapeHtml(label)+'"',visualCountDisabled(step,model,group,-1))+
       visualDealButton(step,'select','<span>'+escapeHtml(label)+'</span><b>'+count+'</b>','style="--seat:'+ (seat===null?'transparent':dealSeatColor(seat)) +'" data-group="'+group+'" data-deal-count="'+count+'" aria-label="'+escapeHtml(label)+': '+count+' cards. Edit cards"',false,'visual-deal-count')+
@@ -4070,7 +4078,7 @@
    return i===0?'<svg class="mark" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="5.5" cy="6" r="3.2"/><circle cx="5.5" cy="18" r="3.2"/><path d="M8 8 21 20M8 16 21 4"/></svg>':'<span class="mark letter" aria-hidden="true">'+(i===1?'D':'L')+'</span>';
   }
   function openDealEditor(gameRules,targets,original,ruleNumber,played,onFinish){
-   const players=gameRules.playerCount,dealer=gameRules.turnDirection===-1?1:players-1;
+   const players=gameRules.playerCount,dealer=0;
    const host=document.createElement('div');
    host.id='deal-rule-editor';
    const shadow=host.attachShadow({mode:'open'});
@@ -4133,6 +4141,7 @@
   .latest .blank{min-width:58px}
   .word.rangeDash{min-width:30px;text-align:center}.word.rangeDash:after{display:none}
 
+  #pop #choices>button.spacePick{background:transparent;color:inherit}
   #choices .spacePick::after{content:"";width:20px;height:20px;display:grid;place-items:center;border:1px solid var(--gold);border-radius:5px}
   #choices .spacePick[aria-checked=true]::after{content:"✓";background:var(--gold);color:var(--green);font-size:16px}
   #body .joinChoice{display:inline-block;white-space:nowrap;background:#1d4938;padding:0 9px;margin:2px 2px;font-size:.88em}
@@ -5342,7 +5351,7 @@
     app.querySelector('#menu-tab-'+key)?.focus({preventScroll:true});
   }
   function renderOpeningRules(rules){
-    const sequence=openingSteps(rules),preview=E.openingSequencePreview?.(rules);
+    const sequence=openingSteps(rules),preview=E.openingSequencePreview?.(rules,{dealer:0});
     const steps=sequence.map((step,index)=>{
       const result=preview?.results?.[index];
       let text=step.kind==='legacy'?step.description||step.label:result?.text||OPENING_NAMES[step.kind]||step.kind;
@@ -5691,7 +5700,7 @@
   function startNewMatch(rules = game.rules, ask = true) {
     if (ask && game.phase === 'playing') return showThemedConfirmation('Restart game?', 'Your current match will be replaced.', 'Restart', ()=>startNewMatch(rules, false));
     let next;
-    try{next=E.newMatch(rules);}catch(error){dealFailure='Could not complete the opening: '+error.message;toast=dealFailure;render(modal?'overlay':'full');return false;}
+    try{next=E.newMatch(rules,Math.random,0);}catch(error){dealFailure='Could not complete the opening: '+error.message;toast=dealFailure;render(modal?'overlay':'full');return false;}
     if (pendingBot !== null) { clearTimeout(pendingBot); pendingBot = null; }
     cancelMotion();
     busy = false; game = next; checkpoint = null; modal = ''; exitReturnModal = ''; toast = '';dealFailure=''; lastMotion = 'deal';
