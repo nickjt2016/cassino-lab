@@ -13,7 +13,7 @@
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.17';
+  const APP_VERSION = '0.13.18';
   let backNavigation=null;
   let availableUpdate = null;
   let updateReloading = false;
@@ -2257,7 +2257,7 @@
       }
       return;
     }
-    const key=openingDealPopupId+':'+(visualDealView.deck?'deck:'+String(visualDealView.slot||''):visualDealView.group==null?'seating':'hand:'+visualDealView.group);
+    const key=openingDealPopupId+':'+(visualDealView.options?'options':visualDealView.deck?'deck:'+String(visualDealView.slot||''):visualDealView.group==null?'seating':'hand:'+visualDealView.group);
     if(!popup){
       cancelWindowTransition('main');cancelWindowTransition('deal');
       root.insertAdjacentHTML('beforeend','<div class="overlay opening-deal-popup" role="presentation"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="opening-deal-popup-title">'+markup+'</section></div>');
@@ -3492,7 +3492,7 @@
       if(option.type==='number')return ruleNumber(option.key,option.label,option.min??0,option.max??1000,false,option.hint||'');
       return ruleSelect(option.key,option.label,option.options||[],false,option.hint||'');
     }).join('');
-    return '<section class="rules-page-section" id="rules-area-'+key+'" '+(typeof newGameStage!=='undefined'&&newGameStage==='category'?'role="region" aria-label="'+escapeHtml(title)+'"':'role="tabpanel" aria-labelledby="rules-tab-'+key+'" tabindex="0"')+(activeRulesTab()===key?'':' hidden')+'>'+(key==='players'&&typeof newGameStage!=='undefined'&&newGameStage==='category'?'':'<div class="rules-page-heading"><h3>'+title+'</h3><small>'+escapeHtml(summary)+'</small></div>')+notes+'<div class="rules-page-body">'+content+(mechanics?ruleGroup('Variant mechanics',mechanics):'')+'</div></section>';
+    return '<section class="rules-page-section" id="rules-area-'+key+'" '+(typeof newGameStage!=='undefined'&&newGameStage==='category'?'role="region" aria-label="'+escapeHtml(title)+'"':'role="tabpanel" aria-labelledby="rules-tab-'+key+'" tabindex="0"')+(activeRulesTab()===key?'':' hidden')+'>'+(['players','deal'].includes(key)&&typeof newGameStage!=='undefined'&&newGameStage==='category'?'':'<div class="rules-page-heading"><h3>'+title+'</h3><small>'+escapeHtml(summary)+'</small></div>')+notes+'<div class="rules-page-body">'+content+(mechanics?ruleGroup('Variant mechanics',mechanics):'')+'</div></section>';
   }
   function renderLab(){
     let results='';
@@ -3902,7 +3902,7 @@
       visualDealButton(step,'count','+','data-group="'+group+'" data-delta="1" aria-label="Add one card to '+escapeHtml(label)+'"',visualCountDisabled(step,model,group,1)))+'</div></div>';
     const controls=model.order.map((seat,i)=>{const [row,column,span=1]=positions[seat];return control(String(i),model.counts[i],visualGroupLabel(String(i),model),row,column,span,seat);}).join('');
     const all=model.counts.concat(model.table),canAdd=model.left>=all.length,canRemove=all.some(v=>v>0);
-    return '<svg class="deal-flight-layer" text-anchor="middle" aria-hidden="true"></svg><div class="visual-deal-toolbar">'+dealStock(step,model)+(picking?'<b>Apply rule to</b>':'<div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="all" data-delta="-1" aria-label="Remove one card from every nonempty destination"',!canRemove)+visualDealButton(step,'count','+','data-group="all" data-delta="1" aria-label="Add one card to every destination"',!canAdd)+'</div>'+visualDealButton(step,'reset','↻','aria-label="Reset to default"',false,'deal-reset'))+'</div>'+
+    return '<svg class="deal-flight-layer" text-anchor="middle" aria-hidden="true"></svg><div class="visual-deal-toolbar">'+dealStock(step,model)+(picking?'<b>Apply rule to</b>':'<div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="all" data-delta="-1" aria-label="Remove one card from every nonempty destination"',!canRemove)+visualDealButton(step,'count','+','data-group="all" data-delta="1" aria-label="Add one card to every destination"',!canAdd)+'</div>'+visualDealButton(step,'options','Options','aria-label="Distribution rules and card requirements"',false,'deal-settings-button')+visualDealButton(step,'reset','↻','aria-label="Reset to default"',false,'deal-reset'))+'</div>'+
       '<div class="visual-deal-map" data-player-count="'+n+'">'+controls+control('table',model.table,'Table',2,2,2)+'</div>'+
       dealRuleRow(step);
   }
@@ -3984,7 +3984,7 @@
   function renderDealStep(step,index,preview,result){
     const model=visualDealModel(step,index,preview,result);
     const counts='Players '+(new Set(model.counts).size===1?model.counts[0]:'Mixed')+' · Table '+model.table;
-    return '<button type="button" class="opening-deal-launch new-game-menu-row" data-action="opening-visual-open" data-id="'+escapeHtml(step.id)+'" aria-haspopup="dialog" '+(draft.presetBlocker?'disabled':'')+'><span><b>Edit dealt cards</b><small>'+escapeHtml(counts)+' · Deck '+Math.max(0,model.left)+'/'+E.makeDeck(draft).length+'</small></span><span aria-hidden="true" class="new-game-chevron">›</span></button>'+renderVisualDealOptions(step,index,model)+renderOpeningRequirements(step);
+    return '<button type="button" class="opening-deal-launch new-game-menu-row" data-action="opening-visual-open" data-id="'+escapeHtml(step.id)+'" aria-label="Edit dealt cards: '+escapeHtml(counts)+'" aria-haspopup="dialog" '+(draft.presetBlocker?'disabled':'')+'><span><b>Edit Deal</b><small>'+escapeHtml(counts)+' · Deck '+Math.max(0,model.left)+'/'+E.makeDeck(draft).length+'</small></span><span aria-hidden="true" class="new-game-chevron">›</span></button>';
   }
   function renderOpeningDealPopup(){
     if(!openingDealPopupId||!draft)return '';
@@ -3992,7 +3992,7 @@
     if(!step||step.kind!=='deal')return '';
     const preview=openingPreview(),result=preview.results?.find(r=>String(r.id)===step.id)||preview.results?.[index];
     const model=visualDealModel(step,index,preview,result),active=visualDealView.id===step.id?visualDealView:{},group=active.group;
-    const view=active.deck?renderVisualDealDeck(step,model,openingSteps(),active.slot):group!=null&& (group==='table'||model.order[Number(group)]!=null)?renderVisualDealHand(step,model,group):renderVisualDealMap(step,model);
+    const view=active.options?'<div class="deal-settings">'+visualDealButton(step,'seating','‹ Back to deal','',false,'visual-deal-nav')+renderVisualDealOptions(step,index,model)+renderOpeningRequirements(step)+'</div>':active.deck?renderVisualDealDeck(step,model,openingSteps(),active.slot):group!=null&& (group==='table'||model.order[Number(group)]!=null)?renderVisualDealHand(step,model,group):renderVisualDealMap(step,model);
     const orphaned=Object.entries(step.visual?.slots||{}).filter(([key])=>!model.slots.some(slot=>slot.key===key));
     const conflicts=orphaned.length?'<div class="visual-orphaned"><b>Assignments outside the current deal</b>'+orphaned.map(([key,record])=>'<div><span>'+escapeHtml(key+(record.card?' · '+record.card:''))+'</span>'+visualDealButton(step,'remove-slot','Remove','data-slot="'+escapeHtml(key)+'"',false,'visual-deal-nav')+'</div>').join('')+'</div>':'';
     return '<div class="dialog-head rules-header"><div><p class="rules-eyebrow">OPENING · STEP '+(index+1)+'</p><h2 id="opening-deal-popup-title" tabindex="-1">Edit Deal</h2></div><button type="button" class="icon-close" data-action="opening-visual-close" data-id="'+escapeHtml(step.id)+'" aria-label="Close dealt cards">×</button></div>'+
@@ -4905,6 +4905,9 @@
     const preview=openingPreview(),result=preview.results?.find(r=>String(r.id)===id),model=visualDealModel(old,index,preview,result);
     if(visualDealView.id!==id)visualDealView={id,group:null,deck:false,slot:null};
     const group=node.dataset.group,slotKey=node.dataset.slot,value=node.dataset.value;
+    if(action==='options'||action==='seating'){
+      visualDealView.options=action==='options';render('overlay');return;
+    }
     if(action==='rule'){
       const idx=Number(node.dataset.index);
       const targets=old.sentences?.[idx]?.targets||[...model.order,'table'];
@@ -5076,14 +5079,14 @@
     const expanded=openingEditorId===null?sequence.find(s=>s.kind!=='begin')?.id:openingEditorId;
     const items=sequence.map((step,index)=>{
       const result=preview.results?.find(r=>String(r.id)===step.id)||preview.results?.[index],error=result?.error;
-      if(step.kind==='begin')return '<div class="sequence-begin"><span class="sequence-number">'+(index+1)+'</span><span><b>Begin normal play</b><small>End of opening sequence</small></span></div>';
-      const show=expanded===step.id,title=step.kind==='legacy'?(step.label||'Variant opening'):OPENING_NAMES[step.kind]||step.kind;
+      if(step.kind==='begin')return '<div class="sequence-begin"><span class="sequence-number"><svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 21V4q4-3 8 0t7 0v10q-3 3-7 0t-8 0"/></svg></span><b>Begin normal play</b></div>';
+      const show=step.kind==='deal'||expanded===step.id,title=step.kind==='legacy'?(step.label||'Variant opening'):OPENING_NAMES[step.kind]||step.kind;
       const actions=legacy?'':'<details class="sequence-step-actions" id="opening-actions-'+escapeHtml(step.id)+'"><summary aria-label="Step '+(index+1)+' actions">⋯</summary><div><button type="button" data-action="opening-move" data-id="'+escapeHtml(step.id)+'" data-direction="-1" '+(index===0?'disabled':'')+'>Move up</button><button type="button" data-action="opening-move" data-id="'+escapeHtml(step.id)+'" data-direction="1" '+(index>=sequence.length-2?'disabled':'')+'>Move down</button><button type="button" data-action="opening-delete" data-id="'+escapeHtml(step.id)+'">Delete step</button></div></details>';
-      return '<section class="sequence-step'+(error?' has-rule-conflict':'')+'" id="opening-step-'+escapeHtml(step.id)+'"><div class="sequence-step-heading"><button type="button" class="sequence-step-toggle" data-action="opening-toggle" data-id="'+escapeHtml(step.id)+'" aria-expanded="'+show+'" aria-controls="opening-body-'+escapeHtml(step.id)+'"><span class="sequence-number">'+(index+1)+'</span><span><b>'+escapeHtml(title)+'</b>'+(!show&&result?.text?'<small>'+escapeHtml(result.text)+'</small>':'')+'</span><span aria-hidden="true">'+(show?'⌃':'⌄')+'</span></button>'+actions+'</div><div class="sequence-step-body" id="opening-body-'+escapeHtml(step.id)+'"'+(show?'':' hidden')+'>'+renderOpeningStepBody(step,index,preview,result)+(result?.text||error?'<p class="sequence-calculation'+(error?' rule-error':'')+'" id="opening-calculation-'+escapeHtml(step.id)+'" aria-live="polite">'+escapeHtml(error||result.text)+'</p>':'')+'</div></section>';
+      return '<section class="sequence-step'+(error?' has-rule-conflict':'')+'" id="opening-step-'+escapeHtml(step.id)+'"><div class="sequence-step-heading"><button type="button" class="sequence-step-toggle" data-action="'+(step.kind==='deal'?'opening-visual-open':'opening-toggle')+'" data-id="'+escapeHtml(step.id)+'" '+(step.kind==='deal'?'aria-haspopup="dialog"':'aria-expanded="'+show+'" aria-controls="opening-body-'+escapeHtml(step.id)+'"')+ruleControlAttributes('openingSequence')+'><span class="sequence-number">'+(index+1)+'</span><span><b>'+escapeHtml(title)+'</b>'+(!show&&result?.text?'<small>'+escapeHtml(result.text)+'</small>':'')+'</span><span aria-hidden="true">'+(step.kind==='deal'?'':show?'⌃':'⌄')+'</span></button>'+actions+'</div><div class="sequence-step-body" id="opening-body-'+escapeHtml(step.id)+'"'+(show?'':' hidden')+'>'+renderOpeningStepBody(step,index,preview,result)+(error||step.kind!=='deal'&&result?.text?'<p class="sequence-calculation'+(error?' rule-error':'')+'" id="opening-calculation-'+escapeHtml(step.id)+'" aria-live="polite">'+escapeHtml(error||result.text)+'</p>':'')+'</div></section>';
     });
     const terminal=items.pop()||'';
-    const add=legacy?renderLegacyOpeningControls()+'<button type="button" class="rules-reset sequence-replace" data-action="opening-replace">Replace with a custom opening sequence</button>':'<details class="sequence-add" id="opening-add"><summary>+ Add step <span aria-hidden="true">⌄</span></summary><div>'+['deal','bid','reveal','play'].map(kind=>'<button type="button" data-action="opening-add" data-value="'+kind+'" '+(draft.presetBlocker||kind==='play'&&sequence.some(s=>s.kind==='play')?'disabled':'')+'>'+OPENING_NAMES[kind]+'</button>').join('')+'</div></details>';
-    return '<div '+ruleRowAttributes('openingSequence','opening-sequence')+'><h4 class="sequence-section-heading rules-label">'+ruleLabel('openingSequence','Opening sequence')+'</h4>'+items.join('')+add+terminal+ruleIssueNote('openingSequence')+'</div>'+renderReplenishment();
+    const add=legacy?renderLegacyOpeningControls()+'<button type="button" class="rules-reset sequence-replace" data-action="opening-replace">Replace with a custom opening sequence</button>':'<details class="sequence-add" id="opening-add"><summary><span class="sequence-number" aria-hidden="true">+</span>Add step</summary><div>'+['deal','bid','reveal','play'].map(kind=>'<button type="button" data-action="opening-add" data-value="'+kind+'" '+(draft.presetBlocker||kind==='play'&&sequence.some(s=>s.kind==='play')?'disabled':'')+'>'+OPENING_NAMES[kind]+'</button>').join('')+'</div></details>';
+    return '<div '+ruleRowAttributes('openingSequence','opening-sequence')+'><div class="opening-track">'+items.join('')+add+terminal+'</div>'+(rulesFieldIssues.has('openingSequence')?'<span class="rules-label">'+ruleWarningIcon()+'</span>':'')+ruleIssueNote('openingSequence')+'</div>'+renderReplenishment();
   }
   function materializeOpening(){
     const sequence=openingSteps();
@@ -5297,10 +5300,12 @@
     }else if(category){
       content=renderAllRules();
     }
-    if(!choice&&stage!=='customize'&&!(category&&rulesSection==='lab')){
+    const opening=category&&rulesSection==='deal';
+    const resetOpening=opening?'<button type="button" class="opening-reset" aria-label="Reset opening to default" data-action="reset-defaults" data-value="deal" '+(draft.presetBlocker?'disabled':'')+'><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg></button>':'';
+    if(!opening&&!choice&&stage!=='customize'&&!(category&&rulesSection==='lab')){
       content=resetAction(stage==='preset'?'preset':rulesSection,category&&draft.presetBlocker)+content;
     }
-    return '<div class="dialog-head rules-header"><div>'+back+'<h2 id="setup-dialog-title" tabindex="-1">'+escapeHtml(title)+'</h2></div></div>'+
+    return '<div class="dialog-head rules-header"><div>'+back+resetOpening+'<h2 id="setup-dialog-title" tabindex="-1">'+escapeHtml(title)+'</h2></div></div>'+
       '<div class="dialog-content variations-content unified-setup rules-content new-game-content'+(stage==='customize'?' customize-hub':choice?' new-game-choice':'')+'" data-setup-frame="fixed">'+content+'</div>'+(choice?'':rulesFooter(stage==='customize'));
   }
   function renderSettings(){
@@ -6843,6 +6848,7 @@
     if(closeThemedChoice())return true;
     if(modal==='settings'){
       if(openingDealPopupId){
+        if(visualDealView.options){visualDealView.options=false;render('overlay');return true;}
         if(visualDealView.ruleSelection){delete visualDealView.ruleSelection;render('overlay');return true;}
         if(visualDealView.deck){visualDealView.deck=false;visualDealView.slot=null;render('overlay');}
         else if(visualDealView.group!=null){visualDealView.group=null;visualDealView.slot=null;render('overlay');}
@@ -6875,7 +6881,7 @@
     if(modal==='settings'){
       depth+=Math.max(0,setupPageDepth(mainWindowKey())-1);
       if(visualDealView.ruleSelection&&openingDealPopupId)depth+=1+Number(!!dealEditor)+Number(!!dealEditor?.popup());
-      if(openingDealPopupId)depth+=1+Number(visualDealView.group!=null)+Number(visualDealView.deck);
+      if(openingDealPopupId)depth+=1+Number(!!visualDealView.options)+Number(visualDealView.group!=null)+Number(visualDealView.deck);
       depth+=Number(!!presetFilterOpen)+Number(!!presetPickerOpen)+Number(!!(valuePickerOpen||pointPickerOpen));
       if(variantEditorMode&&(!newGameStage||newGameStage==='preset'))depth++;
       if(rulesIssuesOpen)depth++;

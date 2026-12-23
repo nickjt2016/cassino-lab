@@ -418,3 +418,15 @@ test('The picker waits for the second tap and never flips a held card',()=>{
   tap(held,{detail:1});tap(held,{detail:2});
   assert.deepEqual(actions,['flip','pick','pick']);
 });
+
+test('Opening timeline keeps distribution and card requirements inside Edit Deal options',()=>{
+  const h=harness(),id=h.steps()[0].id;
+  assert.match(h.html(),/opening-track/);
+  assert.doesNotMatch(h.html(),/End of opening sequence|visual-deal-options|<span>Card requirements<\/span>/);
+  h.act('open',{id});
+  h.act('options',{id});
+  assert.match(h.popup(),/Distribution rules/);
+  assert.match(h.popup(),/Card requirements/);
+  h.act('seating',{id});
+  assert.match(h.popup(),/visual-deal-map/);
+});

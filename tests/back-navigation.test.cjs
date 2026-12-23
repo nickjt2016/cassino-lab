@@ -110,3 +110,10 @@ test('Back closes the rule before the target checklist and deal circle',()=>{
  picker.back();assert.equal(picker.state().visualDealView.ruleSelection,undefined);
  assert.equal(picker.state().openingDealPopupId,'deal');
 });
+
+test('Back from deal options returns to seating before closing the deal',()=>{
+ const h=route({openingDealPopupId:'deal',visualDealView:{options:true}});
+ h.back();assert.equal(h.state().visualDealView.options,false);
+ assert.equal(h.state().openingDealPopupId,'deal');
+ h.back();assert.equal(h.state().openingDealPopupId,null);
+});

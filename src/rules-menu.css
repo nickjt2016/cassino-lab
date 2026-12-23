@@ -1905,3 +1905,33 @@
 .rule-check span{width:19px;height:19px;border:1px solid var(--menu-gold);border-radius:4px;line-height:17px}
 .rule-check[aria-checked=true] span{background:var(--menu-gold);color:var(--menu-forest)}
 .opening-deal-popup .dialog .visual-deal-toolbar .deal-reset{font-size:23px}
+
+/* Opening: a single sequence rail, ending before replenishment. */
+.dialog .rules-header:has(.opening-reset){position:relative}
+.dialog .rules-header .opening-reset{position:absolute;top:7px;right:10px;display:grid;place-items:center;color:var(--menu-gold);background:none;border:none;width:44px;height:44px;padding:0}
+#rules-area-deal .opening-track{position:relative;padding-top:6px}
+#rules-area-deal .opening-track:before{content:"";position:absolute;left:14px;top:30px;bottom:23px;width:1px;background:#ebcf8066}
+#rules-area-deal .opening-track :is(.sequence-step,.sequence-add,.sequence-begin){position:relative;margin:0;background:none;border:0;padding:0}
+#rules-area-deal .sequence-step-toggle,#rules-area-deal .sequence-begin,#rules-area-deal .sequence-add>summary{display:flex;align-items:center;justify-content:start;gap:12px;padding:0;min-height:46px}
+#rules-area-deal .sequence-step-toggle b{font-size:17px}
+#rules-area-deal .sequence-step-toggle .sequence-number,#rules-area-deal .sequence-add>summary .sequence-number,#rules-area-deal .sequence-begin .sequence-number{display:grid;place-items:center;width:29px;min-width:29px;height:29px;border:0;border-radius:50%;color:#123b2b;background:var(--menu-gold);font:700 15px/1 system-ui}
+#rules-area-deal .sequence-begin .sequence-number{background:#1c4a38;border:1px solid #67836a;color:var(--menu-gold)}
+#rules-area-deal .sequence-begin b{font-size:16px}
+#rules-area-deal .sequence-step>.sequence-step-body{padding:5px 0 12px 41px}
+#rules-area-deal .opening-deal-launch{padding:12px;margin:0;background:#1c4a38;border:0;border-radius:9px;gap:3px}
+#rules-area-deal .opening-deal-launch b{color:var(--menu-gold);font-size:16px}
+#rules-area-deal .opening-deal-launch small{font-size:clamp(12px,3.65vw,14px);margin-top:5px;line-height:1.45}
+#rules-area-deal .sequence-add{margin:4px 0 16px}
+#rules-area-deal .sequence-add>summary{color:var(--menu-gold);border:0;background:none}
+#rules-area-deal .sequence-add>summary .sequence-number{background:var(--menu-forest);color:var(--menu-gold);font-size:21px;font-weight:400;border:1px solid}
+#rules-area-deal .sequence-add>div{margin-left:41px}
+#rules-area-deal .sequence-step-actions>summary{color:var(--menu-gold)}
+#rules-area-deal .sequence-section-heading{margin:22px 0 0;padding:21px 0 8px;border-top:1px solid var(--menu-line);letter-spacing:1.4px;font-size:12px}
+#rules-area-deal .sequence-refill summary{padding:12px 0}
+.opening-deal-popup .dialog .visual-deal-toolbar button.deal-settings-button{font-size:13px;padding:0 8px;width:auto;min-height:36px}
+.opening-deal-popup .dialog .visual-deal-editor:has(.deal-settings){display:block;height:auto;padding:8px}
+.deal-settings .sequence-requirements{margin:12px 0}
+.deal-settings .visual-deal-nav{min-height:42px}
+#rules-area-deal .sequence-step-toggle[aria-haspopup] > span:last-child {display:none}
+.dialog .rules-header:has(.opening-reset) #setup-dialog-title:focus {outline:none}
+.opening-deal-popup .dialog:has(.visual-deal-map) .dialog-head>div {justify-content:flex-end;flex:1}
