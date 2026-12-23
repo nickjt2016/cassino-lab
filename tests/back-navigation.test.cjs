@@ -36,7 +36,7 @@ test('reload at stale guard restores main menu and a restricted History API does
 });
 const routeSource=slice('  function navigateScreenBack(){','  // Count the screens Back');
 function route(initial={}){
- const state={screen:'home',modal:'settings',newGameStage:'category',openingDealPopupId:null,visualDealView:{group:null,deck:false,slot:null},deckEditorCounts:null,presetFilterOpen:false,presetPickerOpen:false,valuePickerOpen:false,pointPickerOpen:false,rulesIssuesOpen:false,variantEditorMode:'',choiceOpen:false,...initial};
+ const state={dealEditor:null,screen:'home',modal:'settings',newGameStage:'category',openingDealPopupId:null,visualDealView:{group:null,deck:false,slot:null},deckEditorCounts:null,presetFilterOpen:false,presetPickerOpen:false,valuePickerOpen:false,pointPickerOpen:false,rulesIssuesOpen:false,variantEditorMode:'',choiceOpen:false,...initial};
  const keys=Object.keys(state),calls=[];
  const api=new Function('state','calls',`let {${keys.join(',')}}=state;
  function render(){calls.push('render');}
@@ -100,4 +100,13 @@ test('game submenus and issue details return to the immediate parent',()=>{
   const h=route({screen:'game',modal});h.back();assert.equal(h.state().modal,'menu');h.back();assert.equal(h.state().modal,'');
  }
  const h=route({rulesIssuesOpen:true});h.back();assert.equal(h.state().rulesIssuesOpen,false);assert.equal(h.state().newGameStage,'category');
+});
+
+test('Back closes the rule before the target checklist and deal circle',()=>{
+ let calls=0;
+ const h=route({openingDealPopupId:'deal',visualDealView:{ruleSelection:{targets:[0]}},dealEditor:{back(){calls++}}});
+ h.back();assert.equal(calls,1);assert.deepEqual(h.state().visualDealView.ruleSelection.targets,[0]);
+ const picker=route({openingDealPopupId:'deal',visualDealView:{ruleSelection:{targets:[0]}}});
+ picker.back();assert.equal(picker.state().visualDealView.ruleSelection,undefined);
+ assert.equal(picker.state().openingDealPopupId,'deal');
 });

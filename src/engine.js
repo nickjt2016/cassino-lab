@@ -3534,6 +3534,247 @@
     if(index<0)throw Error('No random card remains after reserving the specified opening cards.');
     return state.stock.splice(index,1)[0];
   }
+  // Sentence rules are stored on the deal step. A reference always identifies
+  // one physical card, even when a joker or an ace has several possible values.
+  function dealCardLabel(card){
+    const suit={S:'♠',H:'♥',C:'♣',D:'♦'};
+    if(card.suit==='X')return card.jokerSuit?'★'+suit[card.jokerSuit]:card.jokerColor==='red'?'Red Joker':'Black Joker';
+    return (['','A','2','3','4','5','6','7','8','9','10','J','Q','K'][card.rank])+suit[card.suit];
+  }
+  function dealMinimum(t){
+    if(t.scope!==0||t.negative||[9,10].includes(t.filter))return null;
+    return t.any?1:[2,3,6].includes(t.op)?t.n:null;
+  }
+  function validateDealRules(list,rules,played){
+    if(!Array.isArray(list)||list.length>8)throw Error('Use up to eight sentence rules per deal.');
+    const deck=new Set(makeDeck(rules).map(dealCardLabel));
+    const num=x=>Number.isSafeInteger(x)&&x>=0;
+    const range=(op,n,max)=>[1,2,3,6].includes(op)&&num(n)&&(op!==6||num(max)&&max>=n);
+    let variable=false;
+    for(const rule of list){
+      if(!Array.isArray(rule.targets)||!rule.targets.length||new Set(rule.targets).size!==rule.targets.length||rule.targets.some(i=>i!=='table'&&(!num(i)||i>=rules.playerCount)))throw Error('Select existing players or the table for the rule.');
+      for(let node=rule;node;node=node.otherwise){
+        if(!Array.isArray(node.terms)||!node.terms.length||!node.yes||!node.no||node.yes.act==null)throw Error('Finish the rule before saving.');
+        for(const [i,t] of node.terms.entries()){
+          if(![0,1,2].includes(t.zone)||![0,1,2].includes(t.vis)||![0,1,2,3,4].includes(t.scope)||i&&!['And','Or'].includes(t.join))throw Error('Choose a space and condition.');
+          if(rule.targets.length===1&&rule.targets[0]==='table'&&t.zone===0)throw Error('Choose face-up or face-down cards for the common table.');
+          if((t.scope===4||t.scope===0&&!t.any)&&!range(t.op,t.n,t.max))throw Error('Choose a valid comparison.');
+          if(t.scope===4)continue;
+          if(t.filter===1){
+            if(!Array.isArray(t.items)||!t.items.length||t.items.some(x=>!deck.has(x)))throw Error('Choose cards available in this deck.');
+          }else if(t.filter===4){
+            if(!range(t.valueOp,t.value,t.high))throw Error('Choose a valid card value.');
+          }else if(![8,9,10].includes(t.filter)||![0,1,2,3].includes(t.attr)||t.scope!==0||t.any)throw Error('Choose what to count.');
+        }
+        for(const base of ['yes','no'])for(let j=0;node[base+(j||'')]?.act!=null;j++){
+          const a=node[base+(j||'')],valid=(v,n)=>num(v)&&v<n;
+          if(!valid(a.act,5)||a.act===3&&!valid(a.scopeDeal,4))throw Error('Choose a consequence.');
+          if(played&&(a.act===3||a.retry===1))throw Error('Put redeal rules before opening play.');
+          if(a.act===4)continue;
+          const t=node.terms[node.terms.length===1?0:a.target];
+          if(!t&&(a.act!==3||a.scopeDeal===0))throw Error('Choose the condition that supplies the cards.');
+          if(a.act===3)continue;
+          if(!valid(a.which,4)||!valid(a.replace,2)||a.replace===0&&!valid(a.retry,2))throw Error('Finish the replacement options.');
+          if(a.which===1&&dealMinimum(t)==null)throw Error('Keeping the minimum requires a positive card count with a lower bound. Choose any, at least, exactly or between.');
+          if(a.act===0&&!valid(a.place,3)||a.act===2&&!valid(a.aside,2))throw Error('Choose where the cards go.');
+          if(a.act===1&&(!valid(a.role,rules.playerCount+3)||!valid(a.dest,4)||a.dest===0&&!valid(a.credit,2)))throw Error('Choose an existing recipient and destination.');
+          if(a.replace===1||a.act===1)variable=true;
+        }
+      }
+    }
+    return variable;
+  }
+  function dealCompare(op,x,n,max){
+    return op===1?x<=n:op===2?x===n:op===3?x>=n:x>=n&&x<=max;
+  }
+  // Maximum matching assigns each distinct value to a different card.
+  function dealAssignment(values,groups){
+    const assigned=new Map();
+    function place(value,seen){
+      for(const ref of groups.get(value)||[]){
+        if(seen.has(ref))continue;
+        seen.add(ref);
+        if(!assigned.has(ref)||place(assigned.get(ref),seen)){assigned.set(ref,value);return true;}
+      }
+      return false;
+    }
+    for(const v of values)place(v,new Set());
+    return [...assigned.keys()];
+  }
+  function completeDealRuns(groups,t,deck){
+    const byValue=t.attr===2;
+    const order=byValue?Array.from({length:30},(_,i)=>i+1):[...new Set(deck.filter(c=>c.suit!=='X').map(c=>c.rank))].sort((a,b)=>a-b);
+    if(t.attr===1&&order[0]===1)order.push(order.shift());
+    const wrap=t.attr===3&&order[0]===1,paths=[];
+    for(let i=0;i<order.length;i++){
+      const values=[];let cards=[];
+      for(let j=i;j<(wrap?i+order.length:order.length);j++){
+        const value=order[j%order.length];
+        if(!groups.has(value))break;
+        const next=dealAssignment([...values,value],groups);
+        if(next.length<=values.length)break;
+        values.push(value);cards=next;
+      }
+      if(!values.length)continue;
+      if((i||wrap)&&values.length<order.length&&dealAssignment([order[(i+order.length-1)%order.length],...values],groups).length>values.length)continue;
+      paths.push(cards);
+    }
+    return paths;
+  }
+  function dealTest(t,refs,rules,deck){
+    const compare=x=>dealCompare(t.op,x,t.n,t.max);
+    const values=x=>cardValues(x.card,rules,x.zone===0?'hand':'table');
+    let matched=refs,pass=false,sets=null;
+    if(t.scope===4){
+      let sums=new Set([0]);
+      for(const ref of refs){
+        const next=new Set();
+        for(const s of sums)for(const v of values(ref))next.add(s+v);
+        sums=next;
+      }
+      pass=[...sums].some(compare);
+    }else if([8,9,10].includes(t.filter)){
+      const groups=new Map();
+      for(const ref of refs){
+        const c=ref.card,key=t.filter===10?(t.attr===2?2:0):t.attr;
+        const keys=key===0?[c.rank]:key===1?[c.jokerSuit||c.suit]:key===2?values(ref):[cardKey(c)];
+        for(const k of new Set(keys)){
+          if(key===1&&k==='X')continue;
+          if(!groups.has(k))groups.set(k,[]);
+          groups.get(k).push(ref);
+        }
+      }
+      if(t.filter===9)pass=compare(dealAssignment([...groups.keys()],groups).length);
+      else{
+        const all=t.filter===10?completeDealRuns(groups,t,deck):[...groups.values()];
+        sets=all.filter(g=>compare(g.length));
+        pass=t.op===1?sets.length===all.length:sets.length>0;
+        if(t.negative)sets=all.filter(g=>!compare(g.length));
+        const included=new Set(sets.flat());matched=refs.filter(x=>included.has(x));
+      }
+    }else{
+      matched=refs.filter(x=>t.filter===1?t.items.includes(dealCardLabel(x.card)):values(x).some(v=>dealCompare(t.valueOp,v,t.value,t.high)));
+      const n=matched.length;
+      if(t.scope===1){
+        const needed=deck.filter(card=>t.filter===1?t.items.includes(dealCardLabel(card)):cardValues(card,rules,t.zone===0?'hand':'table').some(v=>dealCompare(t.valueOp,v,t.value,t.high)));
+        pass=needed.length>0&&needed.every(c=>matched.some(x=>x.card.id===c.id));
+      }else pass=t.scope===2?n===0:t.scope===3?n>0&&n===refs.length:t.any?n>0:compare(n);
+    }
+    return {pass:t.negative?!pass:pass,matched,sets,refs,t};
+  }
+  function applyDealSentences(state,step){
+    if(!step.sentences?.length)return;
+    const {rules,openingFlow:flow,players}=state,deck=makeDeck(rules);
+    const reserved=visualAssignedIds(rules.openingSequence,flow.index+1);
+    const random=()=>openingRandom(state);
+    const restart=()=>{const error=Error('Restart opening');error.openingRestart=true;throw error;};
+    const refsFor=seat=>seat==='table'
+      ?openingTableEntries(state).filter(e=>e.type==='loose').map(entry=>({entry,card:entry.card,seat,zone:state.table.includes(entry)?1:2}))
+      :players[seat].hand.map(card=>({card,seat,zone:players[seat].exposedCardIds?.includes(card.id)?1:flow.privateTable?.includes(card.id)?2:0}));
+    const scope=(seat,t)=>refsFor(seat).filter(x=>x.zone===0?t.zone!==1:t.zone!==0&&(!t.vis||x.zone===t.vis));
+    function detach(x){
+      if(x.entry){
+        const pile=x.zone===1?state.table:state.hiddenTable;
+        pile.splice(pile.indexOf(x.entry),1);
+      }else{
+        const p=players[x.seat];
+        p.hand.splice(p.hand.indexOf(x.card),1);
+        p.exposedCardIds=(p.exposedCardIds||[]).filter(id=>id!==x.card.id);
+        flow.privateTable=(flow.privateTable||[]).filter(id=>id!==x.card.id);
+        openingCredit(state,x.card,null);
+      }
+    }
+    function put(card,seat,zone,credit=true,old=null){
+      if(seat==='table'){
+        const entry=old||{id:'t'+state.nextId++,type:'loose'};
+        entry.card=card;
+        if(!old)flow.tableOrder.push(entry.id);
+        const pile=zone===1?state.table:state.hiddenTable;
+        pile.push(entry);pile.sort((a,b)=>flow.tableOrder.indexOf(a.id)-flow.tableOrder.indexOf(b.id));
+      }else{
+        const player=players[seat];
+        player.hand.push(card);
+        if(credit)openingCredit(state,card,seat);
+        if(zone===1)(player.exposedCardIds??=[]).push(card.id);
+        if(zone===2)(flow.privateTable??=[]).push(card.id);
+      }
+    }
+    function selected(result,a){
+      const {refs,matched,t,sets}=result;
+      if(a.which===3)return refs;
+      if(a.which===2)return matched.slice(-1);
+      if(a.which===1){
+        const keep=dealMinimum(t);
+        const extra=new Set((sets||[matched]).flatMap(g=>g.slice(keep)));
+        return matched.filter(x=>extra.has(x));
+      }
+      return matched;
+    }
+    function apply(a,seat,result){
+      if(a.act===3&&a.scopeDeal===3)restart();
+      const evaluate=()=>dealTest(result.t,scope(seat,result.t),rules,deck);
+      const pick=()=>a.act===3?(a.scopeDeal===1?refsFor('table'):a.scopeDeal===2?players.flatMap((_,i)=>refsFor(i).filter(x=>x.zone===0)):scope(seat,result.t)):selected(evaluate(),a);
+      let cards=pick();
+      for(let attempt=0;cards.length;attempt++){
+        if(attempt>=128)throw Error('The opening rule keeps rejecting replacements. Check the rule and available cards.');
+        const returned=[],draws=[];
+        for(const x of cards){
+          detach(x);
+          if(a.act===0||a.act===3)returned.push(x.card);
+          if(a.act===1){
+            const dest=a.role<3?openingSeat(rules,state.dealer,['cutter','dealer','opener'][a.role],flow):a.role-3;
+            if(a.dest===3)players[dest].captured.push(x.card);
+            else put(x.card,dest,a.dest,a.dest===0&&a.credit===0);
+          }
+          if(a.act===2){
+            if(a.aside===0)state.unclaimed.push(x.card);
+            else{
+              (state.setAside??=[]).push(x.card);
+              if(x.zone!==1)(state.hiddenAsideIds??=[]).push(x.card.id);
+            }
+          }
+        }
+        if(a.act===3||a.place===2&&a.act===0)state.stock=shuffle([...state.stock,...returned],random);
+        else if(a.place===1)state.stock.unshift(...returned.reverse());
+        else for(const card of returned)state.stock.splice(Math.floor(random()*Math.max(1,state.stock.length)),0,card);
+        if(a.act!==3&&a.replace!==0)break;
+        for(const x of cards){
+          const card=takeOpeningRandom(state,reserved);
+          put(card,x.seat,x.zone,true,x.entry);
+          draws.push(card);
+        }
+        if(a.act===3)break;
+        const updated=evaluate();
+        // Returning the entire space retries only if the condition still fires.
+        cards=a.which===3&&!updated.pass?[]:selected(updated,a).filter(x=>draws.includes(x.card));
+        if(cards.length&&a.retry===1)restart();
+      }
+    }
+    for(const rule of step.sentences){
+      const done=new Set();
+      for(const seat of rule.targets){
+        for(let node=rule;node;node=node.otherwise){
+          if(seat==='table'&&node.terms.every(t=>t.zone===0))break;
+          const results=node.terms.map(t=>dealTest(t,scope(seat,t),rules,deck));
+          let group=true,pass=false;
+          for(const x of results){
+            if(x.t.join==='Or'){pass=pass||group;group=true;}
+            group=group&&x.pass;
+          }
+          pass=pass||group;
+          if(!pass&&node.otherwise)continue;
+          const base=pass?'yes':'no';
+          for(let j=0;;j++){
+            const a=node[base+(j||'')];
+            if(a?.act==null||a.act===4)break;
+            if(a.act===3&&a.scopeDeal!==0){if(done.has(a))continue;done.add(a);}
+            apply(a,seat,results[results.length===1?0:a.target]);
+          }
+          break;
+        }
+      }
+    }
+  }
   function openingRestrictions(step){return [...(step.rule?[step.rule]:[]),...(Array.isArray(step.rules)?step.rules:[])];}
   function openingSelector(spec){
     const standard={jacks:c=>c.rank===11,jacks7:c=>c.rank===11||cardKey(c)==='D7',aces:c=>c.rank===1,kings:c=>c.rank===13,high:c=>c.rank>=9&&c.rank<=13};
@@ -3606,13 +3847,18 @@
             if(stock!==deck.length){conditional=true;warnings.push('Step '+step.id+': specified cards must still be in stock when this step runs.');}
           }
           const checkedRecipients=step.visual?.counts?recipients.filter(i=>planned.allocation[i]>0):recipients;
+          if(step.sentences!=null){
+            const variable=validateDealRules(step.sentences,r,played);
+            if(step.sentences.length)conditional=true;
+            if(variable)countConditional=true;
+          }
           const restrictions=openingRestrictions(step);
           if(step.rules!=null&&!Array.isArray(step.rules)||restrictions.length>16)throw Error('Use at most 16 card requirements in one deal.');
           for(const spec of restrictions){
             if(!spec||typeof spec!=='object')throw Error('Invalid card requirement.');
             for(const [key,values] of Object.entries({target:['table','hands','wholeTable'],condition:['exclude','require','limit'],action:['replace','move','aside','restart'],timing:['before','after']}))if(!values.includes(spec[key]??(key==='timing'?'before':null)))throw Error('Invalid card requirement '+key+'.');
             if(spec.condition==='limit'&&(!Number.isSafeInteger(spec.limit)||spec.limit<0))throw Error('Requirement limits must be nonnegative whole numbers.');
-            if(spec.action==='replace'&&!['buried','bottom'].includes(spec.placement||'bottom'))throw Error('Choose where replaced cards return to stock.');
+            if(spec.action==='replace'&&!['buried','bottom','shuffle'].includes(spec.placement||'bottom'))throw Error('Choose where replaced cards return to stock.');
             if(spec.action==='replace'&&!['retry','restart'].includes(spec.replacementFailure||'retry'))throw Error('Choose whether a rejected replacement is replaced again or restarts the opening.');
             if(spec.action==='move'&&openingSeat(r,dealer,spec.recipient,flow)==null)throw Error('Choose an existing player to receive corrected cards.');
             if(spec.action==='move'&&spec.target==='hands'&&checkedRecipients.includes(openingSeat(r,dealer,spec.recipient,flow)))throw Error('A hand correction cannot give cards back to the same checked player.');
@@ -3760,7 +4006,7 @@
           else if(spec.action==='aside'){state.table=state.table.filter(e=>e.id!==ref.entry.id);state.hiddenTable=(state.hiddenTable||[]).filter(e=>e.id!==ref.entry.id);}
           if(spec.action==='replace'){
             const index=spec.placement==='buried'&&state.stock.length>1?1+Math.floor(openingRandom(state)*(state.stock.length-1)):0;
-            state.stock.splice(index,0,old);
+            state.stock.splice(index,0,old);if(spec.placement==='shuffle')state.stock=shuffle(state.stock,()=>openingRandom(state));
           }else if(spec.action==='move'){
             const recipient=openingSeat(state.rules,state.dealer,spec.recipient,flow);state.players[recipient].hand.push(old);
             if(spec.credit!==false)openingCredit(state,old,recipient);
@@ -3805,6 +4051,7 @@
       }else{
         const player=state.players[slot.seat];player.hand.push(card);openingCredit(state,card,slot.seat);
         if(slot.up)(player.exposedCardIds??=[]).push(card.id);
+        else if(slot.onTable)(flow.privateTable??=[]).push(card.id);
       }
     }
     for(const spec of openingRestrictions(step))if((spec.timing||'before')==='before')applyOpeningRequirement(state,spec,entries,checkedRecipients);
@@ -3813,6 +4060,7 @@
     const expose=step.visual?.slots?present.filter(e=>exposedIds.has(e.id)):present.slice(present.length-(step.visible==='up'?present.length:step.visible==='top'?Math.min(1,present.length):step.visible==='count'?step.exposed:0));
     if(expose.length)exposeOpeningEntries(state,expose);
     for(const spec of openingRestrictions(step))if(spec.timing==='after')applyOpeningRequirement(state,spec,entries,checkedRecipients);
+    applyDealSentences(state,step);
     // Later corrections must not silently undo an earlier requirement.
     for(const spec of openingRestrictions(step)){
       const matches=openingSelector(spec),groups=spec.target==='hands'?checkedRecipients.map(i=>state.players[i].hand):[openingTableEntries(state).filter(e=>e.type==='loose'&&(spec.target==='wholeTable'||entries.some(x=>x.id===e.id))).map(e=>e.card)];
@@ -3843,7 +4091,8 @@
     if(flow.played)throw Error('The opening cannot restart after a card has been played.');
     if(++flow.attempts>512)throw Error('Unable to satisfy the opening requirements after 512 complete deals.');
     state.stock=shuffle(makeDeck(state.rules),()=>openingRandom(state));state.table=[];state.hiddenTable=[];state.setAside=[];state.hiddenAsideIds=[];
-    for(const player of state.players){player.hand=[];player.exposedCardIds=[];}
+    flow.privateTable=[];state.unclaimed=[];
+    for(const player of state.players){player.hand=[];player.exposedCardIds=[];player.captured=[];}
     flow.index=0;flow.allotted=state.players.map(()=>0);flow.credits={};flow.tableOrder=[];flow.bid=null;flow.bidder=null;
     state.opening=null;state.turn=flow.opener;state.dealNumber=0;state.nextId=1;
   }
@@ -6704,7 +6953,7 @@
   }
   return { CAPTURE_RULE_OPTIONS, familyActions, familyStatus, captureFamilyEnabled, SUITS, BUILDING_RULE_OPTIONS, exposedPileTops, tableCardValues, buildingFamilyActions, buildingFamilyStatus, DEFAULT_RULES, PRESETS, PRESET_CATALOG, DIFFICULTY_INFO, scoreCategories, scoreHelp, allCards, deckComposition, cardKey, initialCardValues, standardCardValues, initialCardPoints, cardPoints, captureBonusPoints, scoreSequences, availableValues, buildTargets, ruleActivity, activeRules, teamModesFor, seatAssignments, sideFor, scoringSides, sameSide, rulesFor, normalizeRules, validateRules, checkInvariants, simulateRules, cardValues, makeDeck, makeState, newMatch,
     buildOwners,seepCardPoints,legalSeepBids,legalOpeningBids,seatAfter,
-    getOpeningSequence,openingSequencePreview,getReplenishment,normalizeOpeningStep,normalizeOpeningSequence,normalizeReplenishment,
+    dealCardLabel,dealMinimum,validateDealRules,dealTest,getOpeningSequence,openingSequencePreview,getReplenishment,normalizeOpeningStep,normalizeOpeningSequence,normalizeReplenishment,
     PROFILE_RULE_OPTIONS,PROFILE_SOURCES,profileActions,profileStatus,handDeclarationOptions,lockedClaimPoints,
     cardName, cardValue, cardsInElement, findPartition, validateAction, claimStatus,
     legalBuildOptions, contextualBuildOptions, legalActions, applyAction, scoreHand, finishHand, nextHand,

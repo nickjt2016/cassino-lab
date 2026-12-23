@@ -921,6 +921,7 @@
 .overlay, .themed-choice-shade { overflow: hidden; }
 .window-motion-ghost { z-index: 5000 !important; pointer-events: none !important; overflow: hidden; }
 .window-motion-ghost * { pointer-events: none !important; }
+.opening-deal-launch,.opening-deal-popup button { -webkit-tap-highlight-color:transparent; }
 .rules-content .opening-deal-launch { margin: 2px 0 10px; }
 .overlay.opening-deal-popup {
   z-index: 1200; background: #00170080; backdrop-filter: blur(2px);
@@ -1724,12 +1725,11 @@
 
 /* Opening editor: packed deck and card fans. */
 .overlay .dialog .visual-deal-toolbar { justify-content:flex-start; padding:4px 0 10px; gap:12px; }
-.opening-deal-popup .dialog .visual-deal-editor .deal-pack,
-.deal-flight {
+.opening-deal-popup .dialog .visual-deal-editor .deal-pack {
   display:block; width:56px; padding:0; border:none; color:#123d50; background:transparent;
   font:700 14px sans-serif; box-shadow:none;
 }
-.deal-pack svg,.deal-flight svg { width:100%; display:block; }
+.deal-pack svg { width:100%; display:block; }
 .opening-deal-popup .dialog .visual-deal-toolbar .deal-reset {
   margin-left:auto; color:var(--menu-gold); background:transparent; border:none; font-size: .84rem; padding:8px 2px;
 }
@@ -1798,8 +1798,7 @@
 .opening-deal-popup #opening-deal-popup-title:focus { outline:none; }
 
 .opening-deal-popup .visual-deal-editor:has(.deal-flight-layer) { position:relative; isolation:isolate; }
-.deal-flight-layer { position:absolute; inset:0; z-index:10; pointer-events:none; }
-.deal-flight-layer .deal-flight { position:absolute; top:0; left:0; width:48px; }
+.deal-flight-layer { position:absolute; inset:0; width:100%; height:100%; z-index:10; pointer-events:none; overflow:visible; font:700 14px sans-serif; }
 /* Keep both deck layers in one cell in seating, player and table views. */
 .opening-deal-popup .dialog .visual-deal-editor .deal-pack { display:grid; grid-template-columns:100%; }
 .visual-deal-editor > .deal-pack { justify-self:center; }
@@ -1878,12 +1877,12 @@
 .zone-field>svg {position:absolute;inset:0;width:100%;height:100%;opacity:.46;pointer-events:none}
 .zone-controls {display:flex;justify-content:center;gap:6px;margin:7px auto}
 .opening-deal-popup .dialog .deal-zone .zone-controls button {width:49px;min-height:38px;padding:0;background:var(--menu-field);color:var(--menu-gold);border:none;border-radius:8px;font-size:20px}
-.zone-cards {position:absolute;inset:0;margin-inline:auto;display:flex;flex-wrap:wrap;justify-content:center;align-content:safe center;gap:6px;overflow:auto;overscroll-behavior:contain}
+.zone-cards {position:absolute;inset:0;margin-inline:auto;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:var(--zone-gap,6px);overflow:visible}
 .opening-deal-popup .dialog .deal-zone .visual-deal-card-slot {
-  display:block;align-self:center;min-height:0;min-width:0;width:var(--piece,36px);padding:0;border:none;background:none;
+  display:block;align-self:center;min-height:0;min-width:0;width:var(--piece,36px);flex:none;aspect-ratio:38/52;overflow:visible;padding:0;border:none;background:none;
   touch-action:manipulation;user-select:none;-webkit-touch-callout:none;color:#123b2b;
 }
-.deal-zone .visual-deal-card-slot svg,.deal-lift {display:block;width:100%;font:700 14px sans-serif;pointer-events:none}
+.deal-zone .visual-deal-card-slot svg,.deal-lift {display:block;overflow:visible;width:100%;font:700 14px sans-serif;pointer-events:none}
 .opening-deal-popup .dialog .deal-zones:not([data-deal-group="table"]) .deal-zone .visual-deal-card-slot {touch-action:none}
 .deal-lift {position:fixed;z-index:2147483647;transform:translateY(-10px) rotate(5deg) scale(1.05);filter:drop-shadow(0 5px 4px #001b1470)}
 .deal-zone .lifting svg {visibility:hidden}
@@ -1895,3 +1894,14 @@
   .deal-zone {flex-direction:row}
   .zone-controls {flex-direction:column;margin:auto 5px}
 }
+
+/* Deal sentence rules */
+.opening-deal-popup .deal-rule-row {display:flex;align-items:center;justify-content:center;gap:clamp(3px,1.3vw,9px);height:39px;flex:none;font-size:13px;font-weight:700}
+.opening-deal-popup .dialog .deal-rule-row .deal-rule-chip {display:grid;place-items:center;border:1px solid var(--menu-gold);color:var(--menu-gold);border-radius:50%;width:min(8vw,34px);height:min(8vw,34px);min-height:0;min-width:0;padding:0;background:none;font-size:16px}
+.opening-deal-popup .role-marks {position:absolute;left:50%;transform:translateX(-50%);top:-17px;display:flex;gap:3px;color:var(--menu-gold);pointer-events:none}
+.opening-deal-popup .role-marks .mark {display:grid;place-items:center;width:16px;height:16px;font:700 11px/1 sans-serif;background:var(--menu-forest);border-radius:50%}
+.opening-deal-popup .role-marks .letter {border:1px solid currentColor}
+.opening-deal-popup .dialog .visual-deal-map .visual-deal-counter button.rule-check {grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:7px;width:100%;font-size:14px}
+.rule-check span{width:19px;height:19px;border:1px solid var(--menu-gold);border-radius:4px;line-height:17px}
+.rule-check[aria-checked=true] span{background:var(--menu-gold);color:var(--menu-forest)}
+.opening-deal-popup .dialog .visual-deal-toolbar .deal-reset{font-size:23px}

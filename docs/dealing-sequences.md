@@ -116,3 +116,39 @@ An impossible conditional opening leaves the previous game and settings
 intact and displays the engine's reason. The same applies when starting a new
 hand. Interactive opening actions roll back atomically when a later step
 fails, including random state and allotment credits.
+
+## Sentence rules in Edit Deal
+
+For an editable Deal step, choose **Rules → +**, select the affected seats
+and/or common table, and choose **Define rule**. The targets are evaluated
+separately. A hand-only rule skips the common table. The first checklist
+combines the selected areas before counting physical cards. Face-down personal
+table cards remain distinct while evaluating the opening and join the player's
+private hand for ordinary play, as in the existing deal editor.
+
+A deal may have eight sentence rules. They are stored as `step.sentences`
+alongside the preset's existing requirements. Rules run in display order,
+after the dealt cards have their opening visibility and before the final
+check for conflicts with preset requirements. AND binds more tightly than OR.
+The first true branch runs. Consequences in that branch run from left to
+right, using the updated cards. A correction in one rule can affect the next.
+
+* Each selected card counts once. Between includes the endpoints. A total
+  matches if an assignment of one eligible value per card reaches the target.
+* A same-rank, same-suit or same-value count checks whole matching groups.
+  At most caps every group. Rank runs skip missing ranks, and a physical
+  card may fill at most one position in a run.
+* Keeping a minimum preserves the first matching cards in deal order, per
+  group where relevant. Any keeps one. At least, exactly and between use the
+  stated count or lower endpoint. When there is no unambiguous minimum the
+  editor asks for a different selector.
+* Return destinations are inside the remaining deck, the bottom, or a shuffle
+  with the remaining deck. A replacement cannot consume a card assigned to
+  a later step. Rejected replacements can retry or restart the opening.
+* Dealer, cutter and opener follow the game's dealing direction. A named
+  seat remains fixed. An opening restart resets card ownership and credits.
+
+To change an existing rule, tap its number, adjust the targets if needed,
+then choose Define rule. Save commits the sentence to the current game setup.
+Closing the editor discards unsaved edits. The older Card requirements section
+continues to edit the original preset requirements separately.

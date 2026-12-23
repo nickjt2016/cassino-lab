@@ -222,36 +222,37 @@ test('Deal editor animates actual slot changes in both directions, including gro
   act('open');
   const flights=[],live=new Set();
   const shifts=[];
-  const identity={a:1,b:0,c:0,d:1,e:0,f:0,inverse(){return this;},multiply(m){return m;}};
-  const svg={dataset:{},getScreenCTM:()=>identity,closest:()=>null,hasAttribute:()=>false,
-    cloneNode:()=>({removeAttribute(){}}),getBoundingClientRect:()=>({left:0,top:0,width:48,height:68})};
-  const layer={...svg,animate(){},appendChild(node){live.add(node);}};
+  const identity={a:1,b:0,c:0,d:1,e:0,f:0,inverse(){return this;},multiply(m){return m;},
+    translate(e,f){return {...this,e,f};},scale(){return this;},rotate(){return this;}};
+  const svg={getScreenCTM:()=>identity};
+  const layer={...svg,animate(){},appendChild(node){live.add(node);node.parentNode=this;}};
+  function animate(frames,timing){
+    const effect={frames,timing,cancel(){}};
+    if(timing.duration===205)shifts.push(frames);
+    else flights.push(effect);
+    return effect;
+  }
   const editor={querySelector:q=>q==='.deal-flight-layer'?layer:svg,querySelectorAll:()=>{
     const slots=[...h.popup().matchAll(/data-deal-slot="([^"]+)"/g)];
     return slots.map(([_,dealSlot],i)=>({
-      ...svg,parentNode:svg,dataset:{dealSlot},hasAttribute:()=>true,
+      parentNode:svg,dataset:{dealSlot},closest:()=>null,animate,
       getScreenCTM:()=>({...identity,e:i*20-slots.length*10}),
-      getBoundingClientRect:()=>({left:100+i,top:150,width:30,height:42}),
-      animate(frames){if(frames[0].transform)shifts.push(frames);return {cancel(){}};}
+      cloneNode:()=>({animate,removeAttribute(){},remove(){live.delete(this);}})
     }));
   }};
-  h.app.ownerDocument={createElement:()=>({
-    setAttribute(){},querySelector:()=>({before(){},animate(){}}),remove(){live.delete(this);},
-    animate(frames,timing){const effect={frames,timing};flights.push(effect);return effect;}
-  })};
   h.app.querySelector=selector=>selector.includes('.visual-deal-editor')?editor:null;
   const change=(group,delta)=>act('count',{group,delta:String(delta)});
-  change('all',1);assert.equal(flights.length,7);assert.equal(live.size,7);
+  change('all',1);assert.equal(flights.length,7);assert.equal(live.size,0);
   assert.ok(shifts.length>0);assert.notEqual(shifts[0][0].transform,shifts[0][1].transform);
-  for(const card of live)assert.equal((card.innerHTML.match(/<rect /g)||[]).length,1);
-  change('all',-1);assert.equal(flights.length,14);
-  for(const f of flights.slice(0,7))assert.match(f.frames[0].transform,/translate3d\(0px,0px/);
-  for(const f of flights.slice(7))assert.match(f.frames[1].transform,/translate3d\(0px,0px/);
+  assert.doesNotMatch(section('  function animateDealChange','  function commitVisualCount'),/deal-gold|#f5c461/);
+  change('all',-1);assert.equal(flights.length,14);assert.equal(live.size,7);
+  for(const f of flights.slice(0,7))assert.match(f.frames[0].transform,/,27,38\)$/);
+  for(const f of flights.slice(7))assert.match(f.frames[1].transform,/,27,38\)$/);
   change('0',1);change('0',-1);change('table',1);change('table',-1);
   act('select',{group:'1'});change('1',1);change('1',-1);assert.equal(flights.length,18);
   act('back');change('1',1);change('1',-1);
   assert.equal(flights.length,20);
-  flights.forEach((f,i)=>i%2?f.onfinish():f.oncancel());assert.equal(live.size,0);
+  flights.filter(f=>f.onfinish).forEach((f,i)=>i%2?f.onfinish():f.oncancel());assert.equal(live.size,0);
   h.app.reduced=true;change('1',1);assert.equal(flights.length,20);
 });
 test('Deck shows undealt only, global controls are unnumbered and reset restores just the deal',()=>{
