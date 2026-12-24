@@ -13,7 +13,7 @@ function harness(storage=memory(),current=E.rulesFor(),ui={}){
     let variationsScrollTop=0,detailSetting='',settingsOrigin='home',screen='home',modal='';
     const app={querySelector:()=>null,querySelectorAll:()=>[],...ui},render=()=>{},escapeHtml=String;
     ${markup}${state}
-    return {open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,
+    return {round:renderRoundSequence,detail:renderOpeningDealPopup,open:openSettings,choose:selectVariation,set:updateDraftSetting,html:renderSettings,
       steps:()=>JSON.parse(JSON.stringify(openingSteps())),rules:()=>JSON.parse(JSON.stringify(draft)),
       effective:effectiveDraftRules,preset:()=>draftPreset,counts:draftPlayerCounts,
       entries:visiblePresetEntries,picker:(query='',counts=[])=>{presetSearch=query;presetFilters=counts;presetPickerOpen=true;},
@@ -189,4 +189,34 @@ test('A failed next hand preserves the completed hand and offers its error insid
   assert.equal(state.game,original);assert.deepEqual(state.game,snapshot);assert.equal(state.checkpoint,'preserved undo');
   assert.equal(state.pendingBot,17);assert.equal(state.cancelled,0);assert.equal(state.cleared,0);assert.equal(state.persisted,0);assert.equal(state.modal,'round');
   assert.match(h.dialog(),/<p class="deal-failure" role="alert">Could not deal the next hand: The remaining stock cannot satisfy the next opening\.<\/p><p>Previous hand results<\/p>/);
+});
+
+test('Round Sequence uses real allocations, repeat passes and shared deal controls',()=>{
+  const h=harness();
+  assert.match(h.round(),/4 cards \/ hand - 4 on table - Deck 40\/52/);
+  assert.match(h.round(),/Pass 1\/5/);
+  assert.match(h.round(),/Deck 32\/52/);
+  h.action('opening-round-edit',{id:'@refill'});
+  assert.match(h.detail(),/visual-deal-map/);
+  h.action('opening-round-size',{delta:'1'});
+  assert.equal(h.rules().replenishment.count,5);
+  assert.match(h.round(),/Pass 1\/4/);
+  h.action('opening-round-fold');
+  assert.doesNotMatch(h.round(),/round-nest/);
+  h.action('opening-round-fold');
+  h.refill('when','never');
+  assert.doesNotMatch(h.round(),/round-loop/);
+  h.refill('when','turn');
+  assert.match(h.round(),/Refill to 5/);
+});
+test('Round Sequence renders every preset without rewriting its opening or repeat settings',()=>{
+  const h=harness();
+  for(const entry of P.catalog(E)){
+    h.choose(entry.id);const before=h.rules(),html=h.round();
+    assert.match(html,/End round/,entry.id);
+    assert.doesNotMatch(html,/undefined|NaN|opening-move/,entry.id);
+    assert.deepEqual(h.rules(),before,entry.id);
+    if(before.seepRules)assert.match(html,/Bid.*Reveal.*Follow the bid/);
+    if(before.familyCalls==='ronda')assert.match(html,/Ronda or tringa.*Repeat/);
+  }
 });

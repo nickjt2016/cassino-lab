@@ -13,7 +13,7 @@
   let buildOptions = [], lastMotion = '', hintIterator = null;
   let renderedActionMarkup = '';
   let screen = 'home';
-  const APP_VERSION = '0.13.18';
+  const APP_VERSION = '0.13.19';
   let backNavigation=null;
   let availableUpdate = null;
   let updateReloading = false;
@@ -2446,7 +2446,7 @@
   let rulesSection='',rulesIssuesOpen=false,labResult=null,dealFailure='';
   let newGameStage='',resetPresetId='classic',customResetPresetId='classic';
   const NEW_GAME_CATEGORIES=[
-    ['preset','Choose Preset'],['players','Players'],['deck','Deck'],['deal','Opening'],
+    ['preset','Choose Preset'],['players','Players'],['deck','Deck'],['deal','Round Sequence'],
     ['turn','Turn Order'],['values','Card Values'],['capture','Capturing'],['build','Building'],['score','Scoring']
   ];
   let menuSection='general';
@@ -2455,7 +2455,7 @@
   let openingEditorId=null,openingEditorCounter=0;
   let visualDealView={id:null,group:null,deck:false,slot:null},openingDealPopupId=null;
   const RULE_TABS=[
-    ['players','Player Setup'],['deck','Deck'],['deal','Opening'],['values','Card values'],
+    ['players','Player Setup'],['deck','Deck'],['deal','Round Sequence'],['values','Card values'],
     ['capture','Capturing'],['build','Building'],['turn','Turn order'],
     ['score','Scoring'],['lab','Rules lab'],['troubleshooting','Troubleshooting']
   ];
@@ -3107,7 +3107,7 @@
   }
   function effectiveDraftRules(){return E.activeRules(draft);}
   function faceLabel(){return !draft.royal?'Rank matching':draft.faceValues==='tunisian'?'J=9 · Q=8 · K=10':draft.faceValues==='zwicker'?'J=2/12 · Q=3/13 · K=4/14':draft.faceValues==='extended'?'J=12 · Q=13 · K=14':draft.faceValues==='italian'?'J=8 · Q=9 · K=10':'J=11 · Q=12 · K=13';}
-  function dealLabel(){const steps=openingSteps().filter(s=>s.kind!=='begin');return steps.some(s=>s.kind==='legacy')?'Variant opening · separate replenishment':steps.length+' opening '+(steps.length===1?'step':'steps')+' · separate replenishment';}
+  function dealLabel(){return openingSteps().filter(s=>s.kind!=='begin').map(s=>roundNames[s.kind]||s.label).concat('Play').join(' · ');}
   function buildLabel(){return !draft.builds?'Disabled':(draft.multipleBuilds?'Single & multi builds':'Single builds')+' · '+(draft.buildAnything?'No reserved card':'Reserved card required')+(draft.buildRange==='custom'?' · Values '+(draft.buildMin??'—')+'–'+(draft.buildMax??'—'):'');}
   function nearestBuildValue(values,value){
     if(!values.length)return null;
@@ -3883,7 +3883,7 @@
     const btn=(i,label)=>visualDealButton(step,'rule',label,'data-index="'+i+'" aria-label="'+(i===list.length?'Add rule':'Edit rule '+(i+1))+'"',false,'deal-rule-chip');
     return '<div class="deal-rule-row">Rules'+list.map((_,i)=>btn(i,i+1)).join('')+(list.length<8?btn(list.length,'+'):'')+'</div>';
   }
-  function renderVisualDealMap(step,model){
+  function renderVisualDealMap(step,model,sharedToolbar=null){
     const picking=visualDealView.ruleSelection;
     const dealer=0;
     function roleMarks(seat){
@@ -3910,9 +3910,9 @@
       visualDealButton(step,'count','+','data-group="'+group+'" data-delta="1" aria-label="Add one card to '+escapeHtml(label)+'"',visualCountDisabled(step,model,group,1)))+'</div></div>';
     const controls=model.order.map((seat,i)=>{const [row,column,span=1]=positions[seat];return control(String(i),model.counts[i],visualGroupLabel(String(i),model),row,column,span,seat);}).join('');
     const all=model.counts.concat(model.table),canAdd=model.left>=all.length,canRemove=all.some(v=>v>0);
-    return '<svg class="deal-flight-layer" text-anchor="middle" aria-hidden="true"></svg><div class="visual-deal-toolbar">'+dealStock(step,model)+(picking?'<b>Apply rule to</b>':'<div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="all" data-delta="-1" aria-label="Remove one card from every nonempty destination"',!canRemove)+visualDealButton(step,'count','+','data-group="all" data-delta="1" aria-label="Add one card to every destination"',!canAdd)+'</div>'+visualDealButton(step,'options','Options','aria-label="Distribution rules and card requirements"',false,'deal-settings-button')+visualDealButton(step,'reset','↻','aria-label="Reset to default"',false,'deal-reset'))+'</div>'+
+    return '<svg class="deal-flight-layer" text-anchor="middle" aria-hidden="true"></svg><div class="visual-deal-toolbar">'+dealStock(step,model)+(sharedToolbar??(picking?'<b>Apply rule to</b>':'<div class="visual-deal-counter">'+visualDealButton(step,'count','−','data-group="all" data-delta="-1" aria-label="Remove one card from every nonempty destination"',!canRemove)+visualDealButton(step,'count','+','data-group="all" data-delta="1" aria-label="Add one card to every destination"',!canAdd)+'</div>'+visualDealButton(step,'options','Options','aria-label="Distribution rules and card requirements"',false,'deal-settings-button')+visualDealButton(step,'reset','↻','aria-label="Reset to default"',false,'deal-reset')))+'</div>'+
       '<div class="visual-deal-map" data-player-count="'+n+'">'+controls+control('table',model.table,'Table',2,2,2)+'</div>'+
-      dealRuleRow(step);
+      (sharedToolbar?'':dealRuleRow(step));
   }
   function renderVisualDealHand(step,model,group){
     const cards=model.slots.filter(slot=>slot.group===group),name=visualGroupLabel(group,model);
@@ -3997,13 +3997,13 @@
   function renderOpeningDealPopup(){
     if(!openingDealPopupId||!draft)return '';
     const sequence=openingSteps(),index=sequence.findIndex(s=>s.id===openingDealPopupId),step=sequence[index];
-    if(!step||step.kind!=='deal')return '';
+    if(!step||step.kind!=='deal')return roundDetail(step,index);
     const preview=openingPreview(),result=preview.results?.find(r=>String(r.id)===step.id)||preview.results?.[index];
     const model=visualDealModel(step,index,preview,result),active=visualDealView.id===step.id?visualDealView:{},group=active.group;
     const view=active.options?'<div class="deal-settings">'+visualDealButton(step,'seating','‹ Back to deal','',false,'visual-deal-nav')+renderVisualDealOptions(step,index,model)+renderOpeningRequirements(step)+'</div>':active.deck?renderVisualDealDeck(step,model,openingSteps(),active.slot):group!=null&& (group==='table'||model.order[Number(group)]!=null)?renderVisualDealHand(step,model,group):renderVisualDealMap(step,model);
     const orphaned=Object.entries(step.visual?.slots||{}).filter(([key])=>!model.slots.some(slot=>slot.key===key));
     const conflicts=orphaned.length?'<div class="visual-orphaned"><b>Assignments outside the current deal</b>'+orphaned.map(([key,record])=>'<div><span>'+escapeHtml(key+(record.card?' · '+record.card:''))+'</span>'+visualDealButton(step,'remove-slot','Remove','data-slot="'+escapeHtml(key)+'"',false,'visual-deal-nav')+'</div>').join('')+'</div>':'';
-    return '<div class="dialog-head rules-header"><div><p class="rules-eyebrow">OPENING · STEP '+(index+1)+'</p><h2 id="opening-deal-popup-title" tabindex="-1">Edit Deal</h2></div><button type="button" class="icon-close" data-action="opening-visual-close" data-id="'+escapeHtml(step.id)+'" aria-label="Close dealt cards">×</button></div>'+
+    return '<div class="dialog-head rules-header"><div><p class="rules-eyebrow">ROUND · STEP '+(index+1)+'</p><h2 id="opening-deal-popup-title" tabindex="-1">Edit Deal</h2></div><button type="button" class="icon-close" data-action="opening-visual-close" data-id="'+escapeHtml(step.id)+'" aria-label="Close dealt cards">×</button></div>'+
       '<div class="dialog-content rules-content opening-deal-popup-content"><div class="visual-deal-editor">'+view+conflicts+'</div>'+(result?.error?'<p class="rule-error" role="alert">'+escapeHtml(result.error)+'</p>':'')+'</div>'+
       '<div class="rules-footer"><div class="dialog-actions"><button type="button" class="action-btn primary" data-action="opening-visual-'+(active.ruleSelection?'define':'close')+'" data-id="'+escapeHtml(step.id)+'" '+(active.ruleSelection&&!active.ruleSelection.targets.length?'disabled':'')+'>'+(active.ruleSelection?'Define rule':'Done')+'</button></div></div>';
   }
@@ -5083,7 +5083,173 @@
       ruleSelect('initialTableSize','Starting table',[0,1,2,3,4,5,6,7,8,10,12,13].map(n=>[n,n+' cards']))+handSetting()+
       ruleSelect('initialTableRule','Starting table restrictions',[['any','None'],['distinct-nonpoints','Distinct non-point cards'],['no-three-faces','No 3 equal face cards'],['no-three-kings','No 3 kings'],['basra','Basra · no J or 7♦'],['pasur','Pâsur · no J'],['pisti','Pişti concealed opening'],['xeri','Xeri top-card restriction'],['chineseTen','Chinese Ten opening triples'],['mainMerah','Main Merah opening triples'],['shllaat','Shlla’at opening'],['gharat','Ghârat concealed opening'],['ronda','Ronda opening'],['distinct','Distinct opening ranks']])+ruleSelect('profileOpening','Opening procedure',E.PROFILE_RULE_OPTIONS.find(o=>o.key==='profileOpening').options)+ruleSelect('openingCapture','Opening table capture',[['none','None'],['total15','Dealer takes 15 or 30']])+'</div></details>';
   }
+  let roundFolded=false,roundPass=0;
+  const roundNames={deal:'Deal cards',bid:'Bid',play:'Play',reveal:'Reveal',declare:'Declare',repeat:'Repeat'};
+  const declarationTypes=[['none','None'],['cirulla','Cirulla'],['cirullone','Cirullone'],['chorizo','Chorizo'],['baciga','Báciga']];
+  function roundSummary(hand,table,left,total){
+    return (hand==='Mixed'?'Mixed':hand+(hand===1?' card':' cards'))+' / hand - '+table+' on table - Deck '+(left??'—')+'/'+total;
+  }
+  function roundPasses(preview,p,total){
+    const n=draft.playerCount,passes=[];
+    let left=preview.stock;
+    if(left==null&&['none','ronda','cuarenta'].includes(draft.familyCalls)&&draft.dealMode!=='full')
+      left=total-draft.initialTableSize-n*draft.handSize;
+    if(p.when!=='empty'&&!(p.when==='legacy'&&['ronda','cuarenta'].includes(p.protocol)))return passes;
+    while(left>0&&passes.length<total){
+      const size=p.schedule==='zwicker'?(passes.length?5:4):p.schedule==='krypkasino'?4:p.count;
+      if(!(size>0))break;
+      const take=Math.min(left,n*size),extra=take%n,table=p.final==='table'?extra:0;
+      passes.push({before:left,after:left-take,hand:extra&&!table?'Mixed':Math.floor(take/n),table});
+      left-=take;
+    }
+    return passes;
+  }
+  function roundStepText(step,result,total){
+    if(step.kind==='deal'){
+      const counts=result?.allocation||[];
+      return roundSummary(new Set(counts).size>1?'Mixed':counts[0]??step.hand,result?.toTable??step.table,result?.after,total);
+    }
+    if(step.kind==='bid')return 'Opening player · '+(step.held?'Held value ':'')+step.min+'–'+step.max;
+    if(step.kind==='reveal')return ({all:'All concealed table cards',top:'Top card only',count:step.count+' table cards',until:'Through the first non-jack'})[step.amount];
+    if(step.kind==='play')return step.ruleType==='bid'?'Opening turn · Follow the bid':'One opening turn';
+    return step.label;
+  }
+  function renderRoundSequence(){
+    const steps=openingSteps().filter(s=>s.kind!=='begin'),preview=openingPreview(),p=replenishmentRules(),total=E.makeDeck(draft).length;
+    const passes=roundPasses(preview,p,total),at=Math.min(roundPass,Math.max(0,passes.length-1)),pass=passes[at];
+    const locked=steps.some(s=>s.kind==='legacy'),blocked=draft.presetBlocker?' disabled':'';
+    let number=0;
+    const button=(action,id,body,cls,attrs='')=>'<button type="button" class="'+cls+'" data-action="opening-'+action+'" data-id="'+escapeHtml(id)+'" '+attrs+blocked+'>'+body+'</button>';
+    function row(id,title,desc,step=null,error=false){
+      const move=step&&!locked,deal=step?.kind==='deal',key=escapeHtml(id);
+      const main=button(deal?'visual-open':'round-edit',id,'<i>'+(++number)+'</i><span><b>'+escapeHtml(title)+'</b><small>'+escapeHtml(desc||'')+'</small></span>','round-main',move?'data-drag-step="'+key+'"':'');
+      const more=move?button('round-more',id,'•••','round-more','aria-label="Step '+number+' actions"'):'';
+      const chip=(action,i)=>button(action,id,String(i+1),'round-chip','data-index="'+i+'" aria-label="Rule '+(i+1)+'"');
+      const chips=deal?(step.sentences||[]).map((_,i)=>chip('round-rule',i)).join('')+stepRequirements(step).map((_,i)=>chip('round-requirement',i+(step.sentences?.length||0))).join(''):'';
+      return '<div class="round-item'+(error?' bad':'')+'" data-round-key="'+key+'"><div class="round-line">'+main+more+'</div>'+(chips?'<div class="round-chips">'+chips+'</div>':'')+'</div>';
+    }
+    let out=steps.map((s,i)=>{
+      const r=preview.results?.[i];
+      if(s.kind==='legacy'){
+        const simple=['none','ronda','cuarenta'].includes(draft.familyCalls)&&draft.dealMode!=='full'&&!draft.stockTurn;
+        return row(s.id,'Deal cards',simple?roundSummary(draft.handSize,draft.initialTableSize,total-draft.initialTableSize-draft.playerCount*draft.handSize,total):s.label)+
+          (draft.initialTableRule==='pisti'?row('@pisti','Reveal','Through the first non-jack'):'');
+      }
+      return row(s.id,roundNames[s.kind],roundStepText(s,r,total),s,r?.error);
+    }).join('');
+    const native=['ronda','cuarenta'].includes(p.protocol);
+    const declare=()=>native?row('@native','Declare',p.protocol==='ronda'?'Ronda or tringa':'Cuarenta declarations'):
+      draft.handDeclaration&&draft.handDeclaration!=='none'?row('@declare','Declare',declarationTypes.find(x=>x[0]===draft.handDeclaration)?.[1]):'';
+    const play=()=>row('@play','Play',p.when==='turn'?'Refill to '+p.count+' after each turn':p.when==='legacy'&&!native?p.label:'Until all hands are empty');
+    out+=declare()+play();
+    if((pass||p.when==='empty'&&preview.stock==null&&draft.dealMode!=='full')&&!preview.results?.some(r=>r.error)){
+      const header=button('round-fold','','⟳','round-fold','aria-expanded="'+!roundFolded+'" aria-label="'+(roundFolded?'Expand':'Collapse')+' loop"')+
+        button('round-edit','@repeat','<b>Repeat</b><small>Until the deck is empty</small>','round-repeat')+
+        (pass?button('round-pass','','Pass '+(at+1)+'/'+passes.length+' ▾','round-pass'):'')+
+        (p.when==='legacy'?'':button('round-loop-menu','','•••','round-more','aria-label="Repeat actions"'));
+      const canDeclare=draft.familyCalls==='none'&&draft.handDeclaration==='none'&&!draft.builds&&p.count===3;
+      const nested=row('@refill','Deal cards',roundSummary(pass?pass.hand:p.count,pass?.table||0,pass?.after,total))+declare()+play()+
+        (canDeclare?button('round-loop-add','','<i>+</i>Add step to loop','round-add'):'');
+      out+='<div class="round-loop"><div class="round-line">'+header+'</div>'+(roundFolded?'':'<div class="round-nest">'+nested+'</div>')+'</div>';
+    }
+    out+=button('round-add','','<i>+</i>Add step','round-add')+'<div class="round-end"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 21V4q4-3 8 0t7 0v10q-3 3-7 0t-8 0"/></svg></i>End round</div>';
+    return '<div '+ruleRowAttributes('openingSequence','opening-sequence')+'><div class="opening-track round-track">'+out+'</div>'+ruleIssueNote('openingSequence')+ruleIssueNote('replenishment')+'</div>';
+  }
+  // Preset openings and recurring deals share a hand size. They cannot
+  // assign individual slots without replacing the preset's deal protocol.
+  function roundSharedDeal(step){
+    const p=replenishmentRules(),total=E.makeDeck(draft).length,n=draft.playerCount;
+    const repeated=!step,passes=roundPasses(openingPreview(),p,total);
+    const pass=passes[Math.min(roundPass,passes.length-1)];
+    const hand=repeated?p.count:draft.handSize,table=repeated?pass?.table||0:draft.initialTableSize;
+    const deal={id:openingDealPopupId,to:'all',hand,table,visible:draft.initialTableRule==='pisti'&&!repeated?'down':'up',
+      pattern:!repeated&&draft.dealMode==='full'?'tableSplit':'fixed',remainder:draft.remainderMode};
+    let result;
+    if(repeated&&pass){
+      const cards=pass.before-pass.after-table;
+      const allocation=Array(n).fill(Math.floor(cards/n));
+      for(let i=0;i<cards%n;i++)allocation[E.seatAfter(draft,0,i+1)]++;
+      result={before:pass.before,allocation,toTable:table};
+    }
+    const model=visualDealModel(deal,0,{},result);
+    const editable=repeated?p.when==='empty'&&p.schedule==='regular':draft.dealMode==='batch'&&draft.familyCalls==='none';
+    const counter=(delta,label)=>'<button class="visual-deal-btn" data-action="opening-round-size" data-delta="'+delta+'" aria-label="'+(delta>0?'Increase':'Decrease')+' cards per hand" '+((delta<0?hand<=1:(hand+1)*n>(repeated?passes[0]?.before:total-table))?'disabled':'')+'>'+label+'</button>';
+    const toolbar=(editable?'<div class="visual-deal-counter">'+counter(-1,'−')+'<b>'+hand+'</b>'+counter(1,'+')+'</div>':'')+
+      '<button class="visual-deal-btn deal-settings-button" data-action="opening-round-options">Options</button>';
+    const view=renderVisualDealMap(deal,model,toolbar).replaceAll('data-action="opening-visual-', 'inert data-action="opening-visual-');
+    return '<div class="dialog-head rules-header"><div><p class="rules-eyebrow">'+(repeated?'REPEAT':'PRESET')+'</p><h2 id="opening-deal-popup-title" tabindex="-1">Edit Deal</h2></div><button class="icon-close" data-action="opening-visual-close" aria-label="Close">×</button></div>'+
+      '<div class="dialog-content rules-content opening-deal-popup-content"><div class="visual-deal-editor shared-deal">'+view+'</div></div>'+
+      '<div class="rules-footer"><div class="dialog-actions"><button class="action-btn primary" data-action="opening-visual-close">Done</button></div></div>';
+  }
+  function roundDetail(step,index){
+    const id=openingDealPopupId;
+    let title,body;
+    if(!visualDealView.options&&(id==='@refill'||step?.kind==='legacy'&&['none','ronda','cuarenta'].includes(draft.familyCalls)))return roundSharedDeal(step);
+    if(step?.kind==='legacy'){
+      title='Deal cards';body=renderOpeningStepBody(step,index)+renderLegacyOpeningControls().replace('<details ','<details open ')+(draft.familyCalls!=='none'||draft.profileEconomy==='papillon'?'':
+        '<button class="rules-reset" data-action="opening-round-replace">Replace with a custom sequence</button>');
+    }else if(step){
+      title=roundNames[step.kind];body=renderOpeningStepBody(step,index);
+    }else if(id==='@pisti'){
+      title='Reveal';body=renderOpeningStepBody(openingSteps()[0],0);
+    }else if(id==='@declare'){
+      title='Declare';body=ruleSelect('handDeclaration','Hand declarations',declarationTypes);
+      if(['baciga','chorizo'].includes(draft.handDeclaration))body+=ruleSwitch('declarationBank15','Bank a hand totaling 15');
+    }else{
+      title=({'@repeat':'Repeat','@refill':'Deal cards','@play':'Play','@native':'Declare'})[id];
+      if(!title)return '';
+      body=renderReplenishment().replace(/<h4.*?<\/h4>/,'').replace('<details ','<details open ');
+    }
+    if(visualDealView.options)body='<button class="visual-deal-btn visual-deal-nav" data-action="opening-round-edit" data-id="'+escapeHtml(id)+'">‹ Back to deal</button>'+body;
+    return '<div class="dialog-head rules-header"><h2 id="opening-deal-popup-title" tabindex="-1">'+title+'</h2><button class="icon-close" data-action="opening-visual-close" aria-label="Close">×</button></div><div class="dialog-content rules-content round-detail">'+body+'</div><div class="rules-footer"><div class="dialog-actions"><button class="action-btn primary" data-action="opening-visual-close">Done</button></div></div>';
+  }
+  function roundChoice(node,title,items,choose){
+    const select=document.createElement('select');select.dataset.roundMenu='1';select.setAttribute('aria-label',title);
+    for(const [key,label,disabled] of items){const option=new Option(label,key);option.disabled=!!disabled;select.add(option);}
+    select.selectedIndex=-1;select.onchange=()=>choose(select.value);openThemedChoice(node,select);
+  }
+  function roundAction(action,node){
+    const id=node.dataset.id,steps=openingSteps(),step=steps.find(s=>s.id===id);
+    const edit=key=>{openingDealPopupId=key;visualDealView={id:key,group:null};render('overlay');};
+    const refill=when=>{roundFolded=false;roundPass=0;updateReplenishmentControl({dataset:{field:'when'},value:when});};
+    if(action==='edit')return edit(id);
+    if(action==='options'){visualDealView.options=true;render('overlay');return;}
+    if(action==='size'){
+      const delta=Number(node.dataset.delta);
+      if(openingDealPopupId==='@refill'){
+        roundPass=0;
+        updateReplenishmentControl({dataset:{field:'count'},type:'number',value:String(replenishmentRules().count+delta)});
+      }else updateDraftSetting('handSize',draft.handSize+delta);
+      return;
+    }
+    if(action==='fold'){roundFolded=!roundFolded;render('overlay');return;}
+    if(action==='rule'||action==='requirement'){
+      openingVisualAction('open',node);
+      if(action==='rule'){openingVisualAction('rule',node);openingVisualAction('define',node);}
+      else{openingVisualAction('options',node);const details=app.querySelector('#opening-requirements-'+id);if(details){details.open=true;details.scrollIntoView({block:'nearest'});}}
+      return;
+    }
+    if(action==='replace')return roundChoice(node,'Replace preset opening?',[[1,'Replace with a custom sequence']],()=>{openingDealPopupId=null;openingEditorAction('opening-replace',node);});
+    if(action==='pass')return roundChoice(node,'Loop passes',roundPasses(openingPreview(),replenishmentRules(),E.makeDeck(draft).length).map((x,i)=>[i,'Pass '+(i+1)+' · Deck '+x.before+' → '+x.after]),v=>{roundPass=Number(v);render('overlay');});
+    if(action==='loop-add')return roundChoice(node,'Add step to loop',[['declare','Declare before each hand']],()=>edit('@declare'));
+    if(action==='loop-menu')return roundChoice(node,'Repeat',[['edit','Edit repeat'],['delete','Delete repeat']],v=>v==='delete'?refill('never'):edit('@repeat'));
+    if(action==='more'&&step)return roundChoice(node,roundNames[step.kind],[['copy','Duplicate',['play','bid'].includes(step.kind)],['delete','Delete']],v=>{
+      if(v==='delete')return openingEditorAction('opening-delete',node);
+      const seq=materializeOpening(),copy=cloneVariantRules(step);copy.id=newOpeningStep(step.kind).id;
+      seq.splice(seq.findIndex(x=>x.id===id)+1,0,copy);commitDraftEdit();
+    });
+    if(action==='add'){
+      const preview=openingPreview(),p=replenishmentRules(),locked=steps.some(s=>s.kind==='legacy'),hands=preview.hands?.some(n=>n>0);
+      const disabled={deal:locked||preview.stock===0,bid:locked||!hands||steps.some(s=>s.kind==='bid'),declare:draft.familyCalls!=='none'||draft.handDeclaration!=='none'||draft.builds||![3,9].includes(draft.handSize),reveal:locked||!steps.some(s=>s.kind==='deal'&&s.visible!=='up'&&s.table),play:locked||!hands||steps.some(s=>s.kind==='play'),repeat:p.when==='legacy'||p.when==='empty'||preview.stock===0};
+      return roundChoice(node,'Add step',['deal','bid','declare','reveal','play','repeat'].map(k=>[k,roundNames[k],disabled[k]]),v=>{
+        if(v==='declare')return edit('@declare');
+        if(v==='repeat'){refill('empty');return edit('@repeat');}
+        openingEditorAction('opening-add',{dataset:{value:v}});edit(openingEditorId);
+      });
+    }
+  }
   function renderDealingSequence(){
+    if(typeof newGameStage!=='undefined'&&newGameStage==='category')return renderRoundSequence();
     const sequence=openingSteps(),preview=openingPreview(),legacy=sequence.some(s=>s.kind==='legacy');
     const expanded=openingEditorId===null?sequence.find(s=>s.kind!=='begin')?.id:openingEditorId;
     const items=sequence.map((step,index)=>{
@@ -5135,6 +5301,7 @@
   function openingEditorAction(action,node){
     if(!draft||draft.presetBlocker)return;
     const id=node.dataset.id;
+    if(action.startsWith('opening-round-'))return roundAction(action.slice(14),node);
     if(action.startsWith('opening-visual-'))return openingVisualAction(action.slice('opening-visual-'.length),node);
     if(action==='opening-toggle'){
       const current=openingEditorId===null?openingSteps().find(s=>s.kind!=='begin')?.id:openingEditorId;
@@ -5218,7 +5385,7 @@
     return (typeof newGameStage!=='undefined'&&newGameStage==='category'?'<div class="rules-tabbed new-game-rule-section">':'<div class="all-rules-heading"><h3>RULES</h3><button type="button" class="rules-reset" data-action="reset-rules">Reset to Classic</button></div><div class="rules-tabbed">'+renderRuleTabs())+
       rulesPanel('players','Player Setup',playerSetupSummary(),playerSetupContent())+
       rulesPanel('deck','Deck',deckCompositionSummary(),deckContent)+
-      rulesPanel('deal','Opening',dealLabel(),dealingContent)+
+      rulesPanel('deal','Round Sequence',dealLabel(),dealingContent)+
       rulesPanel('values','Card values',draft.customizeCardValues?'Individual card values':faceLabel()+' · Ace '+(ruleValue('aceMode')===1?'1':'1 or '+ruleValue('aceMode')),valuesContent)+
       rulesPanel('capture','Capturing',captureSummary,captureContent)+
       rulesPanel('build','Building',buildLabel(),buildContent)+
@@ -5310,7 +5477,7 @@
       content=renderAllRules();
     }
     const opening=category&&rulesSection==='deal';
-    const resetOpening=opening?'<button type="button" class="opening-reset" aria-label="Reset opening to default" data-action="reset-defaults" data-value="deal" '+(draft.presetBlocker?'disabled':'')+'><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg></button>':'';
+    const resetOpening=opening?'<button type="button" class="opening-reset" aria-label="Reset round sequence to default" data-action="reset-defaults" data-value="deal" '+(draft.presetBlocker?'disabled':'')+'><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg></button>':'';
     if(!opening&&!choice&&stage!=='customize'&&!(category&&rulesSection==='lab')){
       content=resetAction(stage==='preset'?'preset':rulesSection,category&&draft.presetBlocker)+content;
     }
@@ -5721,7 +5888,7 @@
     if(app.ownerDocument)beginSetupFocus();
     newGameStage=stage;
     deckEditorCounts=null;dealFailure='';
-    closePresetPicker();presetFilters=[];openingEditorId=null;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};
+    closePresetPicker();presetFilters=[];openingEditorId=null;roundFolded=false;roundPass=0;openingDealPopupId=null;visualDealView={id:null,group:null,deck:false,slot:null};
     variationsScrollTop = 0; settingsOrigin = origin; rulesSection=''; rulesIssuesOpen=false; labResult=null; valueCardKey='S1';pointCardKey='S1';valuePickerOpen=false;pointPickerOpen=false;deckChecklistScroll=0;
     savedVariantSource=null;clearVariantEditor();
     const difficulty = game.rules.difficulty || 'thoughtful';
@@ -5822,7 +5989,7 @@
       const fields=new Set(RULE_TAB_FIELDS[category]);
       const keys=new Set([...fields].filter(key=>Object.hasOwn(E.DEFAULT_RULES,key)));
       for(const [key,aliases] of Object.entries(RULE_FIELD_ALIASES))if(Object.hasOwn(E.DEFAULT_RULES,key)&&key!=='presetBlocker'&&aliases.some(alias=>fields.has(alias)))keys.add(key);
-      if(category==='deal')keys.add('removeCourtsOnDeal');
+      if(category==='deal'){roundFolded=false;roundPass=0;for(const k of ['removeCourtsOnDeal','handDeclaration','declarationBank15'])keys.add(k);}
       if(category==='score')keys.add('scoreProfile');
       const previousCount=draft.playerCount;
       for(const key of keys)draft[key]=cloneVariantRules(baseline[key]);
@@ -6414,6 +6581,7 @@
       item.append(text,mark);item.addEventListener('click',()=>{
         const changed=select.value!==option.value;select.value=option.value;
         closeThemedChoice(false);
+        if(changed&&select.dataset.roundMenu){select.dispatchEvent(new Event('change'));return;}
         if(changed){trigger.querySelector('.rules-select-value').textContent=select.dataset.setting==='playerCount'?option.value:option.textContent;select.dispatchEvent(new Event('change',{bubbles:true}));}
         if(trigger.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});
       });list.append(item);
@@ -6599,12 +6767,61 @@
     if(p.target)openingVisualAction('move',p.button,dropMatrix);
   });
   app.addEventListener('pointercancel',event=>{if(dealPress?.id===event.pointerId)cancelDealGesture();});
-  app.addEventListener('contextmenu',event=>{if(event.target.closest('.deal-zone'))event.preventDefault();});
+  app.addEventListener('contextmenu',event=>{if(event.target.closest('.deal-zone,[data-drag-step]'))event.preventDefault();});
   app.addEventListener('keydown',event=>{
     const button=event.target.closest('.deal-zone .visual-deal-card-slot');
     if(!button||event.repeat)return;
     if(event.key==='f'||event.key==='F')openingVisualAction('flip',button);
     if(event.key==='m'||event.key==='M')openingVisualAction('move',button);
+  });
+  // Keep taps available until a hold starts. Short swipes scroll the settings page.
+  let roundBlockClick=0;
+  app.addEventListener('click',e=>{
+    if(performance.now()<roundBlockClick&&e.target.closest('.round-track')){e.preventDefault();e.stopImmediatePropagation();}
+  },true);
+  app.addEventListener('pointerdown',e=>{
+    const handle=e.target.closest('[data-drag-step]');
+    if(!handle||e.button!==0||!e.isPrimary||handle.disabled)return;
+    const track=handle.closest('.round-track'),scroll=handle.closest('.dialog-content');
+    const items=[...track.querySelectorAll('[data-drag-step]')].map(x=>x.closest('.round-item'));
+    const from=items.indexOf(handle.closest('.round-item')),start=scroll.scrollTop;
+    let to=from,y=e.clientY,ghost,frame,swipe=false;
+    const timer=setTimeout(()=>{
+      if(!handle.isConnected)return;
+      const rect=items[from].getBoundingClientRect();
+      ghost=items[from].cloneNode(true);ghost.classList.add('round-ghost');
+      Object.assign(ghost.style,{width:rect.width+'px',left:rect.left+'px',top:rect.top-e.clientY+'px'});
+      track.append(ghost);items[from].classList.add('round-held');
+      function position(){
+        const box=scroll.getBoundingClientRect();
+        if(y<box.top+40)scroll.scrollTop-=6;
+        if(y>box.bottom-40)scroll.scrollTop+=6;
+        ghost.style.transform='translateY('+y+'px)';
+        to=items.filter((el,i)=>{const r=el.getBoundingClientRect();return i!==from&&y>r.top+r.height/2;}).length;
+        items.forEach((el,i)=>{el.classList.toggle('drop-before',to===i&&to<from);el.classList.toggle('drop-after',to===i&&to>from);});
+        frame=requestAnimationFrame(position);
+      }
+      position();
+    },360);
+    handle.setPointerCapture(e.pointerId);
+    handle.onpointermove=ev=>{
+      y=ev.clientY;
+      if(!ghost&&(swipe||Math.abs(y-e.clientY)>7)){clearTimeout(timer);swipe=true;scroll.scrollTop=start+e.clientY-y;}
+    };
+    handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=ev=>{
+      handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=handle.onpointermove=null;
+      clearTimeout(timer);cancelAnimationFrame(frame);
+      if(ghost||swipe)roundBlockClick=performance.now()+250;
+      if(!ghost)return;
+      ghost.remove();items.forEach(el=>el.classList.remove('round-held','drop-before','drop-after'));
+      if(ev.type!=='pointerup'||to===from||!handle.isConnected)return;
+      const before=new Map(items.map(el=>[el.dataset.roundKey,el.getBoundingClientRect().top]));
+      const seq=materializeOpening();seq.splice(to,0,seq.splice(from,1)[0]);commitDraftEdit();
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const el of app.querySelectorAll('.round-item')){
+        const offset=before.get(el.dataset.roundKey)-el.getBoundingClientRect().top;
+        if(offset)el.animate([{transform:'translateY('+offset+'px)'},{transform:'none'}],{duration:210,easing:'ease-out'});
+      }
+    };
   });
   // Play one original tap for each enabled control activation, including dynamic
   // choice sheets, checkboxes and keyboard-generated clicks. Card selections
